@@ -1597,10 +1597,10 @@
   }
 
   .dashboard-shell--console .fleet-versions .update-cta:not(.update-cta--ok) .update-cta__row {
-    margin: 0 var(--space-sm) var(--space-sm);
-    padding: var(--space-12) var(--space-md);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 18%, transparent);
-    border-radius: var(--radius-control);
+    margin: 0;
+    padding: var(--space-12) var(--space-sm);
+    border: 0;
+    border-radius: 0;
     background: color-mix(in srgb, var(--color-accent) 7%, transparent);
   }
 
@@ -2292,5 +2292,16 @@
     inset-inline-start: 0;
     inset-inline-end: auto;
     min-width: 12rem;
+  }
+}
+
+/* The Versions page from 960px: the Install automatically row keeps its sentence under its label
+ * like the Tools rows of a frame. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-versions .group > .row:has(.quick-action__form) .row__text {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    row-gap: 0;
   }
 }

@@ -739,12 +739,13 @@ def _history_row_html(release, view, now, offered_version, newest):
         classes += " update-item--running"
     elif newest:
         classes += " update-item--newest"
-    # Every row counts its notes, with the disclosure chevron, on its own line
-    # under the date: the version line has the same room (version, then its
-    # chip) on every row and the chevron sits at one place on every row.
+    # Every row with notes has its disclosure chevron on its own line under the date: the
+    # version line has the same room (version, then its chip) on every row and the chevron
+    # sits at one place on every row. One note is just "Notes"; a count only says more.
+    notes_text = i18n.t(COL_NOTES_TEXT) if len(notes) == 1 else i18n.t(NOTES_TEXT) % len(notes)
     notes_count_html = (
         '<span class="update-item__count">%s%s</span>' % (
-            escape_html(i18n.t(NOTES_TEXT) % len(notes)),
+            escape_html(notes_text),
             layout.icon_html("icon-chevron-right", size=16, extra_class="update-item__chevron"))
         if notes else "")
     head_html = (

@@ -61,6 +61,10 @@ Users, Editor, System, More) stays.
   the Editor, because the lists sheet stays from 960px for the pages that share the filter bar (Activity). The airlines are one flat list of hairline rows with no card, an airline still to illustrate keeps its picture button at
   the right of its row, and Expand all sits at the right of the Airlines heading, clear of the Unidentified rows. On every
   width the Airlines heading is one section gap (56px) under the last Unidentified row, and Expand all is centred on its line.
+- **Versions page.** The sections are one section gap (56px) apart, like a frame's page. The update on offer is a flat tinted
+  band with no border or corner (from 960px it spans the section like a row, in line with the running version under it), the
+  release list is a hairline list with no card, and a release's Install is a bordered 44px button. One note reads "Notes", a
+  count only says more than one; the Install automatically row keeps its sentence under its label.
 - Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
   Users, Activity and the Editor. The other pages follow in their own changes.
 

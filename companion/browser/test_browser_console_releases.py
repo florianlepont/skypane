@@ -345,3 +345,88 @@ def test_nothing_promoted_is_a_framed_notice_and_the_critical_switch_is_compact(
     assert found["border"] == "1px" and 0 < found["radius"] <= 6, found
     assert found["fill"] != "rgba(0, 0, 0, 0)", found
     assert (found["width"], found["height"]) == (32, 18), found
+
+
+# --- the Versions page, polished: one gap, one band, quiet repeats --------------------------
+
+PHONE_VIEWPORT = {"width": 390, "height": 844}
+_SECTION_GAP = 56
+
+_VERSIONS_PROBE = """() => {
+  const rect = e => { const b = e.getBoundingClientRect(); return {top: b.top, bottom: b.bottom, left: b.left}; };
+  const visible = e => e.getClientRects().length > 0;
+  const blocks = [...document.querySelectorAll('.fleet-versions > *')].filter(visible);
+  const band = document.querySelector('.fleet-versions .update-cta:not(.update-cta--ok)');
+  const row = band && band.querySelector('.update-cta__row');
+  const paint = e => { const s = getComputedStyle(e);
+    return {border: parseFloat(s.borderTopWidth), radius: parseFloat(s.borderTopLeftRadius),
+            fill: s.backgroundColor}; };
+  const running = document.querySelector('.update-cta__running');
+  const install = [...document.querySelectorAll('.update-item__action button')].map(b => {
+    const s = getComputedStyle(b);
+    return {text: b.textContent.trim(), underline: s.textDecorationLine,
+            border: parseFloat(s.borderTopWidth), height: b.getBoundingClientRect().height};
+  });
+  const mode = document.querySelector('.fleet-versions .group > .row:has(.quick-action__form)');
+  return {
+    blocks: blocks.map(rect),
+    band: band ? paint(band) : null, bandRow: row ? paint(row) : null,
+    bandLeft: band ? rect(row && getComputedStyle(row).borderTopWidth !== '0px' ? row : band).left : null,
+    runningLeft: running ? rect(running).left : null,
+    notes: [...document.querySelectorAll('.update-item__count')].map(e => e.textContent.trim()),
+    install: install,
+    modeLabel: mode ? rect(mode.querySelector('.row__label')) : null,
+    modeDetail: mode ? rect(mode.querySelector('.row__detail')) : null,
+  };
+}"""
+
+
+@pytest.mark.parametrize("viewport", (WIDE, PHONE_VIEWPORT), ids=("1280", "390"))
+def test_the_versions_sections_are_one_section_gap_apart(new_context, rig, viewport):
+    with _open(new_context, rig, "versions", viewport) as page:
+        blocks = page.evaluate(_VERSIONS_PROBE)["blocks"]
+    assert len(blocks) >= 3
+    for above, below in zip(blocks, blocks[1:]):
+        assert abs(below["top"] - above["bottom"] - _SECTION_GAP) <= 2, (above, below)
+
+
+@pytest.mark.parametrize("viewport", (WIDE, PHONE_VIEWPORT), ids=("1280", "390"))
+def test_the_update_on_offer_is_a_flat_tinted_band_without_border_or_radius(
+        new_context, rig, viewport):
+    with _open(new_context, rig, "versions", viewport) as page:
+        probe = page.evaluate(_VERSIONS_PROBE)
+    band = probe["bandRow"] if viewport is WIDE else probe["band"]
+    assert band["border"] == 0 and band["radius"] == 0
+    assert band["fill"] not in ("rgba(0, 0, 0, 0)", "rgb(255, 255, 255)")
+    if viewport is WIDE:
+        # The band and the running version under it start at the same left edge.
+        assert abs(probe["bandLeft"] - probe["runningLeft"]) <= 1
+
+
+def test_a_phone_release_list_is_flat_not_a_card(new_context, rig):
+    with _open(new_context, rig, "versions", PHONE_VIEWPORT) as page:
+        card = page.evaluate("""() => { const s = getComputedStyle(
+          document.querySelector('.fleet-versions .update-hist__list'));
+          return [parseFloat(s.borderTopWidth), parseFloat(s.borderTopLeftRadius)]; }""")
+    assert card == [0, 0]
+
+
+def test_a_release_with_one_note_says_notes_without_a_count(new_context, rig):
+    with _open(new_context, rig, "versions") as page:
+        assert set(page.evaluate(_VERSIONS_PROBE)["notes"]) == {"Notes"}
+
+
+def test_the_automatic_install_row_puts_its_sentence_under_its_label(new_context, rig):
+    with _open(new_context, rig, "versions") as page:
+        probe = page.evaluate(_VERSIONS_PROBE)
+    label, detail = probe["modeLabel"], probe["modeDetail"]
+    assert detail["top"] >= label["bottom"] - 1 and abs(detail["left"] - label["left"]) <= 1
+
+
+def test_a_phone_install_action_is_a_button_not_an_underlined_link(new_context, rig):
+    with _open(new_context, rig, "versions", PHONE_VIEWPORT) as page:
+        installs = page.evaluate(_VERSIONS_PROBE)["install"]
+    assert installs
+    for install in installs:
+        assert install["underline"] == "none" and install["border"] > 0
+        assert install["height"] >= 44
