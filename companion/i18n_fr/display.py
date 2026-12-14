@@ -129,7 +129,6 @@ MESSAGES = {
     "display.wake_interval_default_tag": "Par défaut",
     "display.wake_interval_range_hint": "De 1 à 60 min, par pas d’1 min.",
     "display.wake_interval_default_hint": "Par défaut\u00a0: # min.",
-    "display.wake_interval_shortcuts": "Raccourcis",
     "display.wake_interval_decrease": "Diminuer d’une minute",
     "display.wake_interval_increase": "Augmenter d’une minute",
     # The redraw period: choices keep a non-breaking space before the unit.

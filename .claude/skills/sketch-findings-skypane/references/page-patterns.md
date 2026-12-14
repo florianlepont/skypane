@@ -225,13 +225,9 @@ same tracks with the table's own tags and roles kept. A "To illustrate" badge st
   no label; no anchor of its own) and a State section of **three tiles** (a two-column grid:
   Last contact and Battery side by side, the wide Software tile spanning both columns under them, its text and
   chevron side by side once the tile is 440px wide) and the
-  Settings, Access and Diagnostics sections stacked in one column of equal cards (on a phone, four sticky
-  anchors State / Settings / Access / Diagnostics, 44px, 13px text (the caption token), 6px padding and a 4px
-  gap so the longest word, Diagnostics, never breaks or clips at 320px in English or French; each pill is at
-  least as wide as its own word, the row is filled. They mark the section in view on a solid bar whose gap above (safe area and app-bar drop) is painted too;
-  an anchor just tapped, or a section named by `tab=`, stays current until the reader scrolls on, because
-  the last sections are short and the page cannot always scroll them to the top; `tab=diagnostics` is not
-  a focus (nothing returns to that block). From 960px the anchors are hidden):
+  Settings, Access and Diagnostics sections stacked in one column (on a phone too, with no anchor strip; a
+  section named by `tab=settings` or `tab=access` is brought to the top of a phone's screen, `tab=diagnostics`
+  is not a focus):
   - **Last contact** tile (Dernier contact): a verdict and two lines, "Last check-in <age>" and "Next wake <clock>"; a
     plain block, not a link, no Details mark. A frame that never checked in says so once and still
     has its tiles.

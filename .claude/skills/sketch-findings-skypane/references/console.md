@@ -89,6 +89,13 @@ pages' glass surface and edge (its shape, size, shadow and accent slider are the
   Users, Activity, the Editor, System, Battery, the Versions page, the release policy, Prepare a frame, Factory reset and
   the navigation pill.
 
+**No older look.** The Console is drawn by its own sheets (`companion/static/style-console.css`,
+`companion/static/style-console-lists.css`, `companion/static/style-console-phone.css`) over the shared base. The older
+Console look (glass cards, tiles, splits, the phone anchor strip, the Editor's card rows, the wake interval's preset
+chips) is gone from the shared sheets and from the markup. `companion/browser/test_browser_console_old_look.py` keeps it
+gone: it names any shared rule that a Console page matches, that the Console sheets fully override and that no personal
+page matches. Such a rule is deleted, not overridden again.
+
 ## Rules that never bend
 
 - No shadow and no blur anywhere in the scope, a dialog backdrop included, and one flat page colour.

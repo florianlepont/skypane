@@ -84,16 +84,12 @@ def test_the_settings_tiles_fit_and_the_interval_tile_has_more_room(
             "document.querySelector('#fleet-section-state .fleet-tile')).paddingTop)")
         # The Console's one-line rows pad the interval row like a state row.
         assert pad >= state_pad, (pad, state_pad)
-        # The Console, a phone's too, shows no preset strip (the stepper and the field are
-        # enough there).
+        # The Console has no preset strip: the stepper and the field are enough.
         controls = ["[data-minutes-step='-1']", "[data-minutes-step='1']", MINUTES]
-        assert page.locator("[data-minutes-preset='60']").is_hidden()
+        assert page.locator("[data-minutes-preset]").count() == 0
         for control in controls:
             box = page.locator(control).bounding_box()
-            # A preset is a choice of a segmented track: 22px inside the 28px Console track.
             floor = tap_floor(page, 44)
-            if "preset" in control and floor < 44:
-                floor = 22
             assert box["height"] >= floor - 0.5, (control, box)
             assert box["x"] >= interval["x"] and box["x"] + box["width"] <= (
                 interval["x"] + interval["width"] + 0.5), (control, box, interval)
@@ -190,7 +186,7 @@ def test_without_a_script_the_minutes_field_alone_saves(new_context, app_server_
         _login_no_script(page, server)
         page.goto(server.base_url() + "/fleet?tab=settings&frame=" + seed.live_id)
         assert page.locator("[data-minutes-step]").first.is_hidden()
-        assert page.locator("[data-minutes-preset]").first.is_hidden()
+        assert page.locator("[data-minutes-preset]").count() == 0
         page.locator(MINUTES).fill("20")
         page.locator(".dirty-bar [data-static-save-fallback]").click()
         page.wait_for_load_state()
@@ -215,7 +211,7 @@ def test_a_phone_draws_no_choice_chips_and_the_stepper_sets_the_minutes(
     context, page = _open(new_context, app_server_in_process, VIEWPORT_MIN_SUPPORTED, "en")
     try:
         minutes, seconds = page.locator(MINUTES), page.locator(SECONDS)
-        assert page.locator("[data-minutes-preset='30']").is_hidden()
+        assert page.locator("[data-minutes-preset]").count() == 0
         page.locator("[data-minutes-step='1']").click()
         assert minutes.input_value() == "11" and seconds.input_value() == "660"
     finally:

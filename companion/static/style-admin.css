@@ -25,23 +25,6 @@
   gap: var(--space-md);
 }
 
-/* A block's group holds value rows and free content items (health rows,
- * forms, version cards). The embedded page content brings its own card
- * chrome; inside the one glass group it is flattened so nothing nests. */
-.fleet-group > .fleet-group__item {
-  box-sizing: border-box;
-  min-width: 0;
-  padding: var(--space-md);
-}
-
-.fleet-group > .fleet-group__item--flush {
-  padding: 0;
-}
-
-.fleet-group > li + li {
-  border-top: 1px solid var(--glass-hairline);
-}
-
 /* The Diagnostics rows carry sentences and code names, not a short figure: a
  * value wraps in the room beside its label instead of being cut at an
  * ellipsis (French is longer). */
@@ -73,14 +56,6 @@
   margin-top: var(--space-md);
   padding-top: var(--space-md);
   border-top: 1px solid var(--glass-hairline);
-}
-
-.fleet-group > .fleet-group__item--flush > .health-rows {
-  border-top: 1px solid var(--glass-hairline);
-}
-
-.fleet-group > .fleet-group__item--flush > .health-rows:first-child {
-  border-top: 0;
 }
 
 @media (min-width: 1000px) {
@@ -210,11 +185,6 @@
   font-weight: var(--weight-semibold);
 }
 
-.audit-event__when .time-value__age {
-  font-size: var(--font-label-size);
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
 .audit-event__who {
   grid-area: who;
   min-width: 0;
@@ -250,11 +220,6 @@
   column-gap: var(--space-sm);
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.audit-event__item dt {
-  font-size: var(--font-label-size);
-  color: var(--color-text);
 }
 
 .audit-event__item dd {
@@ -399,10 +364,6 @@
   font-weight: var(--weight-title);
   letter-spacing: -0.01em;
   line-height: 1.25;
-}
-
-.update-cta__title .icon {
-  flex: none;
 }
 
 .update-cta--ok .update-cta__title .icon {
@@ -756,9 +717,6 @@
     flex: none;
   }
 
-  .update-actions button[type="submit"] {
-    width: auto;
-  }
 }
 
 /* The promote card of the fleet Versions page: one card in three bands. The
@@ -1133,12 +1091,6 @@ div.update-item__summary {
   line-height: 1;
 }
 
-.update-item__chevron {
-  flex: none;
-  transform: rotate(90deg);
-  transition: transform var(--motion-fast) ease;
-}
-
 .update-item__details[open] .update-item__chevron {
   transform: rotate(-90deg);
 }
@@ -1149,10 +1101,6 @@ div.update-item__summary {
 
 .update-item__action:empty {
   display: none;
-}
-
-.update-item__action form {
-  margin: 0;
 }
 
 .update-item__action button[type="submit"] {
@@ -1342,10 +1290,6 @@ div.update-item__summary {
   color: var(--color-text);
 }
 
-#health-row-battery .health-row__verdict:empty {
-  display: none;
-}
-
 #health-row-battery.health-row .health-row__value {
   max-width: none;
   justify-content: flex-end;
@@ -1383,18 +1327,6 @@ div.update-item__summary {
   align-items: center;
   justify-content: center;
   line-height: 1;
-}
-
-.battery-gauge__value b {
-  font-size: 36px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.battery-gauge__value span {
-  margin-top: 2px;
-  font-size: var(--font-label-size);
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
 .battery-facts {
@@ -1451,11 +1383,6 @@ div.update-item__summary {
   font-size: var(--font-label-size);
   line-height: 1.35;
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
-.battery-chart-wrap {
-  padding: var(--space-md) var(--space-md) var(--space-sm);
-  border-top: 1px solid var(--color-border);
 }
 
 .battery-chart__top {
@@ -1544,24 +1471,6 @@ div.update-item__summary {
   border-radius: 50%;
 }
 
-.battery-readings {
-  margin: 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.battery-readings__title {
-  margin: 0;
-  padding: var(--space-md) var(--space-md) var(--space-sm);
-  color: var(--color-text);
-  font-size: var(--font-card-title-size);
-  font-weight: var(--weight-semibold);
-}
-
-.battery-readings .data-table th,
-.battery-readings .data-table td {
-  padding-inline: var(--space-md);
-}
-
 .battery-readings .data-table th:nth-child(n+2),
 .battery-readings .data-table td:nth-child(n+2) {
   text-align: right;
@@ -1604,11 +1513,6 @@ div.update-item__summary {
   }
 }
 
-@media (min-width: 960px) {
-  .battery-trend-section .battery-chart svg:not(.icon) {
-    height: 360px;
-  }
-}
 
 /* The narrowest phones: the readings table gives up its edge padding so Time
  * (with the Latest tag), Voltage and Level still fit the card. */
@@ -1680,10 +1584,6 @@ div.update-item__summary {
 .health-row {
   --row-tone: color-mix(in srgb, var(--color-text) 50%, transparent);
   border-bottom: 1px solid var(--color-border);
-}
-
-.health-row:last-child {
-  border-bottom: 0;
 }
 
 .health-row[data-state="ok"] {
@@ -2696,22 +2596,12 @@ a.pair-form__cancel {
  * Access) follows the same pattern, a label above one glass surface, and every
  * control is inline. A phone stacks the same sections under its anchors. */
 @media (min-width: 960px) {
-  .fleet-frame {
-    box-sizing: border-box;
-    width: 100%;
-  }
 
   .fleet-blocks:not(.fleet-blocks--system) {
     gap: var(--space-lg);
   }
 
-  /* Four cards stand on the page at once: they are opaque instead of blurred, which
-   * keeps the page's blurred surfaces few. */
-  .fleet-frame .group {
-    background: var(--glass-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }}
+}
 
 /* A row of the Frame section: the key and its description, and an outlined
  * button that opens the one confirmation. */
@@ -2816,10 +2706,6 @@ a.row-action {
   white-space: nowrap;
 }
 
-.group > .row.access-person > .row__main + * {
-  margin-left: auto;
-}
-
 /* On a frame's settings page each person leads with an initials avatar: the
  * avatar, the address and the pills stay on one line, and only the address
  * gives way (ellipsis, its full value is the element's title). */
@@ -2866,13 +2752,6 @@ a.row-action {
  * needs and no taller. */
 /* The card is solid, as the rows were: a switch's track is measured against
  * a flat surface, not a blurred one. */
-@media (max-width: 79.49rem) {
-  .users-section .users-table {
-    background: var(--glass-solid);
-    border-color: var(--color-border);
-    box-shadow: var(--shadow-glass);
-  }
-}
 
 .users-table .users-row:first-child {
   border-top-color: transparent;
@@ -3003,10 +2882,6 @@ a.row-action {
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
-.users-menu__role {
-  display: block;
-}
-
 /* Status pills reuse the battery and charging pill recipes: the status colour
  * mixed toward the text colour on a tint of itself, so the small label holds
  * 4.5:1 in both themes. */
@@ -3093,16 +2968,6 @@ a.row-action {
   cursor: not-allowed;
 }
 
-.users-menu__form {
-  margin: 0;
-}
-
-/* The row menu is as wide as its longest label and every label stays on one
- * line, on a phone too. */
-.users-cell--menu .row-menu__panel {
-  width: max-content;
-}
-
 .users-cell--menu .row-menu__item {
   display: flex;
   align-items: center;
@@ -3158,40 +3023,6 @@ a.row-action {
     overflow: visible;
   }
 
-  /* The last row has no rule under it and keeps the rule's room, so it is as
-   * tall as the others. */
-  .users-table tbody .users-row:last-child .users-cell {
-    border-bottom-width: 0;
-    padding-bottom: calc(var(--space-sm) + 1px);
-  }
-
-  .users-table thead .users-col:first-child {
-    border-top-left-radius: calc(var(--radius-card) - 1px);
-  }
-
-  .users-table thead .users-col:last-child {
-    border-top-right-radius: calc(var(--radius-card) - 1px);
-  }
-
-  .users-table tbody .users-row:last-child .users-cell:first-child {
-    border-bottom-left-radius: calc(var(--radius-card) - 1px);
-  }
-
-  .users-table tbody .users-row:last-child .users-cell:last-child {
-    border-bottom-right-radius: calc(var(--radius-card) - 1px);
-  }
-
-  .users-cell--user,
-  .users-row--menu .users-cell--user {
-    display: table-cell;
-    padding-right: var(--space-sm);
-    padding-left: var(--space-md);
-  }
-
-  /* Each column is as wide as its longest French content needs on one line;
-   * the person takes what is left and gives way with an ellipsis. Nothing in
-   * a row wraps, so every row is as tall as the address and its pills. */
-  .users-col--user { padding-left: var(--space-md); }
   .users-col--role { width: 165px; }
   .users-col--frames { width: 132px; }
   .users-col--seen { width: 136px; }
@@ -3219,11 +3050,6 @@ a.row-action {
     white-space: nowrap;
   }
 
-  .users-avatar {
-    display: inline-grid;
-    margin-right: var(--space-sm);
-  }
-
   /* The email takes the whole first line; the status and "You" pills sit
    * under it. */
   .users-who {
@@ -3237,20 +3063,6 @@ a.row-action {
   .users-email {
     grid-column: 1 / -1;
     max-width: 100%;
-  }
-
-  .users-pills {
-    grid-column: 2;
-    grid-row: 2;
-  }
-
-  .users-cell--active .users-active-label {
-    display: none;
-  }
-
-  .users-cell--menu {
-    position: static;
-    padding-left: 0;
   }
 
   .users-meta,
@@ -3942,14 +3754,6 @@ a.modal__dismiss--button {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
 }
-/* The list of frames and the frame switch. A phone shows the list or one frame
- * (the server marks the view on .fleet-split); from 1200px the list is a column
- * beside the frame (a narrower page leaves the frame under 440px, too tight for
- * its rows). */
-.fleet-split {
-  display: block;
-  min-width: 0;
-}
 
 .fleet-split__main,
 .fleet-split__list {
@@ -4026,16 +3830,8 @@ a.modal__dismiss--button {
   gap: var(--space-md);
 }
 
-.fleet-list__body > .group-block {
-  margin: 0;
-}
-
 .fleet-search {
   margin: 0;
-}
-
-.fleet-frame-row .row__main {
-  min-height: 56px;
 }
 
 .fleet-frame-row .row__value {
@@ -4048,17 +3844,6 @@ a.modal__dismiss--button {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: var(--weight-semibold);
-}
-
-.fleet-frame-row .row__detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-caption-size);
-}
-
-.fleet-frame-row.is-selected .row__main {
-  background: var(--color-secondary);
 }
 
 .fleet-prepare-button,
@@ -4178,13 +3963,6 @@ a.fleet-action-button {
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
-/* The Identity section that opens a frame's page: three rows, name on the left,
- * the value on the right in small mono text. The whole row copies its value; the
- * copied word and its check follow the value. */
-.fleet-ids__row .row__text {
-  min-width: 0;
-}
-
 .fleet-ids__row .row__main {
   min-width: 0;
   flex: 0 0 auto;
@@ -4258,10 +4036,6 @@ a.fleet-action-button {
   border-radius: var(--radius-control);
   background: var(--glass-solid);
   color: var(--color-text);
-}
-
-.fleet-other {
-  margin-top: var(--space-md);
 }
 
 @media (min-width: 1200px) {
@@ -4372,11 +4146,6 @@ a.fleet-action-button {
     display: block;
   }
 
-  .fleet-list .group {
-    background: var(--glass-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 
 /* The State section: four equal tiles. Battery, flight data and firmware are
@@ -4477,13 +4246,6 @@ a.fleet-action-button {
   padding-top: var(--space-xs);
 }
 
-.fleet-stat__k {
-  display: block;
-  font-size: var(--font-caption-size);
-  line-height: 1.3;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
 .fleet-stat__v {
   display: block;
   font-weight: var(--weight-semibold);
@@ -4538,18 +4300,6 @@ a.fleet-action-button {
   display: none;
 }
 
-.fleet-tile--debug {
-  border-inline-start: 3px solid var(--color-status-warn);
-}
-
-.fleet-tile--debug .fleet-tile__icon {
-  color: var(--color-status-warn);
-}
-
-.fleet-stepper[data-debug] input.fleet-minutes.fleet-choice {
-  border-color: var(--color-status-warn);
-}
-
 .fleet-tile--wide {
   min-height: 0;
 }
@@ -4590,21 +4340,6 @@ a.fleet-action-button {
     flex: 1 1 0;
   }
 
-  .fleet-tile--control .fleet-tile__ui {
-    flex: 0 0 58%;
-  }
-}
-
-/* The settings tiles. The wake-interval tile has more room than the state
- * tiles: a larger padding and a larger gap between its heading, its caption
- * and its controls. */
-.fleet-tile--control {
-  gap: var(--space-md);
-  padding: var(--space-lg);
-}
-
-.fleet-tile--control .fleet-tile__text {
-  gap: var(--space-sm);
 }
 
 .fleet-tile__ui {
@@ -4676,20 +4411,6 @@ a.fleet-action-button {
 .fleet-unit {
   font-size: var(--font-label-size);
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
-.fleet-presets {
-  width: 100%;
-}
-
-/* A script-only row: the script gate would lose to the segmented row's own
- * display, so the row restates both states. */
-.fleet-presets.js-gate {
-  display: none;
-}
-
-.js .fleet-presets.js-gate {
-  display: flex;
 }
 
 .fleet-default {
@@ -4823,80 +4544,8 @@ a.fleet-action-button {
   display: none;
 }
 
-/* The phone anchors: State, Settings, Access and Diagnostics, kept at the top while the page
- * scrolls; from 960px every section is on screen and they are gone. */
-.fleet-anchors {
-  display: none;
-}
-
 @media (max-width: 959.98px) {
-  .fleet-anchors {
-    position: sticky;
-    top: calc(var(--safe-top) + var(--app-bar-drop));
-    z-index: 13;
-    display: flex;
-    gap: var(--space-xs);
-    box-sizing: border-box;
-    margin: 0 calc(-1 * var(--space-lg)) var(--space-md);
-    padding: var(--space-sm) var(--space-lg);
-    background-color: var(--color-canvas);
-    background-image: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-bottom) 100%);
-    background-repeat: no-repeat;
-    background-size: 100% var(--anchors-page-h, 100%);
-    background-position: 0 calc(-1 * var(--anchors-y, 0px));
-  }
-
-  /* The bar sticks below the safe area and the app bar's drop; while it
-   * sticks (fleet-anchors.js sets data-stuck) this strip fills that gap so the
-   * page never scrolls through it. The bar and the strip paint the slice of the
-   * page's own sky gradient that lies behind them (the gradient is on <html>,
-   * laid over the whole page height), so neither shows as a band. At rest the
-   * strip is off: it would cover what sits above the bar. */
-  .fleet-anchors::before {
-    content: "";
-    position: absolute;
-    right: 0;
-    bottom: 100%;
-    left: 0;
-    height: calc(var(--safe-top) + var(--app-bar-drop));
-    background-color: var(--color-canvas);
-    background-image: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-bottom) 100%);
-    background-repeat: no-repeat;
-    background-size: 100% var(--anchors-page-h, 100%);
-    background-position: 0 calc(-1 * (var(--anchors-y, 0px) - var(--safe-top) - var(--app-bar-drop)));
-  }
-
-  .fleet-anchors:not([data-stuck])::before {
-    display: none;
-  }
-
-  .fleet-anchor {
-    display: inline-flex;
-    flex: 1 1 0;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    /* Four pills share the row; a label is never narrower than its own word
-     * (Diagnostics is the longest), so it is never cut or broken. */
-    min-width: min-content;
-    min-height: 44px;
-    padding: 0 var(--space-6);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-pill);
-    background: var(--glass-solid);
-    color: var(--color-text);
-    font-size: var(--font-caption-size);
-    line-height: 1.2;
-    text-align: center;
-    text-decoration: none;
-  }
-
-  .fleet-anchor[aria-current="true"] {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-
+  /* A section an in-page link reaches stops clear of the app bar. */
   .fleet-blocks > .fleet-block {
     scroll-margin-top: calc(var(--safe-top) + var(--app-bar-drop) + 44px + 2 * var(--space-sm));
   }

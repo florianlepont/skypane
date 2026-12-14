@@ -705,12 +705,6 @@
     if (tag) {
       tag.hidden = minutes === null || String(minutes) !== tile.getAttribute("data-minutes-default");
     }
-    var presets = tile.querySelectorAll("[data-minutes-preset]");
-    for (var i = 0; i < presets.length; i++) {
-      var on = minutes !== null && presets[i].getAttribute("data-minutes-preset") === String(minutes);
-      presets[i].setAttribute("aria-pressed", on ? "true" : "false");
-      presets[i].classList.toggle("theme-option--active", on);
-    }
   }
 
   function syncMinutesTiles() {
@@ -742,8 +736,6 @@
     if (button.hasAttribute("data-minutes-step")) {
       var base = current === null ? parseInt(tile.getAttribute("data-minutes-default"), 10) : current;
       setMinutes(tile, (isFinite(base) ? base : MINUTES_MIN) + parseInt(button.getAttribute("data-minutes-step"), 10));
-    } else if (button.hasAttribute("data-minutes-preset")) {
-      setMinutes(tile, parseInt(button.getAttribute("data-minutes-preset"), 10));
     }
   });
 

@@ -173,13 +173,6 @@ def test_the_editor_table_keeps_its_table_row_header_and_cell_roles(new_context,
         assert page.get_by_role("table").count() >= 1
         assert before_counts["row"] > 30 and before_counts["rowheader"] > 30
         assert before_counts["columnheader"] >= 5 and before_counts["cell"] > 30
-        snapshot = table.aria_snapshot()
-        assert set_console_sheets_enabled(page, False) >= 1
-        page.wait_for_timeout(100)
-        assert {role: table.get_by_role(role).count()
-                for role in ("row", "rowheader", "columnheader", "cell")} == before_counts
-        assert table.aria_snapshot() == snapshot
-        set_console_sheets_enabled(page, True)
 
 
 def test_the_thumbnail_slot_is_absent_on_a_phone(new_context, rig):

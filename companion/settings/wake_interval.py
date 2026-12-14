@@ -37,7 +37,6 @@ WAKE_INTERVAL_HINT = i18n.msg(
     "display.wake_interval_range_hint", "1 to 60 min, in 1 min steps.")
 WAKE_INTERVAL_HINT_DEFAULT = i18n.msg(
     "display.wake_interval_default_hint", "Default: # min.")
-WAKE_INTERVAL_SHORTCUTS_LABEL = i18n.msg("display.wake_interval_shortcuts", "Shortcuts")
 WAKE_INTERVAL_DECREASE_LABEL = i18n.msg(
     "display.wake_interval_decrease", "Decrease by one minute")
 WAKE_INTERVAL_INCREASE_LABEL = i18n.msg(
@@ -59,7 +58,6 @@ WAKE_INTERVAL_FIELD_NAME = "wake_interval_s"
 WAKE_INTERVAL_MINUTES_FIELD_NAME = "wake_interval_min"
 WAKE_INTERVAL_MINUTES_MIN = device_config.WAKE_INTERVAL_MIN_S // 60
 WAKE_INTERVAL_MINUTES_MAX = device_config.WAKE_INTERVAL_MAX_S // 60
-WAKE_INTERVAL_PRESET_MINUTES = (5, 15, 30, 60)
 WAKE_GAUGE_CLASS = "wake-gauge"
 WAKE_GAUGE_FRESHNESS_ID = "wake-gauge-freshness"
 WAKE_GAUGE_BATTERY_ID = "wake-gauge-battery"
@@ -355,19 +353,6 @@ def _submitted_minutes(submitted):
     return None
 
 
-def _wake_presets_html(minutes):
-    buttons = "".join(
-        '<button type="button" class="theme-option%s" data-minutes-preset="%d" '
-        'aria-pressed="%s">%d</button>' % (
-            " theme-option--active" if preset == minutes else "", preset,
-            "true" if preset == minutes else "false", preset)
-        for preset in WAKE_INTERVAL_PRESET_MINUTES)
-    return (
-        '<span class="theme-form fleet-presets %s" role="group" aria-label="%s">%s</span>' % (
-            escape_html(ui_base.JS_GATE_CLASS),
-            escape_html(i18n.t(WAKE_INTERVAL_SHORTCUTS_LABEL)), buttons))
-
-
 def _wake_stepper_html(minutes_value, placeholder, error_attrs):
     def step(delta, label):
         return (
@@ -473,7 +458,7 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         '<span class="banner__pill fleet-default"%s data-minutes-tag>%s</span></span>'
         '<span class="fleet-tile__meta" id="%s">%s</span>%s</span>'
         '<span class="fleet-tile__ui">%s'
-        '<input type="hidden" name="%s" value="%s" data-minutes-seconds>%s'
+        '<input type="hidden" name="%s" value="%s" data-minutes-seconds>'
         '<span class="fleet-tile__hint" id="wake-interval-hint">%s%s</span>%s</span>'
         "</div>"
     ) % (
@@ -488,7 +473,6 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         console_only.brief_html(console_only.BRIEF_WAKE_INTERVAL),
         _wake_stepper_html(minutes_value, field_hint, error_attrs),
         escape_html(WAKE_INTERVAL_FIELD_NAME), escape_html(seconds_value),
-        _wake_presets_html(minutes),
         escape_html(i18n.t(WAKE_INTERVAL_HINT)), escape_html(default_hint), error_html,
     )
 
