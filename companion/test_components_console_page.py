@@ -84,6 +84,12 @@ def test_the_page_has_no_wizard_sample_in_either_language(rig):
         "Composants de la console")
 
 
+def test_the_page_body_holds_no_form_in_either_language(rig):
+    # The shell has the sign-out form; the page's own samples have none.
+    for suffix in ("", "; sp_ui_lang=fr"):
+        assert parse_html(_page(rig, suffix)).select("main form") == []
+
+
 def test_every_other_sample_of_the_console_family_is_on_the_page(rig):
     root = parse_html(_page(rig))
     for slug in ("sidebar-item", "key-value-rows", "list-rows", "table", "details-rows",
