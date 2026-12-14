@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the photo input in the Screen window dialog of a frame's Console
+"""Real-browser checks of the photo input in the calibration dialog of a frame's Console
 page: an administrator picks a photo of the frame showing the calibration screen, the four
 fields hold the proposed counts (editable, labelled an aid to check against the rulers), and
 Save stores whatever the fields hold. The photo is read in the browser and goes nowhere: the
@@ -127,7 +127,7 @@ def _wait_for_status(page, frame_id, text=None):
 
 
 def _save(page, frame_id):
-    page.locator("#%s button[type=submit]" % _dialog_id(frame_id)).first.click()
+    page.locator("#%s button[type=submit]:not([formaction])" % _dialog_id(frame_id)).first.click()
     page.wait_for_url("**/fleet?frame=" + frame_id + "*")
 
 

@@ -220,9 +220,8 @@ def _wifi_row_html(ctx, device, view):
 
 
 def _options_block(ctx, device, view):
-    """The Tools section: the screen window, show the calibration screen, print the
-    label, reset the settings, unpair, delete the history, factory reset, each but
-    the label with its dialog."""
+    """The Tools section: calibrate the screen, print the label, reset the settings,
+    unpair, delete the history, factory reset, each but the label with its dialog."""
     from companion.pages import fleet_options, frame_calibration
     from companion.ui import components as ui_components
     row = next((r for r in view.rows if r.frame_id == device.id), None)
@@ -230,17 +229,14 @@ def _options_block(ctx, device, view):
         return ""
     name = fleet_options.display_name(row)
     csrf = ui_components.csrf_field()
+    mode = frame_calibration.mode_of(row)
     return _block(
         fleet_options.HEADING,
-        frame_calibration.row_html(device, name)
-        + frame_calibration.screen_row_html(
-            device, name, frame_calibration.mode_of(row), csrf)
+        frame_calibration.row_html(device, name, mode)
         + fleet_options.rows_html(row, csrf),
         " fleet-block--options", "options"
     ) + frame_calibration.dialog_html(
-        device, name, csrf, view.calibration
-    ) + frame_calibration.screen_dialog_html(
-        device, name, csrf) + fleet_options.dialogs_html(row, csrf)
+        device, name, csrf, view.calibration, mode) + fleet_options.dialogs_html(row, csrf)
 
 
 def _ids_block(device, view):

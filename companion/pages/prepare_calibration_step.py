@@ -9,10 +9,10 @@ bar numbers it by its place in `STEPS`; no number appears in this module or its 
 
 The step is inert until a script (`static/frame-prep/calibration-step.js`) gives it a
 state: it has no state attribute before, every button but none is hidden, and every value
-the script shows is written with `textContent`. The four fields come from the builder
-the frame page's dialog uses, under their own id prefix, so the same wording and limits
-serve both. The markup names the frame nowhere: the script knows only the frame's label
-id and the routes answer by it.
+the script shows is written with `textContent`. The stage (frame schematic, four
+fields, photo block) comes from the builder the frame page's dialog uses, under its own id
+prefix, so the same wording, limits and look serve both. The markup names the frame
+nowhere: the script knows only the frame's label id and the routes answer by it.
 """
 from companion import i18n
 from companion.pages import frame_calibration, prepare_page
@@ -127,19 +127,6 @@ def _buttons_html():
         button(_SKIP, "secondary", SKIP_ID)))
 
 
-def _schematic_html():
-    """A decorative picture of the frame: the visible window dashed inside the screen and the
-    four sides named at its edges. It carries no number and is hidden from assistive
-    technology; the labelled fields below say everything it shows."""
-    tags = "".join(
-        '<span class="calibration-schematic__tag calibration-schematic__tag--%s">%s</span>' % (
-            side, _t(frame_calibration.SIDE_LABELS[side])) for side in frame_calibration.SIDES)
-    return (
-        '<div class="calibration-schematic" aria-hidden="true">'
-        '<div class="calibration-schematic__screen"><span class="calibration-schematic__window">'
-        '</span>%s</div></div>' % tags)
-
-
 def calibration_step_html():
     """The calibration step: the status line, the sentence
     that says Skip is always possible, the four number fields, the photo block that
@@ -148,13 +135,13 @@ def calibration_step_html():
     no state until the script gives it one; the collapsed line it leaves is written by
     the script."""
     body = (
-        '<p class="text-label" id="%s" role="status" aria-live="polite" hidden></p>'
+        '<p class="text-label calibration-status" id="%s" role="status" aria-live="polite" '
+        'hidden></p>'
         '<p class="field-error" id="%s" role="alert" hidden></p>'
-        '<div class="calibration-stage">%s<div id="%s">%s</div></div>%s%s%s'
+        '%s%s%s'
         '<p class="text-label" id="%s" hidden>%s</p>'
     ) % (
-        STATUS_ID, NOTICE_ID, _schematic_html(), FIELDS_ID,
-        frame_calibration.fields_html(PREFIX, {}, {}), frame_calibration.photo_html(PREFIX),
+        STATUS_ID, NOTICE_ID, frame_calibration.view_html(PREFIX, {}, {}, FIELDS_ID),
         _refusals_html(), _buttons_html(), LATER_ID, _t(_LATER))
     return prepare_page.step_html(
         prepare_page.STEP_CALIBRATION, body, False,

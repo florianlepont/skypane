@@ -1195,13 +1195,27 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     font-size: var(--console-caption-size);
   }
 
-  /* The calibration step keeps the Console's small radius. */
-  .dashboard-shell--console .prepare-step[data-prepare-step="calibration"] .calibration-stage,
+  /* The calibration view (the Prepare step and the frame page's dialog) keeps the Console's
+   * small radius. */
+  .dashboard-shell--console .calibration-stage,
   .dashboard-shell--console .calibration-schematic__screen,
   .dashboard-shell--console .calibration-schematic__window,
-  .dashboard-shell--console #prepare-calibration-status:not([hidden]),
+  .dashboard-shell--console .calibration-status:not([hidden]),
   .dashboard-shell--console [data-calibration-photo] {
     border-radius: var(--console-radius);
+  }
+
+  /* In the calibration dialog (a 400px compact modal) the photo block keeps the bold camera
+   * title the step gives it, and its button sits under the words at its own width. */
+  .dashboard-shell--console dialog.modal .calibration-view [data-calibration-photo] .modal__field > label {
+    font-size: inherit;
+    font-weight: var(--weight-title);
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console dialog.modal .calibration-view [data-calibration-photo] [data-photo-choose] {
+    width: auto;
+    align-self: flex-start;
   }
 
   .dashboard-shell--console .prepare-check__state {
