@@ -51,3 +51,11 @@ not stated. The four numbers stay as they are.
 
 If a screen later shows text cut by the mat, the readings are repeated and the
 four numbers corrected.
+
+## Second 7.3-inch frame (2026-12-14)
+
+The per-frame screen calibration was run on the second 7.3-inch frame: the
+margins read from the calibration screen close up are left 48, top 30,
+right 50 and bottom 2, the same as the type's window above, so the frame keeps
+the type's default and no per-frame value differs from it.
+
