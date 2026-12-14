@@ -14,6 +14,7 @@ only). Stored text (airline names, callsigns, aircraft types) reaches the
 markup only through `escape_html`; dialog ids are slugs derived from the
 normalised airline key.
 """
+import hashlib
 import sqlite3
 from urllib.parse import parse_qs, urlencode
 
@@ -110,6 +111,20 @@ SORT_PARAM = "sort"
 TEXT_PARAM = "q"
 
 DIALOG_PREFIX = "dlg-airline-"
+# A dialog id is at most 64 characters (`ui.modal`): a longer airline slug is cut and given a
+# short digest of the whole slug, so two long names sharing a start keep distinct ids.
+_DIALOG_ID_MAX = 64
+_DIGEST_LEN = 8
+
+
+def dialog_id(slug):
+    """The dialog id of an airline's card: the prefix and slug, shortened to fit."""
+    full = DIALOG_PREFIX + slug
+    if len(full) <= _DIALOG_ID_MAX:
+        return full
+    digest = hashlib.sha256(slug.encode("utf-8")).hexdigest()[:_DIGEST_LEN]
+    head = full[:_DIALOG_ID_MAX - _DIGEST_LEN - 1].rstrip("-")
+    return "%s-%s" % (head, digest)
 GRID_ID = "collection-grid"
 _HISTORY_ERRORS = (sqlite3.Error, OSError)
 
@@ -259,7 +274,7 @@ def _card_html(entry, state_dir, ranks="", kinds=""):
         '<span class="collection-card__pill">%s</span>'
     ) % (escape_html(_seen_text(entry.times_seen)), _rarity_pill_html(entry.rarity))
     link = ui_modal.trigger_html(
-        DIALOG_PREFIX + entry.slug,
+        dialog_id(entry.slug),
         '<span class="collection-card__art">%s</span>%s'
         '<span class="collection-card__name">%s</span>%s' % (
             _picture_html(entry, state_dir), new, escape_html(entry.name), line_html),
@@ -304,7 +319,7 @@ def _sheet_html(entry, state_dir):
     art = '<div class="collection-sheet__art">%s</div>' % _picture_html(
         entry, state_dir) if has_picture else ""
     return ui_modal.sections_dialog_html(
-        DIALOG_PREFIX + entry.slug, entry.name, "", art + body,
+        dialog_id(entry.slug), entry.name, "", art + body,
         i18n.t(CLOSE_TEXT), "#" + GRID_ID, extra_class="collection-sheet")
 
 

@@ -474,9 +474,12 @@
     min-height: 0;
   }
 
-  /* Activity: a flat list of hairline rows, the secondary words at the caption size. */
+  /* Activity: a flat list of hairline rows, the secondary words at the caption size. Every row
+   * is its own grid, so the outcome column has a fixed width: a failed event's pill would
+   * otherwise narrow that row's Who and Action columns against the others. A long action ends
+   * in an ellipsis; the row opens on its full details. */
   .dashboard-shell--console .audit-cards {
-    --audit-columns: 10rem minmax(0, 1fr) minmax(0, 2fr) auto 20px;
+    --audit-columns: 10rem minmax(0, 0.75fr) minmax(0, 2fr) 4.25rem 20px;
     padding: 0;
     background: none;
     border: 0;
@@ -489,6 +492,12 @@
     min-height: var(--console-row-h);
     padding: var(--space-xs) var(--space-sm);
     row-gap: 0;
+  }
+
+  .dashboard-shell--console .audit-event__action {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   /* The hairline sits on the row's own <details>, so each row is the only edge in its parent. */
@@ -549,6 +558,13 @@
     display: block;
     flex: 0 1 20rem;
     min-width: 12rem;
+  }
+
+  /* The chips keep one line inside their track: when search and chips do not fit side by
+   * side, the search wraps under them instead of the chips wrapping out of the track. */
+  .dashboard-shell--console .audit-toolbar > .filter-bar__chips {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
   }
 
   .dashboard-shell--console .audit-event__when {
@@ -1580,7 +1596,7 @@
     display: none;
   }
 
-  .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row, .fleet-option) .row__label {
+  .dashboard-shell--console .fleet-other:not(.pair-console) .group > .row:not(.fleet-ids__row, .fleet-option) .row__label {
     display: none;
   }
 

@@ -901,8 +901,7 @@ class Handler(
         if method != "GET" or not route.device_scoped \
                 or route_match.device_id is not None:
             return None
-        page = legacy_pages.frame_page_target(
-            route_match.path, principal is not None and principal.role == access.ADMIN)
+        page = legacy_pages.frame_page_target(route_match.path)
         if principal is None or page is None:
             return None
         if principal.role == access.ADMIN and "device" in dict(

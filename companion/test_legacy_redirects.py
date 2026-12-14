@@ -9,7 +9,7 @@ import html
 import pytest
 
 import fleet_console_support as fx
-from companion import device_scope, prefs
+from companion import prefs
 from companion_app_server import InProcessAppServer, http_request
 
 
@@ -38,12 +38,13 @@ def test_old_bookmarks_reach_the_equivalent_page_for_every_signed_in_role(fleet)
     server, seed = fleet
     owner = fx.user_cookie(server.state_dir, fx.OWNER_EMAIL)
     admin = fx.admin_cookie(server.state_dir)
-    # An owner is sent to their frame; an administrator to the fleet's first frame.
-    for cookie, frame in (
-            (owner, seed.owned_id),
-            (admin, device_scope.default_device(server.state_dir).id)):
-        status, location, _body = _get(server, cookie, "/settings")
-        assert (status, location) == (303, "/devices/%s/display" % frame)
+    # An owner is sent to their frame; an administrator to the same place as their own
+    # Style page, never to the fleet's first frame when that is someone else's.
+    status, location, _body = _get(server, owner, "/settings")
+    assert (status, location) == (303, "/devices/%s/display" % seed.owned_id)
+    status, location, _body = _get(server, admin, "/settings")
+    assert (status, location) == _get(server, admin, "/display")[:2]
+    assert location != "/devices/%s/display" % seed.owned_id
 
 
 def test_the_removed_history_and_preview_addresses_are_not_found(fleet):

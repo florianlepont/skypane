@@ -556,7 +556,8 @@ def _admin_moves_to_account(key, name):
     pages to the account page; the matrix administrator owns none."""
     return (
         name == "admin" and key[0] == "GET"
-        and key[1] in matrix_rows_landing.FRAME_PAGE_REDIRECTS)
+        and (key[1] in matrix_rows_landing.FRAME_PAGE_REDIRECTS
+             or key[1] in matrix_rows_landing.FRAME_LEGACY_TARGETS))
 
 
 def _moves_to_own_frame(key, name):

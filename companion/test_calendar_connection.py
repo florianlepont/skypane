@@ -404,7 +404,8 @@ def test_connecting_a_first_calendar_with_zero_flights_succeeds_and_reads_as_zer
         server, session, _NEW_URL,
         cah.make_calendar_transport(body=b"BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"))
     assert status == 303 and "flash=calendar_connect_ok" in headers["Location"]
-    status2, _h, page = http_request(server.base_url() + "/display/calendar", cookie=session)
+    status2, _h, page = http_request(
+        server.base_url() + "/devices/%s/display/calendar" % server.frame_id, cookie=session)
     assert 'data-calendar-state="zero"' in page.decode()
 
 
@@ -447,7 +448,9 @@ def test_the_connection_page_loads_calendar_connect_js_and_it_is_es5_and_sink_fr
     fetches"""
     server = app_server_in_process
     session = login(server)
-    _s, _h, page = http_request(server.base_url() + "/display/calendar/connect", cookie=session)
+    _s, _h, page = http_request(
+        server.base_url() + "/devices/%s/display/calendar/connect" % server.frame_id,
+        cookie=session)
     assert layout.CALENDAR_CONNECT_SCRIPT_SRC in page.decode()
     src = served_asset(server, layout.CALENDAR_CONNECT_SCRIPT_SRC)
     assert src.count('"use strict"') == 1

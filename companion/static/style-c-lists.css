@@ -428,11 +428,11 @@ button.row-menu__item:hover {
   overflow: visible;
 }
 
+/* --seg-idle-fg is already the muted ink; a second dimming fell under 4.5:1. */
 .filter-chip__count {
   font-size: var(--font-caption-size);
   line-height: 1.2;
   color: var(--seg-idle-fg);
-  opacity: 0.75;
 }
 
 .filter-bar.filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip input:checked + .filter-chip__box {

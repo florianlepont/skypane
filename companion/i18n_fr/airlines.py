@@ -88,8 +88,8 @@ MESSAGES = {
     "airlines.airline_illustration": "Illustration de la compagnie",
     "airlines.close": "Fermer",
     "airlines.your_name_for_prefix_is_not_used":
-        "Votre nom « %s » pour le préfixe %s n’est pas utilisé : le nom "
-        "intégré « %s » l’emporte.",
+        "Votre nom « %s » pour le préfixe %s n’est pas utilisé : le nom "
+        "intégré « %s » l’emporte.",
 
     # --- The "Unidentified airlines" gap strip and its cards --------
     "airlines.other_unresolved_prefixes": "%d autres préfixes non résolus — ",

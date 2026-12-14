@@ -148,10 +148,10 @@ def test_legacy_redirects_keep_the_device_prefix(fleet_app, legacy, target):
     status, headers, _ = http_request(server.base_url() + prefix + legacy, cookie=cookie)
     assert status == 303
     assert headers.get("Location") == prefix + target
-    # Without a prefix the legacy path acts on the served frame, which a
-    # fleet row addresses by its own id.
+    # Without a prefix the legacy path goes where the page it was replaced by goes.
     status, headers, _ = http_request(server.base_url() + legacy, cookie=cookie)
-    assert headers.get("Location") == "/devices/%s%s" % (fleet.live.id, target)
+    _status, replaced, _ = http_request(server.base_url() + target, cookie=cookie)
+    assert status == 303 and headers.get("Location") == replaced.get("Location")
 
 
 def test_history_scope_is_opened_on_the_device_directory(fleet_app):

@@ -5722,7 +5722,8 @@ a.btn[aria-disabled="true"] {
     position: fixed;
     inset: 0;
     z-index: 44;
-    background: color-mix(in srgb, var(--color-text) 55%, transparent);
+    /* The shared scrim: it darkens the page in both themes, as a dialog's does. */
+    background: var(--color-scrim);
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
     /* Arrives with the panel it dims; closing removes it at once. */

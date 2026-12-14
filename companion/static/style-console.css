@@ -231,6 +231,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     gap: var(--space-10);
     font-size: var(--font-label-size);
     font-weight: var(--weight-regular);
+    white-space: nowrap;
     border-radius: var(--radius-control);
   }
 
