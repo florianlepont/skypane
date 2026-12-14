@@ -73,7 +73,7 @@ def test_an_unexpected_error_on_a_post_answers_the_500_page_and_the_server_lives
     server, _seed, cookie = rig
     monkeypatch.setattr(fleet_db, "add_user", _boom)
     status, _headers, body = fx.post(
-        server, cookie, "/users/invite", {"email": "new@example.test", "role": "user"})
+        server, cookie, "/users/invite", {"invitee": "new@example.test", "role": "user"})
     assert status == 500
     assert TITLE["en"] in _text(body) and SECRET_DETAIL not in body
     captured = capsys.readouterr()
