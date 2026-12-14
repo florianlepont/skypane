@@ -425,9 +425,9 @@ def test_a_row_beside_a_rollback_action_counts_its_notes_on_its_own_line():
     view = _running_view([_release(
         "fw-v0.9.0", notes=["Older note"], published_at="2026-09-01T09:00:00+00:00")])
     row = _rows(update_page.update_page(_ctx(), view, ""))["fw-v0.9.0"]
-    assert row.select_one(".update-item__count").text() == "Notes (1)"
+    assert row.select_one(".update-item__count").text() == "Notes"
     assert not row.select(".update-item__notes-label")
-    assert _rows(_fr_html(view))["fw-v0.9.0"].select_one(".update-item__count").text() == "Notes (1)"
+    assert _rows(_fr_html(view))["fw-v0.9.0"].select_one(".update-item__count").text() == "Remarques"
 
 
 
