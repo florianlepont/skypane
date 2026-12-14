@@ -92,7 +92,7 @@ PHOTO_PROPOSED = i18n.msg(
     "Check each number against the rulers before saving.")
 PHOTO_PARTIAL = i18n.msg(
     "frame_calibration.photo_partial",
-    "One side could not be read: type it from the rulers, and check the other numbers.")
+    "Some sides could not be read: type them from the rulers, and check the other numbers.")
 PHOTO_CHECK_SIDE = i18n.msg(
     "frame_calibration.photo_check_side",
     "To check")

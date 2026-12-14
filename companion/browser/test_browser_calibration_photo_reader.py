@@ -81,7 +81,7 @@ def _assert_well_formed(result):
     if not result["ok"]:
         return
     unread = [side for side in SIDES if result["margins"][side] is None]
-    assert len(unread) <= 1, result
+    assert len(unread) < len(SIDES), result
     for side in SIDES:
         margin, confidence = result["margins"][side], result["confidence"][side]
         if margin is None:
@@ -356,10 +356,18 @@ def test_one_side_that_could_not_be_read_is_handed_out_empty(page, module_server
     assert result == {"ok": True, "margins": margins, "confidence": confidence, "residual": 0.4}
 
 
-@pytest.mark.parametrize("sides", [("left", "top"), ("top", "bottom"), SIDES])
-def test_two_or_more_sides_that_could_not_be_read_refuse_the_photo(page, module_server, sides):
+@pytest.mark.parametrize("sides", [("left", "top"), ("top", "bottom"), ("left", "top", "right")])
+def test_any_sides_that_could_not_be_read_are_handed_out_empty_and_the_rest_kept(
+        page, module_server, sides):
     margins = dict(GOOD_MARGINS, **{side: None for side in sides})
     confidence = dict(GOOD_CONFIDENCE, **{side: 0 for side in sides})
+    result = _call(page, module_server, "finishReading", margins, confidence, 0.4)
+    assert result == {"ok": True, "margins": margins, "confidence": confidence, "residual": 0.4}
+
+
+def test_a_photo_with_no_side_read_is_refused(page, module_server):
+    margins = {side: None for side in SIDES}
+    confidence = {side: 0 for side in SIDES}
     assert _call(page, module_server, "finishReading", margins, confidence, 0.4) == REFUSED
 
 

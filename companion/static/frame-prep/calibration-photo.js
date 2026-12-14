@@ -845,8 +845,8 @@ function refusal(reason) {
   return { ok: false, reason };
 }
 
-/** The least number of sides a reading must hold; a side that could not be read is null. */
-const MIN_SIDES = 3;
+/** The least number of sides a reading must hold (any of them); a side that could not be read is null. */
+const MIN_SIDES = 1;
 
 /**
  * The reading as it is handed out: a refusal ("unreadable_side") unless at least MIN_SIDES
@@ -946,14 +946,14 @@ const TURNS_TO_TRY = [1, 3, 2];
  * when its marks are not found, so a photo taken with the phone held upright is read too.
  * Returns {ok: true, margins: {left, top, right, bottom},
  * confidence: {left, top, right, bottom}, residual} (counts of hidden pixels, or null for
- * one side the rulers did not show, with a confidence of 0; at least three sides are read;
+ * a side the rulers did not show, with a confidence of 0; at least one side is read;
  * confidence 0 to 1, residual in screen pixels), or {ok: false, reason} with
  * a reason from REFUSAL_REASONS.
  */
 export function readCalibration(image) {
   const upright = readUpright(image);
   if (FINAL_REASONS.includes(upright.reason)) return upright;
-  // A reading with every side wins at once; one with a side missing is kept in case a turn
+  // A reading with every side wins at once; one with sides missing is kept in case a turn
   // reads more sides, and handed out when none does.
   let best = upright;
   if (upright.ok && !missingSide(upright)) return upright;

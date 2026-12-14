@@ -281,7 +281,7 @@ def test_a_side_the_reader_could_not_read_is_left_empty_and_marked_to_check(new_
         _choose(page, wall, _photo_file(_good_photo()))
         text = _wait_for_status(page, wall)
         assert text.startswith("Filled in from the photo"), text
-        assert "One side could not be read" in text, text
+        assert "Some sides could not be read" in text, text
         assert _values(page, wall) == {"left": "10", "top": "31", "right": "10", "bottom": ""}
         assert page.locator("#%s-bottom" % dialog).get_attribute("data-autofilled") is None
         assert page.locator("#%s-left" % dialog).get_attribute("data-autofilled") is not None

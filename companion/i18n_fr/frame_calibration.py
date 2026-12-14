@@ -85,8 +85,8 @@ MESSAGES = {
     "frame_calibration.photo_proposed":
         "Vérifiez chaque nombre sur les règles avant d’enregistrer.",
     "frame_calibration.photo_partial":
-        "Un côté n’a pas pu être lu\u00a0: saisissez-le d’après les règles et vérifiez les "
-        "autres nombres.",
+        "Certains côtés n’ont pas pu être lus\u00a0: saisissez-les d’après les règles et "
+        "vérifiez les autres nombres.",
     "frame_calibration.photo_check_side": "À vérifier",
     "frame_calibration.photo_marks":
         "Les quatre repères carrés n’ont pas été trouvés\u00a0: affichez l’écran de calibrage "
