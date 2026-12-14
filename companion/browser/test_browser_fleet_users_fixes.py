@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the Fleet and Users fixes: the Users Active switch acts in place
-(no page load, scroll and focus kept), a typed wake interval is not snapped by the slider, and the System view is one
+"""Real-browser checks of the Fleet and Users fixes: the signed-in administrator's row offers no
+Delete, a typed wake interval is not snapped by the slider, and the System view is one
 column with counts at the right edge. Every read waits for a settled page first."""
 import animation_settle
 import pytest
@@ -47,46 +47,6 @@ def _disabled(server, user_id):
             "SELECT disabled FROM users WHERE id = ?", (user_id,)).fetchone()[0]
     finally:
         conn.close()
-
-
-@pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_DESKTOP], ids=["360", "1280"])
-@pytest.mark.parametrize("lang", ["en", "fr"])
-def test_the_active_switch_acts_in_place_without_reloading_the_page(
-        new_context, app_server_in_process, viewport, lang):
-    server = app_server_in_process
-    context, page, seed = _page(new_context, server, "/users", viewport, lang)
-    try:
-        row = "#user-%d" % seed.user_id
-        switch = page.locator(row + " button.switch")
-        switch.evaluate("e => e.scrollIntoView({block: 'center'})")
-        page.wait_for_function(_OWNS_CENTRE, arg=row + " button.switch", timeout=10000)
-        page.evaluate("() => { window.__same_document = true; }")
-        switch.click()
-        page.wait_for_function(
-            "sel => document.querySelector(sel).getAttribute('aria-checked') === 'false'"
-            " && !document.querySelector(sel).closest('tr').hasAttribute('data-pending')",
-            arg=row + " button.switch", timeout=10000)
-        # Same document (no navigation), the status mark follows, and the server agrees.
-        assert page.evaluate("() => window.__same_document === true")
-        assert page.locator(row + " .users-pill--disabled").is_visible()
-        assert page.locator(row + " .users-status .users-pill:visible").count() == 1
-        assert _disabled(server, seed.user_id) == 1
-        # The first answer's toast floats above the tab bar and can cover the last card on a
-        # short page (hovering it pauses its dismissal): move away and let it go first.
-        page.mouse.move(2, 2)
-        page.wait_for_function("() => !document.querySelector('[data-toast]')", timeout=20000)
-        switch.evaluate("e => e.scrollIntoView({block: 'center'})")
-        switch.click()
-        page.wait_for_function(
-            "sel => document.querySelector(sel).getAttribute('aria-checked') === 'true'"
-            " && !document.querySelector(sel).closest('tr').hasAttribute('data-pending')",
-            arg=row + " button.switch", timeout=10000)
-        assert page.evaluate("() => window.__same_document === true")
-        assert page.locator(row + " .users-pill--disabled").is_hidden()
-        assert _disabled(server, seed.user_id) == 0
-        assert not _assert_no_page_overflow(page, "users-switch", viewport["width"])
-    finally:
-        context.close()
 
 
 def test_the_signed_in_administrators_row_offers_no_delete(new_context, app_server_in_process):

@@ -70,13 +70,13 @@ console_flash.register_flash(
     i18n.msg("admin_users.flash_role_saved_detail", "{email} is now {role}."))
 console_flash.register_flash(
     FLASH_DISABLED, "success",
-    i18n.msg("admin_users.flash_user_disabled", "User disabled"),
+    i18n.msg("admin_users.flash_user_disabled", "Account archived"),
     i18n.msg(
         "admin_users.flash_user_disabled_detail",
         "{email} is signed out and cannot sign in."))
 console_flash.register_flash(
     FLASH_ENABLED, "success",
-    i18n.msg("admin_users.flash_user_enabled", "User enabled"),
+    i18n.msg("admin_users.flash_user_enabled", "Account reactivated"),
     i18n.msg("admin_users.flash_user_enabled_detail", "{email} can sign in again."))
 console_flash.register_flash(
     FLASH_UNLINKED, "success",

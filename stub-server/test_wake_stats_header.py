@@ -130,8 +130,10 @@ def test_live_device_state_files_are_unchanged_by_the_header(served):
     for name, doc in without.items():
         assert sorted(with_header[name]) == sorted(doc)
     assert with_header["battery_state.json"]["battery_mv"] == 3900
-    # Both polls report 3900 mV within one second: one (ts, battery) row.
-    assert [r["battery_mv"] for r in rows(fleet.live.frame_dir)] == [3900]
+    # Both polls report 3900 mV. Readings are kept one per second, so the two polls give one
+    # row, or two when they fall either side of a second boundary; never a different value.
+    readings = [r["battery_mv"] for r in rows(fleet.live.frame_dir)]
+    assert readings in ([3900], [3900, 3900]), readings
 
 
 def test_header_value_never_reaches_stdout(served):

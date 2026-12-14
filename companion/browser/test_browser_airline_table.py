@@ -522,6 +522,14 @@ def _choose(page, label):
     if chip.is_visible():
         chip.click()
         return
+    pick = page.locator("[data-filter-pick]")
+    if pick.is_visible():
+        # A phone: the one Show row's native list.
+        value = pick.evaluate(
+            "(s, label) => [...s.options].find(o => o.text.replace(/ \\d+$/, '') === label).value",
+            label)
+        pick.select_option(value)
+        return
     page.locator(".filter-more__toggle").click()
     page.locator("[data-chip-pick]", has_text=re.compile("^%s( \\d+)?$" % label)).click()
 
@@ -546,7 +554,7 @@ def test_the_chips_filter_by_kind_and_clearing_restores_every_row(
         assert seen + unseen == tables - 1, counts
         assert known == page.locator("tbody.airline-group:has(.airlines-todo)").count(), counts
         assert labels[2] == "To illustrate", labels
-        _chip(page, "Unidentified").click()
+        _choose(page, "Unidentified")
         _visible_group_count_is(page, 1)
         assert page.locator(GAP).is_visible()
         _choose(page, "Seen")
@@ -555,12 +563,12 @@ def test_the_chips_filter_by_kind_and_clearing_restores_every_row(
         _choose(page, "Not seen yet")
         _visible_group_count_is(page, unseen)
         assert page.locator(TRANSAVIA).is_hidden()
-        _chip(page, "To illustrate").click()
+        _choose(page, "To illustrate")
         _visible_group_count_is(page, known)
         assert page.locator("tbody.airline-group:not([hidden]):has(.airlines-todo)").count() == known
         assert "Lufthansa" in page.locator(
             "tbody.airline-group:not([hidden]) .airlines-name").all_inner_texts()
-        _chip(page, "All").click()
+        _choose(page, "All")
         _visible_group_count_is(page, total)
     finally:
         context.close()
@@ -832,31 +840,24 @@ def test_naming_a_prefix_is_audited(new_context, make_app_server):
         context.close()
 
 
-def test_the_filter_chips_scroll_sideways_on_one_line_on_a_phone(new_context, server):
-    """the chips never wrap on a phone: one line that scrolls sideways with no scrollbar drawn,
-    still a labelled radio group the arrow keys move through (the focused chip is scrolled into
-    view); a wide screen sets them as text tabs on the search field's line, the search at the right"""
+def test_a_phone_shows_one_native_show_row_and_a_wide_screen_text_tabs(new_context, server):
+    """a phone draws no chip: one "Show" row whose native list is laid over the whole row and
+    chooses the chip's radio (the arrow keys move through it as through any list); a wide
+    screen sets the chips as text tabs on the search field's line, the search at the right"""
     context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED)
     try:
-        group = "fieldset.filter-bar__chips--scroll"
-        # The two chips after the third live in the "More filters" menu, like on a wide screen.
-        tops = page.locator(group + " label.filter-chip:visible").evaluate_all(
-            "els => els.map(e => Math.round(e.getBoundingClientRect().top))")
-        assert len(tops) == 3 and len(set(tops)) == 1, tops
-        metrics = page.locator(group).evaluate(
-            "e => ({scroll: e.scrollWidth, client: e.clientWidth, bar: getComputedStyle(e).scrollbarWidth,"
-            " overflow: getComputedStyle(e).overflowX, legend: e.querySelector('legend').textContent})")
-        assert metrics["scroll"] > metrics["client"] and metrics["overflow"] == "auto", metrics
-        assert metrics["bar"] == "none" and metrics["legend"], metrics
-        last = page.locator(group + " label.filter-chip:visible input").last
-        page.locator(group + " input").first.focus()
-        for _ in range(2):
-            page.keyboard.press("ArrowRight")
+        assert page.locator("fieldset.filter-bar__chips--scroll label.filter-chip:visible").count() == 0
+        pick = page.locator("[data-filter-pick]")
+        assert pick.get_attribute("aria-label") == "Show"
+        assert page.locator(".filter-pick").bounding_box()["height"] >= 44
+        pick.focus()
+        page.keyboard.press("ArrowDown")
         page.wait_for_function(
-            "g => { const c = document.querySelector(g + ' input:checked').closest('label').getBoundingClientRect();"
-            " return c.left >= 0 && c.right <= innerWidth + 1; }", arg=group, timeout=5000)
-        assert last.is_checked()
-        _assert_no_page_overflow(page, "the scrolling chips")
+            "() => document.querySelector('.filter-bar__chips input:checked').value"
+            " === document.querySelector('[data-filter-pick]').value"
+            " && document.querySelector('[data-filter-pick]').selectedIndex === 1")
+        assert page.locator("[data-filter-pick-value]").inner_text().startswith("Unidentified")
+        _assert_no_page_overflow(page, "the Show row")
     finally:
         context.close()
     context, page = _open(new_context, server, VIEWPORT_DESKTOP)

@@ -84,7 +84,7 @@ const PANEL_H = LAYOUT.panel[1];
 const SIDES = LAYOUT.sides;
 // A mark whose match with the pattern is below this share of the best mark's is
 // taken to be partly under the mat (marks in full view match within about 8%).
-const HIDDEN_MARK_RATIO = 0.88;
+const HIDDEN_MARK_RATIO = 0.70;
 // A measured edge lies within a few tenths of a pixel of the true one, on
 // either side; this much is allowed above a whole pixel before the count
 // is rounded up to the next one.
@@ -845,15 +845,24 @@ function refusal(reason) {
   return { ok: false, reason };
 }
 
+/** The least number of sides a reading must hold (any of them); a side that could not be read is null. */
+const MIN_SIDES = 1;
+
 /**
- * The reading as it is handed out: a refusal ("unreadable_side") unless every
- * margin is a whole, non-negative number of pixels and every confidence is a finite number.
+ * The reading as it is handed out: a refusal ("unreadable_side") unless at least MIN_SIDES
+ * margins are whole, non-negative numbers of pixels (a side that could not be read is null,
+ * with a confidence of 0) and every confidence and the residual are finite numbers.
  */
 export function finishReading(margins, confidence, residual) {
-  const whole = SIDES.every((side) => Number.isInteger(margins[side]) && margins[side] >= 0);
+  const whole = (side) => Number.isInteger(margins[side]) && margins[side] >= 0;
+  const missing = (side) => margins[side] === null && confidence[side] === 0;
   const finite = SIDES.every((side) => Number.isFinite(confidence[side])) && Number.isFinite(residual);
-  if (!whole || !finite) return refusal("unreadable_side");
-  if (margins.top > MARGIN_LIMIT || margins.bottom > MARGIN_LIMIT) return refusal("margin_over_limit");
+  const readable = SIDES.filter(whole).length;
+  if (!finite || readable < MIN_SIDES || !SIDES.every((side) => whole(side) || missing(side))) {
+    return refusal("unreadable_side");
+  }
+  const over = (side) => whole(side) && margins[side] > MARGIN_LIMIT;
+  if (over("top") || over("bottom")) return refusal("margin_over_limit");
   return {
     ok: true,
     margins: { left: margins.left, top: margins.top, right: margins.right, bottom: margins.bottom },
@@ -864,13 +873,7 @@ export function finishReading(margins, confidence, residual) {
   };
 }
 
-/**
- * Reads the photo. Returns {ok: true, margins: {left, top, right, bottom},
- * confidence: {left, top, right, bottom}, residual} (counts of hidden pixels,
- * confidence 0 to 1, residual in screen pixels), or {ok: false, reason} with
- * a reason from REFUSAL_REASONS.
- */
-export function readCalibration(image) {
+function readUpright(image) {
   if (!image || !(image.width > 8) || !(image.height > 8)) return refusal("marks_not_found");
   const grey = limitSize(greyscale(image));
   const marks = findMarks(grey);
@@ -891,11 +894,78 @@ export function readCalibration(image) {
     const rulers = LAYOUT.ruler_positions[side].map((_, i) => readRuler(grey, homography, side, i, reference));
     for (const r of rulers) if (r.edge !== null) shifts.push(Math.abs(r.shift));
     const combined = combineSide(rulers);
-    if (combined === null) return refusal("unreadable_side");
-    margins[side] = Math.max(0, Math.ceil(combined.edge - ROUND_SLACK));
-    confidence[side] = combined.confidence;
+    if (combined === null) {
+      margins[side] = null;
+      confidence[side] = 0;
+    } else {
+      margins[side] = Math.max(0, Math.ceil(combined.edge - ROUND_SLACK));
+      confidence[side] = combined.confidence;
+    }
   }
   const residual = shifts.length ? Math.round(median(shifts) * 100) / 100 : 0;
   if (residual > 2) return refusal("residual_too_large");
   return finishReading(margins, confidence, residual);
+}
+
+/** The picture turned `turns` quarter turns clockwise, as an ImageData-shaped object. */
+export function rotateQuarterTurns(image, turns) {
+  const quarter = ((turns % 4) + 4) % 4;
+  if (quarter === 0) return image;
+  const { width, height, data } = image;
+  const swap = quarter % 2 === 1;
+  const outWidth = swap ? height : width;
+  const outHeight = swap ? width : height;
+  const out = new Uint8ClampedArray(outWidth * outHeight * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let ox = x;
+      let oy = y;
+      if (quarter === 1) { ox = height - 1 - y; oy = x; }
+      else if (quarter === 2) { ox = width - 1 - x; oy = height - 1 - y; }
+      else { ox = y; oy = width - 1 - x; }
+      const from = (y * width + x) * 4;
+      const to = (oy * outWidth + ox) * 4;
+      out[to] = data[from];
+      out[to + 1] = data[from + 1];
+      out[to + 2] = data[from + 2];
+      out[to + 3] = data[from + 3];
+    }
+  }
+  return { width: outWidth, height: outHeight, data: out };
+}
+
+// Every refusal but a margin over the limit can be an orientation's doing: turned, the
+// marks are not found, or found with the rulers read the wrong way (a residual too large).
+const FINAL_REASONS = ["margin_over_limit"];
+// The orders tried after the upright picture: a phone held upright in front of a landscape
+// frame gives a quarter turn either way, a phone held upside down a half turn.
+const TURNS_TO_TRY = [1, 3, 2];
+
+/**
+ * Reads the photo, upright first and then turned a quarter turn each way and upside down
+ * when its marks are not found, so a photo taken with the phone held upright is read too.
+ * Returns {ok: true, margins: {left, top, right, bottom},
+ * confidence: {left, top, right, bottom}, residual} (counts of hidden pixels, or null for
+ * a side the rulers did not show, with a confidence of 0; at least one side is read;
+ * confidence 0 to 1, residual in screen pixels), or {ok: false, reason} with
+ * a reason from REFUSAL_REASONS.
+ */
+export function readCalibration(image) {
+  const upright = readUpright(image);
+  if (FINAL_REASONS.includes(upright.reason)) return upright;
+  // A reading with every side wins at once; one with sides missing is kept in case a turn
+  // reads more sides, and handed out when none does.
+  let best = upright;
+  if (upright.ok && !missingSide(upright)) return upright;
+  for (const turns of TURNS_TO_TRY) {
+    const reading = readUpright(rotateQuarterTurns(image, turns));
+    if (!reading.ok) continue;
+    if (!missingSide(reading)) return reading;
+    if (!best.ok) best = reading;
+  }
+  return best;
+}
+
+function missingSide(reading) {
+  return SIDES.some((side) => reading.margins[side] === null);
 }

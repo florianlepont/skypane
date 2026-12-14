@@ -15,7 +15,7 @@ MESSAGES = {
     "admin_users.role_administrator": "Administrateur",
     "admin_users.invite_admin_note":
         "Accède à la Console et gère tous les cadres.",
-    "admin_users.status_disabled": "Désactivé",
+    "admin_users.status_disabled": "Archivé",
     "admin_users.status_invited": "Invité, pas encore connecté",
     "admin_users.status_invited_short": "Invité",
     "admin_users.status_invited_help":
@@ -109,7 +109,7 @@ MESSAGES = {
     "admin_users.you": "Vous",
     "admin_users.status_active": "Actif",
     "admin_users.co_manager_suffix": "cogestionnaire",
-    "admin_users.self_lock": "Vous ne pouvez pas vous désactiver ni vous rétrograder.",
+    "admin_users.self_lock": "Vous ne pouvez pas archiver votre compte ni vous rétrograder.",
     "admin_users.copied": "Copié",
     "admin_users.enter_a_valid_email_address": "Saisissez une adresse e-mail valide.",
     "admin_users.that_email_is_already_invited": "Cet e-mail est déjà invité.",
@@ -117,10 +117,10 @@ MESSAGES = {
     "admin_users.flash_action_refused": "Action refusée",
     "admin_users.flash_role_saved": "Rôle enregistré",
     "admin_users.flash_role_saved_detail": "{email} est maintenant {role}.",
-    "admin_users.flash_user_disabled": "Utilisateur désactivé",
+    "admin_users.flash_user_disabled": "Compte archivé",
     "admin_users.flash_user_disabled_detail":
         "La session de {email} est fermée ; la connexion est impossible.",
-    "admin_users.flash_user_enabled": "Utilisateur activé",
+    "admin_users.flash_user_enabled": "Compte réactivé",
     "admin_users.flash_user_enabled_detail": "{email} peut de nouveau se connecter.",
     "admin_users.flash_identity_unlinked": "Connexion réinitialisée",
     "admin_users.flash_identity_unlinked_detail":
@@ -148,9 +148,10 @@ MESSAGES = {
     "admin_users.col_user": "Utilisateur",
     "admin_users.col_frames": "Cadres",
     "admin_users.col_last_sign_in": "Dernière connexion",
-    "admin_users.col_active": "Actif",
     "admin_users.never_signed_in": "Jamais connecté",
     "admin_users.role_of_aria": "Rôle de %s",
-    "admin_users.active_aria": "Actif\u00a0: %s",
+    "admin_users.you_suffix": "(vous)",
+    "admin_users.archive": "Archiver le compte",
+    "admin_users.reactivate": "Réactiver le compte",
     "admin_users.more_actions_aria": "Autres actions pour %s",
 }

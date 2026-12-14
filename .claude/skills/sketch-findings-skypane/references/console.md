@@ -61,12 +61,15 @@ pages' glass surface and edge (its shape, size, shadow and accent slider are the
   the Tools rows and the owner's Reassign are rows with a chevron: the row's button is laid over the whole row with its
   text kept for assistive technology, a danger action names itself in `--color-status-error`, an unavailable action
   keeps the line that says why, and Cancel the request stays a button.
-- **Users and Activity.** Users is flat three-line rows (name, status, role and frames) on the page, with the Active switch and the
-  row menu at the right and every second row on `--console-zebra`. Activity is one flat list of hairline rows, 44px at least,
+- **Users and Activity.** Users is flat two-line rows on the page: the address (with a muted "(you)" on your own), then a
+  status dot (green active, amber invited, grey archived) and "Role · frames", ending with the status word when the
+  person is not active ("· Invited"); no pill and no switch, the row menu at the right and every second row on
+  `--console-zebra`. Every menu item has an icon, and Archive the account (Reactivate once archived) is one of them. Activity is one flat list of hairline rows, 44px at least,
   under day headings (13px bold uppercase on a strong rule); a successful event does not repeat its outcome.
-- **Editor.** The search field leads on its own line with the text tabs under it (the row of filters scrolls sideways, the
-  last two sit behind More filters); the Editor's text tabs and More filters menu are drawn on a phone by a copy in the phone sheet scoped to
-  the Editor, because the lists sheet stays from 960px for the pages that share the filter bar (Activity). The airlines are one flat list of hairline rows with no card, an airline still to illustrate keeps its picture button at
+- **Editor.** The search field leads on its own line with one "Show <choice> ›" row under it, on the zebra tint: the
+  system's own list of the filters lies over the whole row and chooses the filter's radio (`.filter-pick`, Console phone
+  only; the desktop keeps its text tabs and More filters menu). Expand all goes with the Airlines table when a filter
+  leaves the table empty. The airlines are one flat list of hairline rows with no card, an airline still to illustrate keeps its picture button at
   the right of its row, and Expand all sits at the right of the Airlines heading, clear of the Unidentified rows. On every
   width the Airlines heading is one section gap (56px) under the last Unidentified row, and Expand all is centred on its line.
 - **Versions page.** The sections are one section gap (56px) apart, like a frame's page. The update on offer is a flat tinted
@@ -391,10 +394,11 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Pending and retired frames.** A frame that is not paired is named by its MAC address (list row, page title and dialogs). An "Identity" key-value section (the identifiers first, in the order of a live frame's: Pairing ID, MAC address and Label ID, copyable, the label saying "Not printed yet" until one exists; for a retired frame the former Frame ID, MAC address and Label ID, then Former owner and Retired on)
   sits above the one action, drawn as an explanation and a 30px button at the right on the same left edge; the action
   row's own title is not drawn because the heading and the button already say it.
-- **Release policy page.** The way back is the sidebar (the back link is hidden), the hardware-type strip is compact, a
+- **Release policy page.** A top-level page with no back link at any width, the hardware-type strip is compact (no
+  status dot on a type), a
   rollout is the lead block (a 1px edge, the light row tint, the title at body size; its state is the bar and its
   counts) with Pause and Stop at its right while it is in progress, rows carry hairlines, the remaining actions sit at
-  the right and every section is a section gap from the last (the page's flex gap is zero). The promote card (headed Version to roll out) is the frame page's key and value rows at every width: Release (the version, bold, with its Newest mark), Released, Frames running it, Owner note, then the Choose another version disclosure (its text starts in the value column), the critical switch (its sentence in the value column) and Effect, every second row tinted, and one primary button under them; the key column is muted and the value column full ink, and the effect sentence is counted (Install on their own, asked first) so it needs no plural agreement. With
+  the right and every section is a section gap from the last (the page's flex gap is zero). The promote card (headed Version to roll out) is the frame page's key and value rows at every width: Version (the version in 14px semibold mono with a small Newest mark and, with more than one release, a chevron: the system's own list of releases lies over the whole row), Released, Frames running it, Owner note, the critical switch (its sentence in the value column) and, only when frames lag behind the newest release, Effect, every second row tinted, and one primary button under them. From 960px the key column is muted and the value column full ink; on a phone the rows are the frame settings' rows (the name in ink semibold at the left, the value muted at the right in 14px, the owner note under its title), and the effect sentence is counted (Install on their own, asked first) so it needs no plural agreement. With
   nothing promoted the page opens with one framed notice (a 1px strong hairline, 6px radius, on the tint, "No promoted
   release" in bold then its sentence), a section gap above the promote section; the newest release is one line (its mark, its
   version, its facts), a sentence says how many frames are behind it, and the critical row has no tile and uses the

@@ -117,4 +117,6 @@ def test_the_text_of_every_chip_pill_and_button_is_centred_in_its_box(
             "%r on %s at %s px is off the middle of its box by dx=%.2f dy=%.2f px (%s font)" % (
                 text, route, name, dx, dy, "lopsided" if lopsided else "system"))
     if route == "/airlines/manage":
-        assert measured >= 4, "expected the editor's chips, pill and buttons to be measured"
+        # Below 960px the chips give way to the one native Show row, which holds no chip text.
+        expected = 4 if viewport["width"] >= 960 else 1
+        assert measured >= expected, "expected the editor's chips, pill and buttons to be measured"

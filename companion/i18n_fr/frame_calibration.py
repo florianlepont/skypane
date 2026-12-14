@@ -55,8 +55,7 @@ MESSAGES = {
         "Règles demandées\u00a0: le cadre les affiche à son prochain réveil.",
     "frame_calibration.screen_showing": "Règles sur le cadre, fin %s.",
     "frame_calibration.screen_off":
-        "Règles non affichées. Les afficher redessine le cadre deux fois et elles "
-        "s’arrêtent d’elles-mêmes après 30 minutes.",
+        "Règles non affichées. Elles s’arrêtent d’elles-mêmes après 30\u00a0min.",
     "frame_calibration.show_confirm": "Afficher les règles",
     "frame_calibration.finish": "Terminer",
     "frame_calibration.started_title": "Écran de calibrage demandé",
@@ -77,14 +76,17 @@ MESSAGES = {
         "{frame} revient à son écran normal en moins d’une minute.",
     "frame_calibration.photo": "Lire depuis une photo",
     "frame_calibration.photo_hint":
-        "Prenez la photo bien de face, tout l’écran visible. Elle reste sur cet appareil et "
-        "n’est jamais envoyée.",
+        "Prenez la photo bien de face, tout l’écran visible, puis choisissez-la ou déposez-la "
+        "ici. Elle reste sur cet appareil et n’est jamais envoyée.",
     "frame_calibration.photo_choose": "Choisir une photo…",
+    "frame_calibration.photo_title_read": "Rempli d’après la photo",
+    "frame_calibration.photo_title_refused": "Photo non lue",
     "frame_calibration.photo_proposed":
-        "Lecture proposée d’après la photo, une aide seulement\u00a0: vérifiez chaque nombre sur "
-        "les règles avant d’enregistrer.",
-    "frame_calibration.photo_check_side":
-        "Vérifiez celui-ci sur les règles\u00a0: la photo était difficile à lire de ce côté.",
+        "Vérifiez chaque nombre sur les règles avant d’enregistrer.",
+    "frame_calibration.photo_partial":
+        "Certains côtés n’ont pas pu être lus\u00a0: saisissez-les d’après les règles et "
+        "vérifiez les autres nombres.",
+    "frame_calibration.photo_check_side": "À vérifier",
     "frame_calibration.photo_marks":
         "Les quatre repères carrés n’ont pas été trouvés\u00a0: affichez l’écran de calibrage "
         "et photographiez tout l’écran.",

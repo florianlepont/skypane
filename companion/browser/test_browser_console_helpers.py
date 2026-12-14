@@ -442,6 +442,8 @@ CONTROLS_JS = """() => [...document.querySelectorAll(
     + '.dashboard-shell--console .dashboard-sidebar :is(button, input, select)')]
   .filter(e => e.checkVisibility({visibilityProperty: true, contentVisibilityAuto: true})
     && !e.matches('[type=checkbox], [type=radio], [type=hidden], [type=range], [type=file], .switch')
+    // A native list laid unseen over a whole row: the row is what is drawn, not the select.
+    && getComputedStyle(e).opacity !== '0'
     // Sign out is the last item of the sidebar column: an item height, not a control height.
     && !e.matches('.sidebar-footer .logout-form button'))
   .map(e => {

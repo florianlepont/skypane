@@ -66,8 +66,7 @@ def _visible_status(row):
 def _row_html(body, user_id):
     """The table row holding this user's role form (its select id)."""
     for match in re.finditer(r'<tr class="users-row[^"]*"[^>]*>.*?</tr>', body, re.S):
-        if 'for="role-%d"' % user_id in match.group(0) or (
-                "/users/%d/" % user_id in match.group(0)):
+        if 'id="user-%d"' % user_id in match.group(0):
             return match.group(0)
     raise AssertionError("no table row for user %d" % user_id)
 
@@ -108,8 +107,9 @@ def test_the_page_lists_every_user_as_a_table_row_with_role_frames_and_pills(rig
     # The four seeded users and the server's default frame's owner.
     assert body.count('<tr class="users-row') == 5
     assert "entity-row" not in body and "dlg-user-" not in body and "Manage" not in body
-    for heading in ("User", "Role", "Frames", "Last sign-in", "Active"):
+    for heading in ("User", "Role", "Frames", "Last sign-in"):
         assert ">%s</th>" % heading in body
+    assert ">Active</th>" not in body and 'role="switch"' not in body
     assert "5 users" in body
     assert 'value="admin" selected' in _row_html(body, seed.admin2_id)
     assert "0 frames" in _row_html(body, seed.admin2_id)
@@ -119,7 +119,17 @@ def test_the_page_lists_every_user_as_a_table_row_with_role_frames_and_pills(rig
     assert "Never signed in" in _row_html(body, seed.user_id)
     own = _row_html(body, seed.admin_id)
     assert ">You<" in own and _visible_status(own) == ["active"]
-    assert "Active: %s" % fx.USER_EMAIL in _row_html(body, seed.user_id)
+    assert ">(you)<" in own and ">(you)<" not in _row_html(body, seed.user_id)
+    # The card's detail line: a status dot, the role, the frames and the word of a person
+    # who is not active.
+    assert re.search(r'class="dot dot--ok users-meta__dot"', own)
+    assert re.search(
+        r'class="dot dot--warn users-meta__dot".*?users-meta__state">Invited<',
+        _row_html(body, seed.user_id), re.S)
+    assert re.search(
+        r'class="dot dot--off users-meta__dot".*?users-meta__state">Archived<',
+        _row_html(body, seed.owner_id), re.S)
+    assert "users-meta__state" not in own
 
 
 def test_the_last_sign_in_is_a_relative_time_for_a_user_who_signed_in(rig):
@@ -181,18 +191,19 @@ def test_a_hostile_email_is_escaped_and_the_row_is_not_monospace(rig):
     assert declared.get("text-overflow") == "ellipsis" and "overflow-wrap" in declared
 
 
-def test_own_row_shows_the_guard_in_place_of_the_role_select_and_locks_the_switch(rig):
+def test_own_row_shows_the_guard_in_place_of_the_role_select_and_offers_no_archive(rig):
     server, seed, cookie = rig
     _link(server.state_dir, seed.admin_id, seed.admin2_id)
     body = fx.get(server, cookie, "/users")[2]
     own = _row_html(body, seed.admin_id)
     assert "This is you." in own and "<select" not in own and "Save role" not in own
-    assert 'role="switch" aria-checked="true"' in own and " disabled>" in own
+    assert "/disable" not in own and "Archive the account" not in own
     assert "The last active administrator cannot be changed." not in body
     other = _row_html(body, seed.admin2_id)
     assert "This is you." not in other
     assert "<select" in other and " disabled>" not in other
     assert "/users/%d/disable" % seed.admin2_id in _row_forms(body, seed.admin2_id)
+    assert re.search(r'</svg>Archive the account</button>', other)
 
 
 def test_the_only_active_admin_row_shows_the_last_administrator_sentence(rig):
@@ -201,10 +212,11 @@ def test_the_only_active_admin_row_shows_the_last_administrator_sentence(rig):
     body = fx.get(server, cookie, "/users")[2]
     own = _row_html(body, seed.admin_id)
     assert "The last active administrator cannot be changed." in own
-    assert "<select" not in own and " disabled>" in own
+    assert "<select" not in own and "/disable" not in own
     off = _row_forms(body, seed.admin2_id)
     assert "/users/%d/enable" % seed.admin2_id in off
-    assert 'aria-checked="false"' in _row_html(body, seed.admin2_id)
+    assert "/users/%d/disable" % seed.admin2_id not in off
+    assert re.search(r'</svg>Reactivate the account</button>', _row_html(body, seed.admin2_id))
 
 
 def test_row_controls_follow_the_user_state(rig):
@@ -283,8 +295,9 @@ def test_french_page_uses_the_catalogue(rig):
     from companion import i18n_fr
     assert "Inviter" in body and "+ Inviter un utilisateur" in body
     assert ">Annuler</a>" in body and "Retour aux utilisateurs" not in body
-    for heading in ("Utilisateur", "Rôle", "Cadres", "Dernière connexion", "Actif"):
+    for heading in ("Utilisateur", "Rôle", "Cadres", "Dernière connexion"):
         assert ">%s</th>" % heading in body
+    assert "Archiver le compte" in body and "(vous)" in body
     assert "0 cadre" in body and "Vous" in body and "Jamais connecté" in body
     assert "Le rôle s’enregistre dès qu’on le change." not in body
     assert i18n_fr.BY_ID["admin_users.invite_user"] == "Inviter"
@@ -476,7 +489,7 @@ def test_disabling_ends_the_sessions_and_the_next_request_is_refused(rig):
                 (seed.admin2_id,)) == [(0,)]
     assert fx.get(server, victim, "/users")[0] != 200
     assert len(_audit(server.state_dir, "user.disable")) == 1
-    assert "User disabled" in _flash_text(server, cookie, headers)
+    assert "Account archived" in _flash_text(server, cookie, headers)
 
 
 def test_enabling_restores_sign_in_and_is_audited(rig):
@@ -488,7 +501,7 @@ def test_enabling_restores_sign_in_and_is_audited(rig):
     fresh = fx.admin_cookie(server.state_dir, fx.SECOND_ADMIN_EMAIL)
     assert fx.get(server, fresh, "/users")[0] == 200
     assert len(_audit(server.state_dir, "user.enable")) == 1
-    assert "User enabled" in _flash_text(server, cookie, headers)
+    assert "Account reactivated" in _flash_text(server, cookie, headers)
     _act(server, cookie, seed.admin2_id, "enable")
     assert len(_audit(server.state_dir, "user.enable")) == 1
 
@@ -571,7 +584,7 @@ def test_nobody_acts_on_themselves(rig, action, form):
     assert status == 303
     assert _user(server.state_dir, seed.admin_id)[:2] == ("admin", 0)
     page = _flash_text(server, cookie, headers)
-    assert "Action refused" in page and "You cannot disable or demote yourself." in page
+    assert "Action refused" in page and "You cannot archive or demote yourself." in page
     assert [r["outcome"] for r in _audit(server.state_dir, "user." + action)] == ["denied"]
 
 

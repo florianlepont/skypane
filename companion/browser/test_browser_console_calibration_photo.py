@@ -7,6 +7,7 @@ tests watch every request the page makes.
 
 The photos are synthetic (`calibration_photo_fixtures`): the repository holds no real photo.
 """
+import base64
 import urllib.parse
 
 import pytest
@@ -37,7 +38,6 @@ EXPECTED = {side: str(count) for side, count in zip(SIDES, PHOTO_MARGINS)}
 # unsure of the top one.
 FLAGGED_TOP = dict(scale=0.7, blur=0.6, seed=1, tilt_y=-2.0, roll=1.0, noise=3.0)
 # A photo the reader cannot read any ruler of.
-UNREADABLE = dict(scale=0.5, blur=0.6, seed=1, tilt_y=-2.0, roll=1.0, noise=3.0)
 # A small, noisy white-mat photo: whether the reader refuses it or reads it differs by
 # platform, so a test over it asserts what holds either way.
 NOISY_SMALL = dict(scale=0.5, seed=2, tilt_y=-2.0, roll=1.0, noise=3.0)
@@ -62,15 +62,19 @@ export function readCalibration() {
   };
 }
 """
+# A reader module that read three sides and could not read the bottom one.
+BOTTOM_UNREAD_READER = NOT_A_NUMBER_READER.replace(
+    "top: NaN", "top: 31").replace("bottom: 10}", "bottom: null}").replace(
+    "top: NaN, right: 0.9, bottom: 0.9", "top: 0.9, right: 0.9, bottom: 0")
 READER_ROUTE = "**/static/frame-prep/calibration-photo.js"
 
 
-def stubbed_new_context(new_context):
-    """`new_context` whose every context serves NOT_A_NUMBER_READER as the photo reader."""
+def stubbed_new_context(new_context, body=NOT_A_NUMBER_READER):
+    """`new_context` whose every context serves `body` as the photo reader."""
     def make(**options):
         context = new_context(**options)
         context.route(READER_ROUTE, lambda route: route.fulfill(
-            status=200, content_type="text/javascript", body=NOT_A_NUMBER_READER))
+            status=200, content_type="text/javascript", body=body))
         return context
     return make
 
@@ -131,6 +135,35 @@ def _save(page, frame_id):
     page.wait_for_url("**/fleet?frame=" + frame_id + "*")
 
 
+_DROP = """([selector, name, mime, base64]) => {
+  const block = document.querySelector(selector);
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([bytes], name, {type: mime}));
+  const fire = (type) => block.dispatchEvent(
+    new DragEvent(type, {bubbles: true, cancelable: true, dataTransfer: transfer}));
+  fire("dragenter");
+  fire("dragover");
+  const highlighted = block.hasAttribute("data-dragging");
+  fire("drop");
+  return [highlighted, block.hasAttribute("data-dragging")];
+}"""
+
+
+def test_a_photo_dropped_on_the_block_is_read_like_a_chosen_one(new_context, rig):
+    wall = rig.seed.wall_id
+    photo = _good_photo()
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        highlighted, after = page.evaluate(_DROP, [
+            "#%s [data-calibration-photo]" % _dialog_id(wall), "frame.png", photo.mime,
+            base64.b64encode(photo.data).decode("ascii")])
+        assert highlighted is True and after is False
+        text = _wait_for_status(page, wall)
+        assert text.startswith("Filled in from the photo"), text
+        assert _values(page, wall) == EXPECTED
+
+
 def test_a_photo_chosen_in_the_dialog_fills_the_four_fields_and_labels_them_an_aid(
         new_context, rig):
     wall = rig.seed.wall_id
@@ -139,7 +172,8 @@ def test_a_photo_chosen_in_the_dialog_fills_the_four_fields_and_labels_them_an_a
         assert _values(page, wall) == TYPE_WINDOW
         _choose(page, wall, _photo_file(_good_photo()))
         text = _wait_for_status(page, wall)
-        assert "check each number against the rulers" in text, text
+        assert "Check each number against the rulers" in text, text
+        assert text.startswith("Filled in from the photo"), text
         assert _values(page, wall) == {
             side: str(count) for side, count in zip(SIDES, PHOTO_MARGINS)}
         for side in SIDES:
@@ -193,16 +227,14 @@ FRENCH_KEY = {
 
 def _photo_cases():
     """(id, file, message key) for every kind of photo that is refused or cannot be opened."""
-    marks = fixtures.synthetic_photo((10, 120, 10, 10), scale=0.7)
+    marks = fixtures.photo_without_marks()
     over_limit = fixtures.synthetic_photo((10, 105, 10, 10), scale=0.7)
     tilted = fixtures.synthetic_photo((10, 20, 10, 10), scale=0.7, mat="black", tilt_x=25.0)
-    unreadable = fixtures.synthetic_photo(PHOTO_MARGINS, **UNREADABLE)
     good = _good_photo()
     return [
         ("marks", _photo_file(marks), "marks"),
         ("over-limit", _photo_file(over_limit), "marks"),
         ("tilted", _photo_file(tilted), "tilted"),
-        ("unreadable", _photo_file(unreadable), "unreadable"),
         ("heic", {"name": "photo.heic", "mimeType": "image/heic", "buffer": good.data}, "format"),
         ("gif", {"name": "photo.gif", "mimeType": "image/gif", "buffer": good.data}, "format"),
         ("truncated", {"name": "photo.jpg", "mimeType": "image/jpeg",
@@ -243,7 +275,8 @@ def test_every_refusal_is_in_french_with_the_french_interface(new_context, rig, 
         _open_dialog(page, wall)
         _choose(page, wall, file)
         _wait_for_status(page, wall)
-        assert _text(page, wall) == _french(FRENCH_KEY[key])
+        assert _text(page, wall) == "%s %s" % (
+            _french("frame_calibration.photo_title_refused"), _french(FRENCH_KEY[key]))
         assert _values(page, wall) == TYPE_WINDOW
 
 
@@ -268,6 +301,27 @@ def test_a_reading_with_a_side_that_is_not_a_number_is_refused_by_the_form(
     assert _stored(rig.server) is None
 
 
+def test_a_side_the_reader_could_not_read_is_left_empty_and_marked_to_check(new_context, rig):
+    wall = rig.seed.wall_id
+    dialog = _dialog_id(wall)
+    with console_page(
+            stubbed_new_context(new_context, BOTTOM_UNREAD_READER), rig.server,
+            _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, _photo_file(_good_photo()))
+        text = _wait_for_status(page, wall)
+        assert text.startswith("Filled in from the photo"), text
+        assert "Some sides could not be read" in text, text
+        assert _values(page, wall) == {"left": "10", "top": "31", "right": "10", "bottom": ""}
+        assert page.locator("#%s-bottom" % dialog).get_attribute("data-autofilled") is None
+        assert page.locator("#%s-left" % dialog).get_attribute("data-autofilled") is not None
+        assert page.locator("#" + CHECK_ID % (dialog, "bottom")).inner_text() == "To check"
+        assert page.locator("#" + CHECK_ID % (dialog, "left")).count() == 0
+        page.locator("#%s-bottom" % dialog).fill("2")
+        _save(page, wall)
+    assert _stored(rig.server) == frame_window.Margins(10, 31, 10, 2)
+
+
 def test_a_noisy_small_photo_is_refused_or_read_into_counts_the_fields_accept(
         new_context, rig):
     wall = rig.seed.wall_id
@@ -281,6 +335,8 @@ def test_a_noisy_small_photo_is_refused_or_read_into_counts_the_fields_accept(
         else:
             for side in SIDES:
                 field = page.locator("#%s-%s" % (_dialog_id(wall), side))
+                if field.input_value() == "":
+                    continue
                 value = int(field.input_value())
                 assert int(field.get_attribute("min")) <= value <= int(field.get_attribute("max"))
 
@@ -316,7 +372,7 @@ def test_a_side_the_reader_was_unsure_of_is_marked_to_check_and_linked_to_its_me
             field = page.locator("#%s-%s" % (dialog, side))
             note = page.locator("#" + CHECK_ID % (dialog, side))
             if side == "top":
-                assert note.inner_text().startswith("Check this one on the rulers")
+                assert note.inner_text() == "To check"
                 assert field.get_attribute("aria-describedby") == CHECK_ID % (dialog, side)
             else:
                 assert note.count() == 0
@@ -337,7 +393,8 @@ def test_a_flagged_side_is_said_in_french(new_context, rig):
         _open_dialog(page, wall)
         _choose(page, wall, _photo_file(photo))
         _wait_for_status(page, wall)
-        assert _text(page, wall) == _french("frame_calibration.photo_proposed")
+        assert _text(page, wall) == "%s %s" % (
+            _french("frame_calibration.photo_title_read"), _french("frame_calibration.photo_proposed"))
         note = page.locator("#" + CHECK_ID % (dialog, "top")).inner_text()
         assert note.replace("\u00a0", " ") == _french("frame_calibration.photo_check_side")
 
@@ -419,9 +476,10 @@ def test_the_proposed_label_says_aid_and_check_on_the_rulers_in_both_languages(
         _choose(page, wall, _photo_file(_good_photo()))
         _wait_for_status(page, wall)
         expected = {
-            "en": "Proposed reading from the photo, an aid only: check each number against the "
+            "en": "Filled in from the photo Check each number against the "
                   "rulers before saving.",
-            "fr": _french("frame_calibration.photo_proposed")}[lang]
+            "fr": "%s %s" % (_french("frame_calibration.photo_title_read"),
+                             _french("frame_calibration.photo_proposed"))}[lang]
         assert _text(page, wall) == expected
 
 

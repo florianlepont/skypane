@@ -288,13 +288,13 @@ same tracks with the table's own tags and roles kept. A "To illustrate" badge st
   `.update-cta` card, `.theme-form`), 44px controls and tokens only.
   - **Type selector:** the page shows one hardware type's block at a time. With several types a
     segmented strip of plain links (`ui.segmented.segmented_links_html`, `.release-type-nav`, 44px
-    segments, one per type, the shown one `aria-current="page"`) sits under the back link; with one type
+    segments, one per type, the shown one `aria-current="page"`) sits under the page title (the page is
+    top-level: no back link); with one type
     there is no strip and no type heading. The choice is the address (`?type=<hardware type>`), so it is
     linkable, works with scripts blocked and survives the redirect after every POST (a refused request
     returns to the posted type too). No `type`, or one the page does not know, shows the first type that
-    has a frame, else the first type; the unknown value is never rendered. A type that needs attention
-    carries a status dot after its name (warn: nothing promoted or the promoted release paused; error:
-    the breaker stopped it) with the same words read out, never a colour alone. Promotion, critical,
+    has a frame, else the first type; the unknown value is never rendered. A segment is the type's name
+    alone (no status dot): its block tells its state. Promotion, critical,
     pause, breaker and retries stay strictly per type.
   - **Rollout card** on top (`.update-cta--rollout`), titled "Rollout in progress", "Rollout paused",
     "Rollout stopped" or "Rollout complete", with the `n/N` frames up to date, a segmented bar
@@ -311,11 +311,11 @@ same tracks with the table's own tags and roles kept. A "To illustrate" badge st
     breaker tripped says in one sentence that it clears the failures and every frame's attempts.
   - **Promote card** (nothing promoted, `.promote`): one card with no inner padding, in bands separated
     by the list hairline. The newest release leads (a "Newest" pill, its version at 28px mono, "Released
-    <date> · <age>", the frames that run it and its owner note as a read-only quote). Under it a closed
-    "Choose another version" disclosure (44px summary, secondary ink) holds one radio row per release
-    that can be promoted (version, Newest pill, date and age, one-line note) of the same form, newest
-    checked; it works with scripts blocked, and a long list scrolls inside the card. In the Console the
-    hero is hidden and the same facts are key and value rows (a Console-only block, shown at every width). The critical release
+    <date> · <age>", the frames that run it and its owner note as a read-only quote). In the Console the
+    hero is hidden and the same facts are key and value rows (a Console-only block, shown at every width);
+    the Version row carries a chevron and the native `<select name="version">` of every release that can
+    be promoted lies invisibly over the whole row (newest selected, "<version> · Newest"); it works with
+    scripts blocked, and `promote-label.js` names the chosen release in the row and the button. The critical release
     is a settings row (warning-tinted bolt badge, title, one-line `.text-hint`, the app's switch at the
     right, the whole 64px row is the label). The one primary button ends the card: "Promote <version>" for
     the newest, naming the exact checked version when `promote-label.js` runs ("Promote <version>", from the
@@ -437,8 +437,8 @@ Last-reading and status chips use the 4px chip radius. Touch: see [console.md](c
 - Header: the title and a 44px dark "+" button beside it on a phone (its label "Invite a user" is
   its accessible name; a wide screen shows the label and hides the icon).
 - Below 79.5rem one card of rows, each person one row with a divider: avatar, the address on one
-  line with an ellipsis at every width, a status pill, then "Role · frames", the Active switch and
-  the "..." menu. The role is changed from the person's menu ("Make administrator" / "Remove
+  line with an ellipsis at every width ("(you)" after your own), then a status dot with "Role ·
+  frames" (and "· Invited" or "· Archived" last), and the "..." menu; no pill and no switch. The role is changed from the person's menu ("Make administrator" / "Remove
   rights", never for yourself or the last active administrator), which opens the role confirmation.
   From 79.5rem a glass table: the role is a bordered select with a chevron (still a real native
   `<select>` with a no-script Save), the frames and last sign-in cells show.
@@ -449,12 +449,13 @@ Last-reading and status chips use the 4px chip radius. Touch: see [console.md](c
   the address to open; Done removes it and a reload never posts again); a failure keeps the local
   invite and offers Try again. Re-inviting someone who has not signed in renews the link for 24
   hours. The role and delete confirmations have even margins and one sentence.
-- The Active switch acts in place with a toast.
+- Archive the account (and Reactivate) is an item of the "..." menu, posting the disable and enable
+  routes; every menu item carries an icon. The wide table keeps the status pill in the user cell.
 
 **Console from 960px:** the list is flat, with no card, shadow or radius. Below 79.5rem each person is one 36px
-row with no rule under it (a 24px avatar, the address, the status pill, "Role · frames", the Active switch and the "..." menu);
-from 79.5rem it is a table of 34px rows under a plain header (no fill, no card). Pills are 4px-radius, the Active
-switch is a 32x18 track (every Console switch is), the menu trigger is 30px and the menu items are 30px with the danger entry kept. Touch: see [console.md](console.md#touch).
+row with no rule under it (a 24px avatar, the address, the status dot with "Role · frames" and the "..." menu);
+from 79.5rem it is a table of 34px rows under a plain header (no fill, no card). Pills are 4px-radius, every
+Console switch is a 32x18 track, the menu trigger is 30px and the menu items are 30px with the danger entry kept. Touch: see [console.md](console.md#touch).
 
 ## Audit (`pages/audit_page.py`, `style-c-lists.css`)
 

@@ -166,7 +166,7 @@ def test_the_notice_names_the_owner_and_leads_back_to_the_viewed_frame(app, page
     assert "You are viewing %s’s frame" % NASTY_OWNER in strip.text()
     link = strip.select_one("a")
     assert link.attrs["href"] == "/fleet?frame=%s" % seed.nasty_frame
-    assert link.text().strip() == "Back to Fleet"
+    assert link.text().strip() == "Fleet" and link.attrs["aria-label"] == "Back to Fleet"
     assert strip.select_one("strong").text() == NASTY_OWNER
 
 
@@ -236,7 +236,8 @@ def test_the_notice_is_in_french(app):
         headers={"Cookie": "%s; %s=fr" % (app[2]["keeper"], auth.UI_LANG_COOKIE_NAME)})
     strip = _notice(body)
     assert strip is not None
-    assert "Retour à la flotte" in strip.text()
+    assert strip.select_one("a").attrs["aria-label"] == "Retour à la flotte"
+    assert strip.select_one("a").text().strip() == "Flotte"
     assert "Vous consultez le cadre de %s" % NASTY_OWNER in strip.text()
 
 

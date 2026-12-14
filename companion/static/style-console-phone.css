@@ -745,53 +745,51 @@
     color: var(--color-text);
   }
 
-  /* The chips after the third leave the row for a "More filters" menu: its toggle is a tab like the
-   * others (underlined while the chip in force is one of the menu's), its panel is the row menu's. */
-  .dashboard-shell--console:has(.airlines-table) .filter-bar__chips .filter-chip--more {
+  /* The tabs and the "More filters" menu give way to one "Show <choice> ›" row: the system's
+   * own list lies over the whole row, invisible, and the row names the choice in force. */
+  .dashboard-shell--console:has(.airlines-table) :is(.filter-bar__chips, .filter-more) {
     display: none;
   }
 
-  .dashboard-shell--console:has(.airlines-table) .filter-more {
-    display: block;
+  .dashboard-shell--console .filter-pick {
     position: relative;
-  }
-
-  .dashboard-shell--console:has(.airlines-table) .filter-more__toggle {
     display: flex;
+    flex: 1 1 100%;
     align-items: center;
+    gap: var(--space-sm);
     box-sizing: border-box;
-    min-height: var(--console-control-h);
-    padding: 2px var(--space-xs) 0;
-    border-bottom: 2px solid transparent;
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-    font-size: var(--font-label-size);
+    min-height: 52px;
+    padding: 0 12px;
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .filter-pick__label {
+    flex: 1 1 auto;
+    font-size: var(--frame-name-size);
     font-weight: var(--weight-semibold);
-    list-style: none;
-    cursor: pointer;
-    white-space: nowrap;
   }
 
-  .dashboard-shell--console:has(.airlines-table) .filter-more__toggle::-webkit-details-marker {
-    display: none;
+  .dashboard-shell--console .filter-pick select.filter-pick__select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    opacity: 0;
   }
 
-  .dashboard-shell--console:has(.airlines-table) .filter-more__menu.is-chosen .filter-more__toggle {
-    border-bottom-color: var(--color-text);
-    color: var(--color-text);
+  .dashboard-shell--console .filter-pick:has(select:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
   }
 
-  .dashboard-shell--console:has(.airlines-table) .filter-more__panel .filter-more__count {
-    margin-inline-start: var(--space-sm);
+  .dashboard-shell--console .filter-pick__chevron {
+    color: color-mix(in srgb, var(--color-text) 55%, transparent);
   }
 
-  .dashboard-shell--console:has(.airlines-table) .filter-more__panel {
-    inset-inline-start: 0;
-    inset-inline-end: auto;
-    min-width: 12rem;
-  }
-
-  /* What a phone draws differently from the copy above: the search leads on its own line, the
-   * tabs scroll under it, and every tab and menu toggle keeps a 44px hit area. */
+  /* What a phone draws differently from the copy above: the search leads on its own line and
+   * the Show row sits under it. */
   .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips {
     flex-wrap: wrap;
     gap: var(--space-sm);
@@ -802,66 +800,55 @@
     flex: 1 1 100%;
   }
 
-  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__chips--scroll {
-    flex: 1 1 100%;
-  }
-
-  .dashboard-shell--console:has(.airlines-table) .filter-more__toggle {
-    min-height: var(--console-hit);
-  }
-
-  /* The release card is the frame page's key and value rows: the key in muted ink, the
-   * value in full ink, every second row tinted. */
+  /* The release card is the frame settings' rows: the name in ink at the left, the value
+   * muted at the right, every second row tinted; the owner note sits under its title. */
   .dashboard-shell--console .promote-rows {
     display: block;
   }
 
-  .dashboard-shell--console .promote-row {
+  .dashboard-shell--console .promote-row,
+  .dashboard-shell--console .promote-critical {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--space-sm);
-    min-height: var(--console-hit);
-    padding: var(--space-sm);
+    min-height: 52px;
+    padding: 10px 12px;
   }
 
-  .dashboard-shell--console .promote-effect {
-    display: flex;
+  .dashboard-shell--console .promote-row--stacked {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
   }
 
-  .dashboard-shell--console .promote-row__key {
-    flex: 0 0 7rem;
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  .dashboard-shell--console :is(.promote-row__key, .promote-critical__title) {
+    flex: 0 0 auto;
+    font-size: var(--frame-name-size);
+    font-weight: var(--weight-semibold);
   }
 
   .dashboard-shell--console .promote-row__value {
     flex: 1 1 0;
+    justify-content: flex-end;
     min-width: 0;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    font-size: var(--console-text-size);
+    text-align: right;
     overflow-wrap: anywhere;
   }
 
+  .dashboard-shell--console .promote-row--stacked .promote-row__value {
+    text-align: left;
+  }
+
   .dashboard-shell--console .promote-row__version {
-    margin-right: var(--space-sm);
-    font-size: 16px;
-    font-weight: 700;
+    color: var(--color-text);
+    font-size: var(--console-text-size);
+    font-weight: var(--weight-semibold);
   }
 
   .dashboard-shell--console .promote-tint {
     background: var(--console-zebra);
-  }
-
-  .dashboard-shell--console .promote-more__summary {
-    padding-inline: calc(var(--space-sm) * 2 + 7rem) var(--space-sm);
-    font-weight: var(--weight-regular, 400);
-    color: var(--color-text);
-  }
-
-  .dashboard-shell--console .promote-opt {
-    padding-inline: calc(var(--space-sm) * 2 + 7rem) var(--space-sm);
-  }
-
-  .dashboard-shell--console .promote-critical {
-    min-height: var(--console-hit);
-    padding: var(--space-sm);
   }
 
   .dashboard-shell--console .promote-critical__badge {

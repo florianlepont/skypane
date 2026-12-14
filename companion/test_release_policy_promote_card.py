@@ -77,7 +77,7 @@ def _form(root):
 
 
 def _rows(root):
-    return root.select(".promote-opt")
+    return root.select(".promote-row__select option")
 
 
 def _query():
@@ -116,7 +116,6 @@ def test_the_primary_button_names_the_newest_and_the_form_keeps_its_fields(rig):
     form = _form(root)
     assert form.find("input", attrs={"name": "hardware_type", "value": SIM})
     assert form.find("input", attrs={"name": "csrf_token"})
-    assert form.find_all("select") == []
     submits = form.find_all("button")
     assert len(submits) == 1
     assert "btn--primary" in submits[0].attrs["class"].split()
@@ -136,37 +135,43 @@ def test_a_type_with_no_frame_leaves_out_the_frames_count_and_a_release_without_
     assert hero.select_one(".promote-hero__version").text() == NEW
     assert "Frames running it" not in hero.text()
     assert hero.select(".release-note") == []
+    assert parse_html(body).select(".promote-effect") == []
+
+
+def test_the_effect_row_says_how_many_frames_lag_behind_the_newest_release(rig):
+    root, _body = _root(rig, _query())
+    effect = _form(root).select_one(".promote-effect")
+    assert effect.select_one(".promote-row__key").text() == "Effect"
+    assert "Frames behind the newest release." in effect.text()
 
 
 # --- the other releases ------------------------------------------------------------------
 
 
-def test_every_release_that_can_be_promoted_is_a_radio_row_behind_a_closed_disclosure(rig):
+def test_the_version_row_opens_a_native_list_of_every_release_that_can_be_promoted(rig):
     root, _body = _root(rig, _query())
     form = _form(root)
-    disclosure = form.select_one("details.promote-more")
-    assert "open" not in disclosure.attrs
-    assert disclosure.select_one("summary").text() == "Choose another version"
-    rows = _rows(form)
-    assert [r.select_one(".promote-opt__version").text() for r in rows] == [NEW, MID, OLD]
+    row = form.select_one(".promote-row--choice")
+    assert row.select_one(".promote-row__key").text() == "Release"
+    assert row.select_one("[data-promote-version]").text() == NEW
+    assert row.select_one(".banner__pill--ok").text() == "Newest"
+    assert row.select(".promote-row__chevron") != []
+    [select] = form.find_all("select")
+    assert select.attrs["name"] == "version" and select.attrs["aria-label"] == "Release"
+    options = _rows(form)
+    assert [o.attrs["value"] for o in options] == [NEW, MID, OLD]
+    assert ["selected" in o.attrs for o in options] == [True, False, False]
+    assert [o.text() for o in options] == ["%s \u00b7 Newest" % NEW, MID, OLD]
     assert BENCH not in root.text()
-    radios = [r.select_one("input") for r in rows]
-    assert all(r.attrs["type"] == "radio" and r.attrs["name"] == "version" for r in radios)
-    assert [r.attrs["value"] for r in radios] == [NEW, MID, OLD]
-    assert ["checked" in r.attrs for r in radios] == [True, False, False]
-    assert form.find_all("input", attrs={"type": "hidden", "name": "version"}) == []
-    assert all(r.tag == "label" for r in rows)
-    assert rows[0].select_one(".banner__pill--ok").text() == "Newest"
-    assert rows[1].select(".banner__pill") == []
-    assert MID_NOTE in rows[1].text()
-    assert rows[1].select("time") != []
+    assert form.find_all("input", attrs={"name": "version"}) == []
+    assert form.find_all("details") == [] and root.select(".promote-more") == []
 
 
 def test_a_paused_or_promoted_release_is_not_offered(rig):
     server, _cookie = rig
     firmware_registry.pause_release(server.state_dir, OLD, now=rps.NOW, hardware_type=SIM)
     root, _body = _root(rig, _query())
-    assert [r.select_one("input").attrs["value"] for r in _rows(root)] == [NEW, MID]
+    assert [o.attrs["value"] for o in _rows(root)] == [NEW, MID]
 
 
 def test_with_only_one_release_there_is_nothing_else_to_choose(rig):
@@ -176,7 +181,8 @@ def test_with_only_one_release_there_is_nothing_else_to_choose(rig):
             server.state_dir, version, now=rps.NOW, hardware_type=SIM)
     root, _body = _root(rig, _query())
     form = _form(root)
-    assert root.select(".promote-more") == [] and _rows(root) == []
+    assert form.find_all("select") == [] and form.select(".promote-row--choice") == []
+    assert form.select(".promote-row__chevron") == []
     assert form.find("input", attrs={"type": "hidden", "name": "version", "value": NEW})
     assert _buttons(form) == ["Promote %s" % NEW]
 
@@ -269,7 +275,7 @@ def test_only_the_release_policy_page_links_the_script_that_uses_it(rig):
 def test_the_card_reads_in_french(rig):
     root, _body = _root(rig, _query(), lang="fr")
     text = root.text()
-    for french in ("Version à déployer", "Choisir une autre version", "Dernière",
+    for french in ("Version à déployer", "Dernière",
                    "Note pour les propriétaires", "Version critique",
                    "Cadres qui l’utilisent : 0 sur 3", "Promouvoir %s" % NEW,
                    "Promouvoir la version choisie"):

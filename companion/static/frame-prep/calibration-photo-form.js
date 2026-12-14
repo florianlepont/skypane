@@ -81,6 +81,7 @@ async function decode(file) {
 function clearChecks(fields) {
   for (const side of SIDES) {
     const field = fields[side];
+    field.removeAttribute("data-autofilled");
     const note = document.getElementById(field.id + CHECK_SUFFIX);
     if (note) {
       const rest = (field.getAttribute("aria-describedby") || "")
@@ -103,10 +104,12 @@ function markToCheck(block, field) {
   field.setAttribute("aria-describedby", described.join(" "));
 }
 
-// True when the reading holds a whole count the field accepts for every side.
+// True when every side the reading holds is a whole count the field accepts; a side the
+// reading could not read (null) is left for the administrator to type in.
 function usable(fields, reading) {
   return SIDES.every((side) => {
     const count = reading.margins && reading.margins[side];
+    if (count === null) return true;
     const field = fields[side];
     const low = field.min === "" ? 0 : Number(field.min);
     const high = field.max === "" ? Infinity : Number(field.max);
@@ -114,27 +117,58 @@ function usable(fields, reading) {
   });
 }
 
+// Fills the sides the photo gave and empties the ones it could not read, each marked to check.
+// Returns true when every side was read.
 function fill(block, fields, reading) {
   clearChecks(fields);
+  let complete = true;
   for (const side of SIDES) {
     const field = fields[side];
-    field.value = String(reading.margins[side]);
+    const unread = reading.margins[side] === null;
+    field.value = unread ? "" : String(reading.margins[side]);
     field.dispatchEvent(new Event("input", {bubbles: true}));
     field.dispatchEvent(new Event("change", {bubbles: true}));
+    if (unread) {
+      complete = false;
+      markToCheck(block, field);
+      continue;
+    }
+    // Tinted until the administrator types in it: the number came from the photo.
+    field.setAttribute("data-autofilled", "");
+    field.addEventListener("input", (event) => {
+      if (event.isTrusted) field.removeAttribute("data-autofilled");
+    }, {once: false});
     // Anything that is not a confident number (a missing or not-a-number confidence
     // included) is shown as one to check.
     if (!(reading.confidence[side] >= CONFIDENCE_THRESHOLD)) markToCheck(block, field);
   }
+  return complete;
 }
 
-function sayInStatus(status, text) {
-  status.textContent = text;
+// The result panel: a bold title and one short sentence, so a reading or a refusal is seen
+// at once; the numbers themselves are in the tinted fields.
+function sayInStatus(status, text, block, tone) {
+  status.textContent = "";
   status.hidden = text === "";
+  status.removeAttribute("data-tone");
+  if (text === "") return;
+  status.setAttribute("data-tone", tone || "info");
+  if (tone) {
+    const title = document.createElement("strong");
+    title.className = "photo-result__title";
+    title.textContent = message(block, tone === "ok" ? "title-read" : "title-refused");
+    status.append(title);
+  }
+  const sentence = document.createElement("span");
+  sentence.textContent = text;
+  status.append(sentence);
+  // A result below the fold of a short dialog scrolls into view.
+  if (typeof status.scrollIntoView === "function") status.scrollIntoView({block: "nearest"});
 }
 
 async function handle(block, fields, file, status, isCurrent) {
   if (!acceptedFile(file)) {
-    sayInStatus(status, message(block, "format"));
+    sayInStatus(status, message(block, "format"), block, "warn");
     return;
   }
   try {
@@ -144,15 +178,16 @@ async function handle(block, fields, file, status, isCurrent) {
     if (!isCurrent()) return;
     const reading = readCalibration(pixels);
     if (reading.ok && !usable(fields, reading)) {
-      sayInStatus(status, message(block, "unreadable"));
+      sayInStatus(status, message(block, "unreadable"), block, "warn");
     } else if (reading.ok) {
-      fill(block, fields, reading);
-      sayInStatus(status, message(block, "proposed"));
+      const complete = fill(block, fields, reading);
+      sayInStatus(status, message(block, complete ? "proposed" : "partial"), block, "ok");
     } else {
-      sayInStatus(status, message(block, MESSAGE_BY_REASON[reading.reason] || "failed"));
+      sayInStatus(
+        status, message(block, MESSAGE_BY_REASON[reading.reason] || "failed"), block, "warn");
     }
   } catch (error) {
-    if (isCurrent()) sayInStatus(status, message(block, "failed"));
+    if (isCurrent()) sayInStatus(status, message(block, "failed"), block, "warn");
   }
 }
 
@@ -170,29 +205,71 @@ export function attachPhotoReader(block, fields) {
   if (!input || !status || SIDES.some((side) => !fields[side])) return null;
   let latest = 0;
   const open = () => input.click();
-  const onChange = () => {
-    const file = input.files && input.files[0];
-    input.value = "";
-    if (!file) return;
+  // One reading, however the photo arrived: the file chooser or a drop on the block.
+  const read = (file) => {
     latest += 1;
     const mine = latest;
-    sayInStatus(status, "");
+    sayInStatus(status, "", block);
+    clearChecks(fields);
     block.setAttribute("aria-busy", "true");
     handle(block, fields, file, status, () => mine === latest).finally(() => {
       if (mine === latest) block.removeAttribute("aria-busy");
     });
   };
+  const onChange = () => {
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (file) read(file);
+  };
+  const carriesFiles = (event) => {
+    const types = event.dataTransfer && event.dataTransfer.types;
+    return !!types && Array.from(types).includes("Files");
+  };
+  // Dropping a photo on the block reads it; the highlight shows the block takes it.
+  let entered = 0;
+  const onDragEnter = (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    entered += 1;
+    block.setAttribute("data-dragging", "");
+  };
+  const onDragOver = (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+  const onDragLeave = () => {
+    entered = Math.max(0, entered - 1);
+    if (entered === 0) block.removeAttribute("data-dragging");
+  };
+  const onDrop = (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    entered = 0;
+    block.removeAttribute("data-dragging");
+    const file = event.dataTransfer.files && event.dataTransfer.files[0];
+    if (file) read(file);
+  };
   if (choose) choose.addEventListener("click", open);
   input.addEventListener("change", onChange);
+  block.addEventListener("dragenter", onDragEnter);
+  block.addEventListener("dragover", onDragOver);
+  block.addEventListener("dragleave", onDragLeave);
+  block.addEventListener("drop", onDrop);
   block.hidden = false;
   return () => {
     latest += 1;
     if (choose) choose.removeEventListener("click", open);
     input.removeEventListener("change", onChange);
+    block.removeEventListener("dragenter", onDragEnter);
+    block.removeEventListener("dragover", onDragOver);
+    block.removeEventListener("dragleave", onDragLeave);
+    block.removeEventListener("drop", onDrop);
+    block.removeAttribute("data-dragging");
     input.value = "";
     block.removeAttribute("aria-busy");
     clearChecks(fields);
-    sayInStatus(status, "");
+    sayInStatus(status, "", block);
     block.hidden = true;
   };
 }

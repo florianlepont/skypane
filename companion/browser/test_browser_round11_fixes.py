@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the owner's round 11 fixes: the Users Active switch is a whole standard
-switch (the knob inside a track whose colour tells on from off), the Airlines editor's type rows
+"""Real-browser checks of the owner's round 11 fixes: the Airlines editor's type rows
 line up with the airline rows without any cell overlapping another, the Flights sort is the
 Airlines collection's sort menu, the look picker's segmented controls centre their labels in
 equal cells, the Calendar look is a page of its own, the Location search lists airports and
@@ -15,7 +14,6 @@ import animation_settle
 import pytest
 
 import fleet_console_support as fx
-from companion_app_server import InProcessAppServer
 from skypane_default_frame import frame_dir
 from companion import auth
 from companion.browser.test_browser_console_helpers import on_console_desktop
@@ -86,67 +84,6 @@ def _contrast(foreground, background):
     blended = [fg[3] * c + (1 - fg[3]) * b for c, b in zip(fg[:3], bg[:3])]
     lighter, darker = sorted((_luminance(blended), _luminance(bg[:3])), reverse=True)
     return (lighter + 0.05) / (darker + 0.05)
-
-
-# --- Users: the Active switch ---------------------------------------------------------
-
-
-_SWITCH_GEOMETRY = (
-    "() => [...document.querySelectorAll('.users-table .switch')].map(b => {"
-    " const t = b.querySelector('.switch__track').getBoundingClientRect();"
-    " const k = b.querySelector('.switch__thumb').getBoundingClientRect();"
-    " return {on: b.getAttribute('aria-checked') === 'true', disabled: b.disabled,"
-    "  track: [t.width, t.height], inside: k.left >= t.left && k.right <= t.right"
-    "   && k.top >= t.top && k.bottom <= t.bottom, knob: [k.width, k.height],"
-    "  fill: getComputedStyle(b.querySelector('.switch__track')).backgroundColor,"
-    "  knobFill: getComputedStyle(b.querySelector('.switch__thumb')).backgroundColor,"
-    "  right: k.left - t.left > 12}; })")
-
-
-@pytest.fixture
-def users_only_server(tmp_path):
-    """A server whose fleet holds only the users a test seeds (no default frame, so no
-    extra user owns one)."""
-    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
-    yield server
-    server.stop()
-
-
-@pytest.mark.parametrize("theme", THEMES)
-@pytest.mark.parametrize("viewport", [VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED], ids=["1280", "360"])
-def test_the_users_active_switch_is_a_whole_standard_switch(
-        new_context, users_only_server, viewport, theme):
-    """The knob sits inside a 52x32 track at both ends, a round 24px, and an off switch has
-    another fill than an on one (also after the in-place flip), in both themes."""
-    fx.seed_users(users_only_server.state_dir)
-    context, page = _open(new_context, users_only_server, "/users", viewport, theme=theme)
-    try:
-        before = page.evaluate(_SWITCH_GEOMETRY)
-        assert len(before) == 4 and any(row["disabled"] for row in before), before
-        for row in before:
-            track, knob = ([32, 18], [14, 14]) if on_console_desktop(page) else ([52, 32], [24, 24])
-            assert row["track"] == track and row["knob"] == knob, row
-            assert row["inside"] and row["on"] and row["right"], row
-        target = page.locator(".users-table button.switch:not(:disabled)").first
-        target.scroll_into_view_if_needed()
-        target.click()
-        page.wait_for_function(
-            "() => document.querySelectorAll('.users-table .switch[aria-checked=false]').length === 1",
-            timeout=10000)
-        page.wait_for_function(_ANIMATIONS_DONE, timeout=10000)
-        page.wait_for_function(
-            "() => { const s = document.querySelector('.users-table .switch[aria-checked=false]"
-            " .switch__thumb'); const t = s.parentNode.getBoundingClientRect();"
-            " return s.getBoundingClientRect().left - t.left < 12; }", timeout=10000)
-        after = page.evaluate(_SWITCH_GEOMETRY)
-        off = [row for row in after if not row["on"]]
-        on = [row for row in after if row["on"] and not row["disabled"]]
-        assert len(off) == 1 and on, after
-        assert off[0]["inside"] and off[0]["track"] == track and not off[0]["right"], off
-        assert off[0]["fill"] != on[0]["fill"], (off, on)
-        assert off[0]["knobFill"] != "rgba(0, 0, 0, 0)", off
-    finally:
-        context.close()
 
 
 # --- Airlines: the type rows ------------------------------------------------------------

@@ -76,7 +76,7 @@ SAMPLES = (
     ("/components", ".theme-form input[type=radio] + label",
      {"padding": "0px 12px", "borderRadius": "14px"}, True),
     ("/components", ".frame-notice__link",
-     {"padding": "0px 16px", "gap": "6px", "borderRadius": "14px"}, True),
+     {"padding": "0px", "gap": "6px", "borderRadius": "0px"}, True),
     ("/components", ".modal--compact .modal__actions", {"padding": "0px 0px 24px", "gap": "10px"},
      False),
     ("/components", "dialog.modal",
