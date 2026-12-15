@@ -2,26 +2,30 @@
 """The wizard's internet steps, in order, and which of them are done.
 
 Each step is done or not from real state only: the claim (the frame is the
-person's), the account's names, later the frame's saved settings. Nothing
-records "the person saw this page". A new step (a photo mode, say) is one
-more entry in `STEPS`.
+person's), the account's names, the choices the owner saved (kept in the
+frame's wizard file, `server.wizard_state`), and the first picture the frame
+was served after them. Nothing records "the person saw this page". A new
+step (a photo mode, say) is one more entry in `STEPS`.
 """
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import NamedTuple
 
-from companion.pages import welcome_email_page, wizard_name_page
+from companion.pages import (
+    welcome_email_page, wizard_look_page, wizard_name_page, wizard_ready_page)
 
 START_ROUTE = "/start"
 EMAIL_ROUTE = START_ROUTE + "/address"
 
 
 class State(NamedTuple):
-    """What the steps are read from: the owner's (first, last) names and the
-    config keys the frame's settings file holds."""
+    """What the steps are read from: the owner's (first, last) names, the
+    steps whose choice was saved, and whether the frame was served its
+    picture after the last choice."""
     names: tuple[str, str]
     chosen: frozenset[str]
+    first_image: bool = False
 
 
 class Step(NamedTuple):
@@ -41,7 +45,16 @@ STEPS: tuple[Step, ...] = (
     # claimed through the email page.
     Step("email", EMAIL_ROUTE, welcome_email_page.STEP, lambda state: True),
     Step("name", wizard_name_page.NAME_ROUTE, wizard_name_page.STEP, _named),
+    Step("style", wizard_look_page.STYLE_ROUTE, wizard_look_page.STYLE_STEP,
+         lambda state: "style" in state.chosen),
+    Step("colour", wizard_look_page.COLOUR_ROUTE, wizard_look_page.COLOUR_STEP,
+         lambda state: "colour" in state.chosen),
+    # Last: done once the frame was served its own picture; leaving the page
+    # earlier with "See my frame" closes the wizard too.
+    Step("ready", wizard_ready_page.READY_ROUTE, wizard_ready_page.STEP,
+         lambda state: state.first_image),
 )
+READY_KEY = "ready"
 
 
 def first_open(state: State) -> Step | None:

@@ -586,8 +586,16 @@ def _wizard_screen(root_state_dir, ctx, hardware_type, image, mark_banded, mode)
     """(panel bytes, band mark) with the "continue on your phone" screen in
     place of the picture while the frame's getting-started wizard is open
     (a band still due waits for the picture); unchanged otherwise, while
-    the calibration screen is up, or when the screen cannot be drawn."""
-    if mode.state != byos_calibration.MODE_OFF or not byos_wizard.is_open(ctx.state_dir):
+    the calibration screen is up, or when the screen cannot be drawn. Once
+    the owner reached the wizard's last page, the picture served is noted as
+    the wizard's first image."""
+    if mode.state != byos_calibration.MODE_OFF:
+        return image, mark_banded
+    if not byos_wizard.shows_continue(ctx.state_dir):
+        try:
+            byos_wizard.note_picture(ctx.state_dir)
+        except OSError:
+            pass
         return image, mark_banded
     try:
         panel = byos_wizard.claimed_panel(root_state_dir, ctx.mac, hardware_type)

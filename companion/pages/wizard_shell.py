@@ -24,6 +24,7 @@ _TEMPLATE = (
     "<head>\n"
     '<meta charset="utf-8">\n'
     "{head_meta}\n"
+    "{refresh}"
     "<title>{title} - {site_title}</title>\n"
     '<link rel="stylesheet" href="/static/style.css">\n'
     "{favicon_link}\n"
@@ -71,15 +72,18 @@ def page_head_html(title, subtitle):
     ) % (layout.escape_html(title), layout.escape_html(subtitle))
 
 
-def document(title, body, step, ui_theme="auto", back_href=None):
+def document(title, body, step, ui_theme="auto", back_href=None, refresh_s=None):
     """The whole wizard document for a page titled `title` (already
     translated) at step `step`, around `body` (already safe markup), with a
-    Back link to `back_href` unless it is None."""
+    Back link to `back_href` unless it is None; a page that waits on the
+    frame reloads itself every `refresh_s` seconds."""
     theme = ui_theme if ui_theme in layout.UI_THEME_CHOICES else "auto"
     return _TEMPLATE.format_map({
         "lang": layout.escape_html(prefs.current_lang()),
         "ui_theme": layout.escape_html(theme),
         "head_meta": ui_base.head_meta_html(theme),
+        "refresh": "" if refresh_s is None else (
+            '<meta http-equiv="refresh" content="%d">\n' % int(refresh_s)),
         "title": layout.escape_html(title),
         "site_title": layout.escape_html(ui_base.SITE_TITLE),
         "favicon_link": ui_base.FAVICON_LINK_HTML,

@@ -8683,3 +8683,123 @@ html.is-picture-transition .preview-frame__image {
 .wizard-card__help svg {
   flex: none;
 }
+
+/* Style and colour pages: picture tiles over native radios, two columns
+ * for the layouts, three for the colours; the checked tile gets the accent
+ * ring, the keyboard focus a visible outline. */
+.wizard-look {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.wizard-tiles {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.wizard-tiles--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wizard-tiles--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.wizard-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--color-dominant);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.wizard-tile input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wizard-tile img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.wizard-tile:has(input:checked) {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.wizard-tile:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.wizard-look > .btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: var(--font-body-size);
+}
+
+/* Last page: the frame's picture, and while an update installs a moving
+ * bar with the picture greyed. */
+.wizard-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+}
+
+.wizard-picture--waiting {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.wizard-wait__row {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.wizard-wait__after {
+  margin: 0;
+  font-size: var(--font-caption-size);
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.wizard-wait__bar {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-text) 15%, transparent);
+}
+
+.wizard-wait__bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: 3px;
+  background: var(--color-accent);
+  /* The reduced-motion override at the top of the file stills it. */
+  animation: wizard-wait-slide var(--motion-slow) ease-in-out infinite;
+}
+
+@keyframes wizard-wait-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}

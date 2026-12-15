@@ -17,7 +17,7 @@ from companion.pages import welcome_email_page, wizard_name_page as name_page
 from companion.wizard import steps
 from server import fleet_db, wizard_state
 
-_STORE_ERRORS = (sqlite3.Error, fleet_db.FleetDbError, OSError)
+STORE_ERRORS = (sqlite3.Error, fleet_db.FleetDbError, OSError)
 
 
 def wizard_frame(root, principal):
@@ -39,27 +39,34 @@ def _names(root, user_id):
         conn.close()
 
 
-def _state(root, principal, device):
+def state_for(root, principal, device):
+    """The steps' state for `device` and its owner `principal`."""
     return steps.State(
-        _names(root, principal.user_id), wizard_state.chosen_keys(device.state_dir))
+        _names(root, principal.user_id), wizard_state.chosen(device.state_dir),
+        wizard_state.first_image_shown(device.state_dir))
 
 
-def _open(h):
-    """(principal, wizard frame or None) for this request."""
+def open_wizard(h):
+    """(principal, wizard frame or None) for this request; with a frame, the
+    request is scoped to it, so its previews draw for its own screen."""
     prefs.set_request_prefs(lang=h._lang_from_request())
     principal = h._safe_principal()
-    return principal, wizard_frame(h.args.state_dir, principal)
+    device = wizard_frame(h.args.state_dir, principal)
+    if device is not None:
+        device_scope.set_request_scope(
+            device, (device,), principal.user_id, h.args.state_dir)
+    return principal, device
 
 
 def handle_start(h, m):
     """GET /start: the first unfinished step; once every step is done the
     wizard is closed for good and the person lands on the frame's Home."""
-    principal, device = _open(h)
+    principal, device = open_wizard(h)
     if device is None:
         return h.redirect(h._landing_for(principal))
     try:
-        step = steps.first_open(_state(h.args.state_dir, principal, device))
-    except _STORE_ERRORS:
+        step = steps.first_open(state_for(h.args.state_dir, principal, device))
+    except STORE_ERRORS:
         step = steps.STEPS[0]
     if step is not None:
         return h.redirect(step.route)
@@ -69,7 +76,7 @@ def handle_start(h, m):
 
 def handle_email(h, m):
     """GET /start/address: the email page, signed in (reached with Back)."""
-    principal, device = _open(h)
+    principal, device = open_wizard(h)
     if device is None:
         return h.redirect(steps.START_ROUTE)
     return h.send_html(200, welcome_email_page.render_signed_in(
@@ -82,18 +89,18 @@ def _name_page(h, status, first, last, error=None):
 
 
 def handle_name_get(h, m):
-    principal, device = _open(h)
+    principal, device = open_wizard(h)
     if device is None:
         return h.redirect(steps.START_ROUTE)
     try:
         first, last = _names(h.args.state_dir, principal.user_id)
-    except _STORE_ERRORS:
+    except STORE_ERRORS:
         first, last = "", ""
     return _name_page(h, 200, first, last)
 
 
 def handle_name_post(h, m):
-    principal, device = _open(h)
+    principal, device = open_wizard(h)
     if device is None:
         return h.redirect(steps.START_ROUTE)
     form = h.read_form()
@@ -107,7 +114,7 @@ def handle_name_post(h, m):
         stored = account_name.store_names(h, principal.user_id, first, last)
     except ValueError:
         return _name_page(h, 400, *shown, name_page.INVALID)
-    except _STORE_ERRORS:
+    except STORE_ERRORS:
         stored = False
     if not stored:
         return _name_page(h, 503, *shown, name_page.UNAVAILABLE)

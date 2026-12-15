@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Whether a frame is in its getting-started wizard, and what it has chosen.
+"""Whether a frame is in its getting-started wizard, and how far it got.
 
 A frame claimed from its welcome link gets `wizard.json` in its own
 directory: `{"started_at": <unix s>}`. The wizard is open while that file
@@ -7,9 +7,14 @@ exists without `finished_at`; reaching its end adds `finished_at`, so the
 wizard never comes back even if a choice is later cleared. A frame claimed
 any other way never has the file and never shows the wizard.
 
-The steps themselves are not stored here: each is read from the real
-setting it writes (`chosen_keys` reads which of them the frame's config file
-holds), so a choice made on the normal settings pages counts too.
+The file also keeps what only the wizard knows:
+- `chosen`: the steps whose choice the owner saved (a saved setting alone
+  cannot tell: a default layout or colour is not written to the frame's
+  config file, and any settings save writes the colour key);
+- `choices_done_at`: when the owner reached the last page, after which the
+  frame shows its own picture instead of the "continue on your phone"
+  screen;
+- `first_image_at`: when the device server first served that picture.
 """
 from __future__ import annotations
 
@@ -17,16 +22,11 @@ import json
 import os
 import time
 
-from server import atomic_io, device_dirs
+from collections.abc import Callable
+
+from server import atomic_io
 
 WIZARD_FILENAME = "wizard.json"
-
-# The config keys the wizard's own steps write; a key counts as chosen as
-# soon as the frame's config file holds it, whatever its value.
-DETECTION_KEY = "detection"
-LAYOUT_KEY = "layout"
-THEME_KEY = "theme"
-
 
 def _path(state_dir: str) -> str:
     return os.path.join(state_dir, WIZARD_FILENAME)
@@ -56,13 +56,71 @@ def is_open(state_dir: str) -> bool:
 
 def finish(state_dir: str, now: int | None = None) -> None:
     """Close the frame's wizard for good; a frame with no wizard is left alone."""
+    _change(state_dir, _stamp("finished_at", now))
+
+
+def _change(state_dir: str, change: Callable[[dict], bool]) -> None:
+    """Apply `change` to an open wizard's file and write it back when
+    `change` says it changed something; a closed or absent wizard is left
+    alone."""
     data = _read_json(_path(state_dir))
     if not isinstance(data.get("started_at"), int) or "finished_at" in data:
         return
-    data["finished_at"] = int(time.time()) if now is None else int(now)
-    atomic_io.atomic_write(_path(state_dir), json.dumps(data) + "\n", mode=0o600)
+    if change(data):
+        atomic_io.atomic_write(_path(state_dir), json.dumps(data) + "\n", mode=0o600)
 
 
-def chosen_keys(state_dir: str) -> frozenset[str]:
-    """The top-level keys of the frame's config file (empty when unreadable)."""
-    return frozenset(_read_json(os.path.join(state_dir, device_dirs.CONFIG_FILENAME)))
+def mark_chosen(state_dir: str, step_key: str) -> None:
+    """Record that the owner saved step `step_key`'s choice."""
+    def change(data: dict) -> bool:
+        chosen = data.get("chosen")
+        chosen = [k for k in chosen if isinstance(k, str)] if isinstance(chosen, list) else []
+        if step_key in chosen:
+            return False
+        data["chosen"] = chosen + [step_key]
+        return True
+    _change(state_dir, change)
+
+
+def chosen(state_dir: str) -> frozenset[str]:
+    """The steps whose choice the owner saved (empty when unreadable)."""
+    keys = _read_json(_path(state_dir)).get("chosen")
+    return frozenset(k for k in keys if isinstance(k, str)) if isinstance(keys, list) else frozenset()
+
+
+def _stamp(field: str, now: int | None, requires: str | None = None) -> Callable[[dict], bool]:
+    def change(data: dict) -> bool:
+        if field in data or (requires is not None and requires not in data):
+            return False
+        data[field] = int(time.time()) if now is None else int(now)
+        return True
+    return change
+
+
+def mark_choices_done(state_dir: str, now: int | None = None) -> None:
+    """The owner reached the last page: the frame may show its picture."""
+    _change(state_dir, _stamp("choices_done_at", now))
+
+
+def shows_continue(state_dir: str) -> bool:
+    """True while the frame should show the "continue on your phone"
+    screen: its wizard is open and the owner has not reached the last page."""
+    data = _read_json(_path(state_dir))
+    return (isinstance(data.get("started_at"), int) and "finished_at" not in data
+            and "choices_done_at" not in data)
+
+
+def note_first_image(state_dir: str, now: int | None = None) -> None:
+    """The device server served the frame's own picture after the choices;
+    the first such serving is kept."""
+    _change(state_dir, _stamp("first_image_at", now, requires="choices_done_at"))
+
+
+def first_image_shown(state_dir: str) -> bool:
+    return "first_image_at" in _read_json(_path(state_dir))
+
+
+def choices_done_at(state_dir: str) -> int | None:
+    """When the owner reached the last page, or None."""
+    value = _read_json(_path(state_dir)).get("choices_done_at")
+    return value if isinstance(value, int) else None
