@@ -100,7 +100,7 @@ ASSET_DIR = os.path.join(
 @dataclass(frozen=True)
 class Casing:
     """Where the hint screen shows the frame's back (a two-colour render of
-    the enclosure from hardware/cad, the one of the welcome screen,
+    the enclosure from the CAD files, the one of the welcome screen,
     server/assets/setup/casing-back-<size>.png), at (x, y)
     on the full panel, and where its keys C, B, A sit in that picture, top
     to bottom, with the drawing scale of the ring and the letters."""
