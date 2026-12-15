@@ -150,8 +150,12 @@ def test_phone_filter_is_one_show_row_that_opens_the_chosen_category(
         assert row.locator(".filter-pick__value").inner_text() == "Failed"
         select = row.locator("select")
         assert select.locator("option").count() == 7
-        # The native list lies over the whole row, so a tap anywhere opens it.
-        assert select.bounding_box() == row.bounding_box()
+        # The native list lies over the whole row, so a tap anywhere opens it. Both boxes are
+        # read in one pass, so a late layout shift of the page cannot move one between reads.
+        boxes = row.evaluate(
+            "r => [r, r.querySelector('select')].map(e => { const b = e.getBoundingClientRect();"
+            " return [b.left, b.top, b.width, b.height]; })")
+        assert boxes[0] == boxes[1], boxes
         with page.expect_navigation():
             select.select_option(label="Users")
         assert page.url.endswith("/audit?category=users")
