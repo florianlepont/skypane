@@ -136,9 +136,11 @@ def _assert_flashed(rig):
     assert fp.read_flash(page, fp.NVS_ADDRESS, fp.NVS_SIZE) == b"\xff" * fp.NVS_SIZE
     items = fp.chip_secret_items(page)
     assert [(i.namespace, i.key) for i in items] == [
-        ("skypane", "enrol_secret"), ("skypane", "api_base"), ("skypane", "selftest_req")]
+        ("skypane", "enrol_secret"), ("skypane", "api_base"), ("skypane", "claim"),
+        ("skypane", "selftest_req")]
     assert fp.HEX64.match(items[0].value) and items[1].value == fp.API_BASE
-    assert items[2].value == "1"
+    assert fp.CLAIM_TOKEN.match(items[2].value)
+    assert items[3].value == "1"
     return items[0].value
 
 

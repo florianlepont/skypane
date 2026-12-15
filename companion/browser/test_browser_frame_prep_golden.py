@@ -28,6 +28,8 @@ HEX_PATTERN = "0123456789abcdef"
 ENROL_HEX = HEX_PATTERN * 4
 BASE = "https://frames.example.org"
 REQUEST_KEY = "selftest_req"
+CLAIM_KEY = "claim"
+BASE32_26 = re.compile(r"^[A-Z2-7]{26}$")
 REQUEST_VALUE = "1"
 REFUSAL_CODES = {"base_scheme", "base_length", "no_comma", "no_newline"}
 
@@ -98,6 +100,8 @@ def page(new_context, server):
 def _case_args(case):
     values = dict(case["items"])
     args = {"secret": values["enrol_secret"], "apiBase": values["api_base"]}
+    if CLAIM_KEY in values:
+        args["claim"] = values[CLAIM_KEY]
     if REQUEST_KEY in values:
         args["selfTest"] = True
     return args
@@ -113,9 +117,14 @@ def test_golden_equality_with_the_real_generators_vectors(page):
         name for name, produced in built.items() if bytes(produced) != _vector(name)]
     assert differing == []
     assert sorted(built) == sorted(c["name"] for c in doc["cases"])
-    assert len(doc["cases"]) >= 12
+    assert len(doc["cases"]) >= 15
     requested = [c["name"] for c in doc["cases"] if REQUEST_KEY in dict(c["items"])]
-    assert sorted(requested) == ["len127_selftest", "shortest_selftest", "typical_selftest"]
+    assert sorted(requested) == [
+        "len127_claim_selftest", "len127_selftest", "shortest_selftest",
+        "typical_claim_selftest", "typical_selftest"]
+    claimed = [c["name"] for c in doc["cases"] if CLAIM_KEY in dict(c["items"])]
+    assert sorted(claimed) == [
+        "len127_claim_selftest", "typical_claim", "typical_claim_selftest"]
 
 
 def test_golden_case_images_read_back_with_the_independent_reader(page):
@@ -162,6 +171,31 @@ def test_hash_and_secret_contract(page):
     first, second = page.evaluate(_SECRETS_JS)
     assert HEX64.match(first) and HEX64.match(second)
     assert first != second
+
+
+_CLAIMS_JS = """async () => {
+  const nvs = await import("/static/frame-prep/nvs-image.js");
+  return Array.from({ length: 64 }, () => nvs.newClaimToken());
+}"""
+
+
+def test_claim_tokens_are_26_base32_characters_and_all_differ(page):
+    tokens = page.evaluate(_CLAIMS_JS)
+    assert all(BASE32_26.match(t) for t in tokens)
+    assert len(set(tokens)) == len(tokens)
+    # 16 bytes = 128 bits: the last character carries 3 bits, so its two low
+    # bits are always zero (base32 values 0, 4, 8, ... 28).
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    assert {alphabet.index(t[-1]) % 4 for t in tokens} == {0}
+
+
+@pytest.mark.parametrize("claim", [
+    "", "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXY", "ABCDEFGHIJKLMNOPQRSTUVWXYZ2",
+    "ABCDEFGHIJKLMNOPQRSTUVWXY1", "ABCDEFGHIJKLMNOPQRSTUVWXY=", None, 7])
+def test_a_malformed_claim_is_refused(page, claim):
+    args = {"secret": ENROL_HEX, "apiBase": BASE, "claim": claim}
+    result = page.evaluate(_REFUSED_JS, {"args": args, "size": 12288})
+    assert result == {"threw": True, "message": "bad_claim"}
 
 
 def test_crc32_has_the_contract_of_python_zlib(page):

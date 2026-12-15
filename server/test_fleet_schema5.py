@@ -73,16 +73,16 @@ def _sessions_sql(path):
 
 
 def test_step_list_ends_with_the_sessions_rebuild():
-    assert fleet_db.SCHEMA_VERSION == len(fleet_db.MIGRATIONS) == 5
-    assert [s.version for s in fleet_db.FLEET_STEPS] == [1, 2, 3, 4, 5]
-    assert fleet_db.FLEET_STEPS[-1].name == "sessions-user-principal-only"
+    assert fleet_db.SCHEMA_VERSION == len(fleet_db.MIGRATIONS) >= 5
+    assert [s.version for s in fleet_db.FLEET_STEPS][:5] == [1, 2, 3, 4, 5]
+    assert fleet_db.FLEET_STEPS[4].name == "sessions-user-principal-only"
 
 
 def test_v4_user_rows_survive_byte_equal_in_every_column(tmp_path):
     path, rows = _v4_file(tmp_path, user_sessions=5)
     before = _read(path)
     fleet_db.connect(str(tmp_path)).close()
-    assert _version(path) == 5
+    assert _version(path) == fleet_db.SCHEMA_VERSION
     after = _read(path)
     assert after == before == sorted(rows)
     assert {tuple(type(v).__name__ for v in r) for r in after} == {
@@ -116,7 +116,7 @@ def test_indexes_are_recreated_exactly(tmp_path):
 def test_zero_sessions_migrates_to_an_empty_table(tmp_path):
     path, _rows = _v4_file(tmp_path, user_sessions=0)
     fleet_db.connect(str(tmp_path)).close()
-    assert _version(path) == 5
+    assert _version(path) == fleet_db.SCHEMA_VERSION
     assert _read(path) == []
     assert "'legacy-admin'" not in _sessions_sql(path)
 
@@ -152,7 +152,7 @@ def test_foreign_keys_stay_on_and_nothing_references_sessions(tmp_path):
         assert referencing == []
     finally:
         conn.close()
-    assert _version(path) == 5
+    assert _version(path) == fleet_db.SCHEMA_VERSION
 
 
 def test_check_rejects_a_legacy_admin_row_and_a_missing_user(tmp_path):
@@ -191,30 +191,32 @@ def test_second_open_is_a_no_op_byte_for_byte(tmp_path):
     first = _bytes(path)
     fleet_db.connect(str(tmp_path)).close()
     assert _bytes(path) == first
-    assert _version(path) == 5
+    assert _version(path) == fleet_db.SCHEMA_VERSION
 
 
 def test_a_fresh_file_is_created_at_schema_5_with_the_narrow_check(tmp_path):
     conn = fleet_db.connect(str(tmp_path))
     try:
-        assert fleet_db.schema_version(conn) == 5
+        assert fleet_db.schema_version(conn) == fleet_db.SCHEMA_VERSION
         assert "legacy-admin" not in _sessions_sql(fleet_db.fleet_db_path(str(tmp_path)))
         assert conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0
     finally:
         conn.close()
 
 
-def test_a_file_at_schema_6_is_refused_without_a_write(tmp_path):
+def test_a_file_newer_than_supported_is_refused_without_a_write(tmp_path):
     path, _rows = _v4_file(tmp_path)
     fleet_db.connect(str(tmp_path)).close()
+    newer = fleet_db.SCHEMA_VERSION + 1
     raw = sqlite3.connect(path)
-    raw.execute("PRAGMA user_version = 6")
+    raw.execute("PRAGMA user_version = %d" % newer)
     raw.commit()
     raw.close()
     before = _bytes(path)
     with pytest.raises(fleet_db.FleetDbTooNew) as excinfo:
         fleet_db.connect(str(tmp_path))
-    assert str(excinfo.value) == "fleet.db schema 6 is newer than supported 5"
+    assert str(excinfo.value) == "fleet.db schema %d is newer than supported %d" % (
+        newer, fleet_db.SCHEMA_VERSION)
     assert _bytes(path) == before
 
 
@@ -228,7 +230,8 @@ def test_a_runner_with_four_steps_refuses_a_v5_file(tmp_path):
             fleet_db.migrate_schema(raw, fleet_db.MIGRATIONS[:4])
     finally:
         raw.close()
-    assert str(excinfo.value) == "fleet.db schema 5 is newer than supported 4"
+    assert str(excinfo.value) == (
+        "fleet.db schema %d is newer than supported 4" % fleet_db.SCHEMA_VERSION)
     assert _bytes(path) == before
 
 
@@ -252,7 +255,7 @@ def test_failure_after_the_rebuild_leaves_the_v4_file_unchanged(tmp_path):
     assert len(_read(path)) == 6
     assert "'legacy-admin'" in _sessions_sql(path)
     fleet_db.connect(str(tmp_path)).close()
-    assert _version(path) == 5 and len(_read(path)) == 4
+    assert _version(path) == fleet_db.SCHEMA_VERSION and len(_read(path)) == 4
 
 
 def _content(path):
@@ -284,7 +287,7 @@ def test_a_row_count_mismatch_rolls_back_and_the_file_stays_v4(tmp_path, monkeyp
         path, "SELECT name FROM sqlite_master WHERE name = 'sessions_new'")
     monkeypatch.undo()
     fleet_db.connect(str(tmp_path)).close()
-    assert _version(path) == 5 and len(_read(path)) == 4
+    assert _version(path) == fleet_db.SCHEMA_VERSION and len(_read(path)) == 4
 
 
 def test_the_step_runs_inside_the_immediate_transaction(tmp_path):
@@ -316,15 +319,17 @@ def test_report_shows_step_5_pending_on_a_v4_file(tmp_path):
     lines, code = sqlite_migrations.report(str(tmp_path))
     assert code == sqlite_migrations.EXIT_PENDING
     assert lines[0] == (
-        "fleet.db pending current=4 target=5 pending=1 "
+        "fleet.db pending current=4 target=6 pending=2 "
         "step=5:sessions-user-principal-only:rebuilds-table:sessions,"
-        "removes-legacy-admin-rows:2")
+        "removes-legacy-admin-rows:2 "
+        "step=6:claim-token-and-names:adds-columns:pending_devices.claim_sha256,"
+        "users.first_name,users.last_name")
 
 
 def test_report_on_a_v4_file_without_legacy_rows_counts_zero(tmp_path):
     _v4_file(tmp_path)
     lines, _code = sqlite_migrations.report(str(tmp_path))
-    assert lines[0].endswith("removes-legacy-admin-rows:0")
+    assert "removes-legacy-admin-rows:0 " in lines[0]
 
 
 def test_report_on_an_old_file_without_a_sessions_table_counts_zero(tmp_path):
@@ -333,8 +338,8 @@ def test_report_on_an_old_file_without_a_sessions_table_counts_zero(tmp_path):
     raw.close()
     lines, code = sqlite_migrations.report(str(tmp_path))
     assert code == sqlite_migrations.EXIT_PENDING
-    assert lines[0].endswith("step=5:sessions-user-principal-only:"
-                             "rebuilds-table:sessions,removes-legacy-admin-rows:0")
+    assert ("step=5:sessions-user-principal-only:"
+            "rebuilds-table:sessions,removes-legacy-admin-rows:0 ") in lines[0]
 
 
 def test_report_is_ok_on_a_v5_file_and_writes_nothing(tmp_path):
@@ -344,6 +349,6 @@ def test_report_is_ok_on_a_v5_file_and_writes_nothing(tmp_path):
     names = sorted(os.listdir(tmp_path))
     lines, code = sqlite_migrations.report(str(tmp_path))
     assert code == sqlite_migrations.EXIT_CURRENT
-    assert lines[0] == "fleet.db ok current=5 target=5 pending=0"
+    assert lines[0] == "fleet.db ok current=6 target=6 pending=0"
     assert _bytes(path) == before
     assert sorted(os.listdir(tmp_path)) == names

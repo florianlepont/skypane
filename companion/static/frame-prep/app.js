@@ -41,7 +41,9 @@ import * as plan from "/static/frame-prep/plan.js";
 import {
   createProgress, describeEvent, rowOf, rowStates, stageKey, stageRows,
 } from "/static/frame-prep/progress.js";
-import { buildSecretImage, newSecretHex, sha256Hex } from "/static/frame-prep/nvs-image.js";
+import {
+  buildSecretImage, newClaimToken, newSecretHex, sha256Hex,
+} from "/static/frame-prep/nvs-image.js";
 import { createCalibrationStep } from "/static/frame-prep/calibration-step.js";
 import { createSelfTestStep } from "/static/frame-prep/selftest-step.js";
 
@@ -1096,16 +1098,18 @@ function start() {
     show({ alert: "", failStep: "", busy: true });
     const target = run.ready;
     let secret = newSecretHex();
+    let claim = newClaimToken();
     let image = null;
     let regions = null;
     let failure = null;
     let committed = null;
     try {
       image = buildSecretImage(
-        { secret, apiBase: target.apiBase, selfTest: true },
+        { secret, apiBase: target.apiBase, claim, selfTest: true },
         session.manifest.regions.secret.size,
       );
       const secretHash = await sha256Hex(secret);
+      const claimHash = await sha256Hex(claim);
       const built = plan.buildWritePlan(session.manifest, session.files, image);
       if (!built.ok) throw new StepError("plan");
       regions = built.regions;
@@ -1116,6 +1120,7 @@ function start() {
         hardware_type: ui.type.value,
         release: ui.release.value,
         secret_sha256: secretHash,
+        claim_sha256: claimHash,
       };
       committed = await step("commit", () => post(config.commitUrl, fields));
       enterStage(describeEvent({ stage: "restart" }));
@@ -1123,6 +1128,7 @@ function start() {
       failure = error instanceof StepError ? error : new StepError("write");
     } finally {
       secret = null;
+      claim = null;
       image = null;
       regions = null;
       dropRun();

@@ -4,15 +4,18 @@
  * Builds the image of the frame's `secret` partition: two pages of the
  * ESP-IDF non-volatile storage format (version 2), laid out as the ESP-IDF
  * generator lays them out: a first page that holds the namespace
- * `skypane` and two string items, in this order: `enrol_secret` and
- * `api_base`; when the first-start self-test is requested, a third string
- * item `selftest_req` with the constant value `1` follows them. The frame
- * reads them at boot, and a release that does not know the third key ignores
- * it. Nothing about a network is accepted here, so none can be written.
+ * `skypane` and string items, in this order: `enrol_secret`, `api_base`,
+ * then, when given, `claim` (the frame's claim token), then, when the
+ * first-start self-test is requested, `selftest_req` with the constant
+ * value `1`. The frame reads them at boot by name, and a release that does
+ * not know a key ignores it. Nothing about a network is accepted here, so
+ * none can be written.
  *
  * The enrolment secret is made here and only here: 32 random bytes shown as
- * 64 lowercase hex characters. The server learns the SHA-256 of that hex
- * text and nothing else. These functions return values and keep no copy.
+ * 64 lowercase hex characters. The claim token is made here too: 16 random
+ * bytes as 26 base32 characters (RFC 4648 alphabet, no padding). The server
+ * learns the SHA-256 of each text and nothing else. These functions return
+ * values and keep no copy.
  */
 
 import { validateApiBase } from "./api-base.js";
@@ -28,13 +31,16 @@ const PAGE_FULL = 0xfffffffc;
 const VERSION_2 = 0xfe;
 const KEY_BYTES = 16;
 const SECRET_PATTERN = /^[0-9a-f]{64}$/;
+const CLAIM_PATTERN = /^[A-Z2-7]{26}$/;
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 // The only inputs the builder takes. There is no place for a network name, a
 // password or a static address: anything else is refused rather than ignored.
-const ALLOWED_INPUTS = ["secret", "apiBase", "selfTest"];
+const ALLOWED_INPUTS = ["secret", "apiBase", "claim", "selfTest"];
 
 export const NAMESPACE = "skypane";
 export const KEY_SECRET = "enrol_secret";
 export const KEY_API_BASE = "api_base";
+export const KEY_CLAIM = "claim";
 export const KEY_SELF_TEST_REQUEST = "selftest_req";
 export const VALUE_SELF_TEST_REQUEST = "1";
 
@@ -159,7 +165,11 @@ export function buildSecretImage(inputs, size) {
   if ("selfTest" in inputs && typeof inputs.selfTest !== "boolean") {
     throw new Error("bad_self_test");
   }
+  if ("claim" in inputs && (typeof inputs.claim !== "string" || !CLAIM_PATTERN.test(inputs.claim))) {
+    throw new Error("bad_claim");
+  }
   const items = [[KEY_SECRET, inputs.secret], [KEY_API_BASE, checkedApiBase(inputs.apiBase)]];
+  if ("claim" in inputs) items.push([KEY_CLAIM, inputs.claim]);
   if (inputs.selfTest === true) items.push([KEY_SELF_TEST_REQUEST, VALUE_SELF_TEST_REQUEST]);
   return buildNvs(NAMESPACE, items, size);
 }
@@ -177,4 +187,22 @@ export async function sha256Hex(text) {
 /** A new enrolment secret: 32 random bytes as 64 lowercase hex characters. */
 export function newSecretHex() {
   return toHex(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+/** A new claim token: 16 random bytes as 26 base32 characters. */
+export function newClaimToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += BASE32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31];
+  return out;
 }

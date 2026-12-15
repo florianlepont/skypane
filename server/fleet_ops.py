@@ -1235,6 +1235,7 @@ def prepare_commit(
     environ: Mapping[str, str] | None = None,
     *,
     replace: bool = False,
+    claim_sha256: str | None = None,
 ) -> PrepareResult:
     """Register a frame whose flash was verified, in one transaction.
 
@@ -1249,11 +1250,15 @@ def prepare_commit(
     pending or device row and nowhere else. Repeating the same MAC, hash,
     type and release returns the stored result and writes nothing. A
     database error propagates: an unreadable database never yields an
-    answer."""
+    answer. `claim_sha256`, when given, is the SHA-256 of the frame's claim
+    token and is stored on the pending row written here (the token itself
+    never reaches the server)."""
     mac = _prepare_mac(mac)
     # fullmatch: `$` would let a trailing newline through.
     if not _SHA256_RE.fullmatch(secret_sha256):
         raise ValueError("secret_sha256 must be 64 lowercase hex characters")
+    if claim_sha256 is not None and not _SHA256_RE.fullmatch(claim_sha256):
+        raise ValueError("claim_sha256 must be 64 lowercase hex characters")
     if not _RELEASE_RE.fullmatch(release):
         raise ValueError("invalid release name")
     action = ACTION_RESET if replace else ACTION_PREPARE
@@ -1262,6 +1267,8 @@ def prepare_commit(
             result, replaced = _commit_in_transaction(
                 conn, state_root, mac, hardware_type, release, secret_sha256,
                 actor, now, environ, replace)
+            if claim_sha256 is not None and result.pending_id is not None:
+                fleet_db.set_pending_claim(conn, result.pending_id, claim_sha256)
     except PrepareRefused as refusal:
         _audit_standalone(
             conn, actor, action, "pending", None, "denied", {"reason": refusal.reason})

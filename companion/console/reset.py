@@ -41,7 +41,7 @@ COMMIT_PATH = RESET_PATH + "/commit"
 # keeps the pack record of the frame.
 CHECK_FIELDS = console_prepare.CHECK_FIELDS
 COMMIT_REQUIRED = console_prepare.COMMIT_REQUIRED
-COMMIT_FIELDS = COMMIT_REQUIRED | {console_prepare.CSRF_FIELD}
+COMMIT_FIELDS = console_prepare.COMMIT_FIELDS
 
 THROTTLE = console_prepare.RefusalThrottle(
     console_prepare.SESSION_LIMIT, console_prepare.SESSION_LOCKOUT_S,
@@ -65,15 +65,16 @@ def _commit_answer(h):
     parsed = console_prepare.parse_request(h, COMMIT_REQUIRED, COMMIT_FIELDS)
     if isinstance(parsed, Answer):
         return parsed
-    secret = parsed.form["secret_sha256"]
-    if not console_prepare.HASH_RE.fullmatch(secret):
+    hashes = console_prepare.commit_hashes(parsed.form)
+    if hashes is None:
         return Answer(400, console_prepare.INVALID, True)
+    secret, claim = hashes
     actor = audit.actor_for(h)
 
     def commit(conn):
         done = fleet_ops.prepare_commit(
             conn, h.args.state_dir, parsed.mac, parsed.hardware_type, parsed.release,
-            secret, actor, replace=True)
+            secret, actor, replace=True, claim_sha256=claim)
         return (done, fleet_ops.prepared_record(conn, done.label_id),
                 console_prepare.frame_id_for(conn, parsed.mac))
 

@@ -314,8 +314,9 @@ def test_no_network_inputs_the_secret_partition_holds_three_items_for_every_chip
         _prepare_one(rig)
         items = fp.chip_secret_items(page)
         assert [(item.namespace, item.key) for item in items] == [
-            ("skypane", "enrol_secret"), ("skypane", "api_base"),
+            ("skypane", "enrol_secret"), ("skypane", "api_base"), ("skypane", "claim"),
             ("skypane", "selftest_req")], mac
         assert items[1].value == fp.API_BASE
-        assert items[2].value == "1", mac
+        assert fp.CLAIM_TOKEN.match(items[2].value), mac
+        assert items[3].value == "1", mac
         _another(rig)

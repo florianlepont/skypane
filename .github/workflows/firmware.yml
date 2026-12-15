@@ -75,6 +75,9 @@ jobs:
       - name: Check the self-test request key matches the Prepare page
         run: sh firmware/tests/check_selftest_key.sh
 
+      - name: Check the claim token key matches the Prepare page
+        run: sh firmware/tests/check_claim_key.sh
+
       - name: Build firmware image
         # Same containerised invocation used locally; the container
         # image, toolchain setup and sdkconfig flags stay owned by the

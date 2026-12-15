@@ -168,6 +168,65 @@
           "1"
         ]
       ]
+    },
+    {
+      "name": "typical_claim",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://frames.example.org"
+        ],
+        [
+          "claim",
+          "ABCDEFGHIJKLMNOPQRSTUVWXY2"
+        ]
+      ]
+    },
+    {
+      "name": "typical_claim_selftest",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://frames.example.org"
+        ],
+        [
+          "claim",
+          "ABCDEFGHIJKLMNOPQRSTUVWXY2"
+        ],
+        [
+          "selftest_req",
+          "1"
+        ]
+      ]
+    },
+    {
+      "name": "len127_claim_selftest",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        [
+          "claim",
+          "77777777777777777777777777"
+        ],
+        [
+          "selftest_req",
+          "1"
+        ]
+      ]
     }
   ]
 }

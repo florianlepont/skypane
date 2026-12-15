@@ -429,6 +429,8 @@ def _downgrade_to_v1(state_dir):
     conn.execute("DROP TABLE pending_devices")
     conn.execute("ALTER TABLE locations DROP COLUMN owner_user_id")
     conn.execute("DROP TABLE sessions")
+    conn.execute("ALTER TABLE users DROP COLUMN first_name")
+    conn.execute("ALTER TABLE users DROP COLUMN last_name")
     conn.execute("PRAGMA user_version = 1")
     conn.close()
 

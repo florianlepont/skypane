@@ -56,6 +56,7 @@ class Run:
         self.scanner = scan.LeakScanner()
         self.scanner.watch(rig.page)
         self.secrets = []
+        self.claims = []
 
     def canary(self, secret):
         """Register `secret` and its hash and scan the page as it is."""
@@ -88,7 +89,19 @@ class Run:
         secret = self.written_secret()
         assert secret in fp.random_log(self.page)
         self.canary(secret)
+        self.claim_canary(fp.chip_claim(self.page))
         return secret
+
+    def claim_canary(self, claim):
+        """Register the frame's claim token and its hash like a secret."""
+        assert claim is not None, "the frame got no claim token"
+        if claim not in self.claims:
+            self.claims.append(claim)
+            number = len(self.claims)
+            self.scanner.add_canary("claim-%d" % number, claim)
+            self.scanner.add_canary(
+                "claim-hash-%d" % number, _hash_of(claim), allow=scan.ALLOW_HASH)
+        self.scanner.scan_page(self.page)
 
     def another(self):
         self.page.click("#prepare-another")
@@ -136,6 +149,18 @@ def test_full_flow_two_frames_leave_the_secret_nowhere_and_the_hash_only_where_a
         scan.REQUEST_BODY, scan.DATABASE_FILE, scan.DATABASE_WAL}, probe.report()
     assert [row["secret_sha256"] for row in fp.pending_rows(server.state_dir, SECOND_MAC)] == [
         _hash_of(second)]
+    # The claim token travels the same way: its hash in the commit body and
+    # the pending row, the token itself on the chip only.
+    assert [row["claim_sha256"] for row in fp.pending_rows(server.state_dir, SECOND_MAC)] == [
+        _hash_of(run.claims[-1])]
+    claim_probe = run.scanner.fork()
+    claim_probe.add_canary("claim-hash", _hash_of(run.claims[-1]))
+    claim_probe.scan_page(run.page)
+    claim_probe.scan_state(server)
+    claim_found = {finding.channel for finding in claim_probe.findings}
+    assert scan.REQUEST_BODY in claim_found, claim_probe.report()
+    assert claim_found <= {
+        scan.REQUEST_BODY, scan.DATABASE_FILE, scan.DATABASE_WAL}, claim_probe.report()
 
     run.finish()
 

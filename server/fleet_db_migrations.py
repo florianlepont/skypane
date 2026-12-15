@@ -234,8 +234,19 @@ def _impact_v5(conn: sqlite3.Connection) -> str:
     return f"rebuilds-table:sessions,removes-legacy-admin-rows:{count}"
 
 
+def _migrate_v6(conn: sqlite3.Connection) -> None:
+    # Expand-only: three nullable columns, no row touched. A prepared frame
+    # may carry the SHA-256 of its single-use claim token (the token itself
+    # lives only on the frame); the first invited account that signs in with
+    # it becomes the owner and the hash is cleared. Users get a first and a
+    # last name, empty until the person or the wizard fills them in.
+    conn.execute("ALTER TABLE pending_devices ADD COLUMN claim_sha256 TEXT")
+    conn.execute("ALTER TABLE users ADD COLUMN first_name TEXT")
+    conn.execute("ALTER TABLE users ADD COLUMN last_name TEXT")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
-    _migrate_v1, _migrate_v2, _migrate_v3, _migrate_v4, _migrate_v5)
+    _migrate_v1, _migrate_v2, _migrate_v3, _migrate_v4, _migrate_v5, _migrate_v6)
 SCHEMA_VERSION = len(MIGRATIONS)
 
 # Report text for each step above, in order: a name and what it changes
@@ -249,6 +260,8 @@ _STEP_DETAILS: tuple[tuple[str, str | Callable[[sqlite3.Connection], str]], ...]
      "index:1,triggers:2"),
     ("device-co-managers", "creates-table:device_co_managers,index:1,triggers:2"),
     ("sessions-user-principal-only", _impact_v5),
+    ("claim-token-and-names",
+     "adds-columns:pending_devices.claim_sha256,users.first_name,users.last_name"),
 )
 
 

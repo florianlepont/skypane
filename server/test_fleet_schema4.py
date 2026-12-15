@@ -52,8 +52,8 @@ def _dump(conn, tables):
 
 
 def test_fresh_database_is_at_schema_4_with_new_objects(conn):
-    assert fleet_db.SCHEMA_VERSION == len(fleet_db.MIGRATIONS) == 5
-    assert fleet_db.schema_version(conn) == 5
+    assert fleet_db.SCHEMA_VERSION == len(fleet_db.MIGRATIONS) == 6
+    assert fleet_db.schema_version(conn) == 6
     assert "device_co_managers" in _objects(conn, "table")
     assert "device_co_managers_user" in _objects(conn, "index")
     assert {"device_co_managers_not_owner", "devices_owner_not_co_manager"} <= _objects(
@@ -75,14 +75,20 @@ def test_older_databases_upgrade_without_touching_rows(state_dir, start):
         (MAC, SECRET),
     )
     # Upgrading from schema 1 or 2 also runs the schema 3 column addition,
-    # which legitimately widens locations rows; from 3 only v4 runs.
-    tables = ("devices", "users", "locations") if start == 3 else ("devices", "users")
+    # which legitimately widens locations rows; schema 6 widens users rows
+    # with two empty name columns, so users are compared on their own columns.
+    tables = ("devices", "locations") if start == 3 else ("devices",)
     before = _dump(raw, tables)
+    users_sql = "SELECT id, email, role, disabled, iss, sub, created_at FROM users"
+    users_before = [tuple(r) for r in raw.execute(users_sql)]
     assert len(before) == len(tables)
     raw.close()
     conn = fleet_db.connect(state_dir)
-    assert fleet_db.schema_version(conn) == 5
+    assert fleet_db.schema_version(conn) == 6
     assert _dump(conn, tables) == before
+    assert [tuple(r) for r in conn.execute(users_sql)] == users_before
+    assert [tuple(r) for r in conn.execute("SELECT first_name, last_name FROM users")] == [
+        (None, None)]
     assert conn.execute("SELECT count(*) FROM device_co_managers").fetchone()[0] == 0
     conn.close()
 
@@ -111,7 +117,7 @@ def test_migrating_again_is_a_noop_and_concurrent_upgraders_agree(state_dir):
     for t in threads:
         t.join()
     assert errors == []
-    assert versions == [5, 5, 5]
+    assert versions == [6, 6, 6]
     c = fleet_db.connect(state_dir)
     before = fleet_db.dump_logical(c)
     fleet_db.migrate_schema(c)
