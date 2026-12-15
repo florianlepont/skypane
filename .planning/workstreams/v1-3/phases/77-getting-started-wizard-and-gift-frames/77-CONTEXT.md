@@ -38,7 +38,10 @@ any change to the `/frame-data` page text.
   welcome ("Bienvenue" / "Welcome") and a QR code that opens the wizard; the
   frame is then switched off and the e-ink keeps the screen while it travels.
   Same rules as the other firmware screens: few words, fallback text small at
-  the bottom, one language.
+  the bottom, one language. Look chosen by the owner on 2026-12-15: variant A,
+  the grey of the Wi-Fi setup screen (plane mark, "Bienvenue", QR code, one
+  line, address and code small at the bottom; project files
+  phase-77/maquettes/accueil-*.png).
 - **D-03 No pre-registration, first one owns it.** A prepared frame has no
   owner. The first person who signs up (or signs in) from its welcome QR code
   becomes its owner; after that the QR code no longer gives ownership.
@@ -108,6 +111,4 @@ any change to the `/frame-data` page text.
   shows (Wi-Fi setup screen directly): confirmed in research on the EE02 power
   switch and the EE04.
 - Whether a claim token expires.
-- Welcome screen look: grey like the Wi-Fi screen (A) or blue band (B),
-  mockups in project files phase-77/maquettes/accueil-*.png.
 </open>
