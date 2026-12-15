@@ -133,6 +133,14 @@ _PAIR_FRAME_ROUTES = {
 _FRAME_DATA_ROUTES = {("GET", routes.Exact("/frame-data"))}
 
 
+_WIZARD_ROUTES = {
+    ("GET", routes.Exact("/start")),
+    ("GET", routes.Exact("/start/address")),
+    ("GET", routes.Exact("/start/name")),
+    ("POST", routes.Exact("/start/name")),
+}
+
+
 def test_signed_in_routes_are_account_its_name_the_preference_logout_and_session_check_posts():
     actual = {(r.method, r.matcher) for r in routes.ROUTES if r.access == routes.SIGNED_IN}
     assert actual == {
@@ -143,7 +151,7 @@ def test_signed_in_routes_are_account_its_name_the_preference_logout_and_session
         ("POST", routes.Exact(routes.SESSION_CHECK_ROUTE)),
         ("POST", routes.Exact("/account/name")),
         ("GET", routes.Exact("/welcome/claim")),
-    } | _PAIR_FRAME_ROUTES | _FRAME_DATA_ROUTES
+    } | _PAIR_FRAME_ROUTES | _FRAME_DATA_ROUTES | _WIZARD_ROUTES
 
 
 def test_every_other_route_is_admin_only_or_an_owner_device_route():
@@ -155,7 +163,7 @@ def test_every_other_route_is_admin_only_or_an_owner_device_route():
         ("POST", routes.Exact(routes.SESSION_CHECK_ROUTE)),
         ("POST", routes.Exact("/account/name")),
         ("GET", routes.Exact("/welcome/claim")),
-    } | _PAIR_FRAME_ROUTES | _FRAME_DATA_ROUTES
+    } | _PAIR_FRAME_ROUTES | _FRAME_DATA_ROUTES | _WIZARD_ROUTES
     for r in routes.ROUTES:
         if (r.method, r.matcher) in handwritten_non_admin:
             continue

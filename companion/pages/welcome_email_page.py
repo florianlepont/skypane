@@ -36,10 +36,12 @@ _INFO_ICON = (
     'r="7.5"></circle><path d="M10 9v5M10 6.5v.1" stroke-linecap="round"></path></svg>')
 
 
-def _field_html(value, error):
+def _field_html(value, error, readonly=False):
     attrs = (
         ' maxlength="%d" required autocomplete="email" inputmode="email" '
         'autocapitalize="off" spellcheck="false"' % MAX_EMAIL_CHARS)
+    if readonly:
+        attrs += " readonly"
     error_html = ""
     if error is not None:
         error_id = _FIELD_ID + "-error"
@@ -51,15 +53,32 @@ def _field_html(value, error):
         input_type="email")
 
 
+def _help_html():
+    return '<p class="wizard-card__help">%s<a href="%s">%s</a></p>' % (
+        _INFO_ICON, FRAME_DATA_ROUTE, layout.escape_html(i18n.t(FRAME_DATA)))
+
+
 def render(ui_theme, value="", error=None):
     """The whole page; `error` is one of this module's messages, or None."""
     escape = layout.escape_html
     card = (
         '<section class="wizard-card"><form class="wizard-card__body" method="post" '
         'action="%s" novalidate>%s<button type="submit" class="btn btn--primary">%s'
-        '</button></form><p class="wizard-card__help">%s<a href="%s">%s</a></p></section>'
-    ) % (
-        EMAIL_ROUTE, _field_html(value, error), escape(i18n.t(CONTINUE)), _INFO_ICON,
-        FRAME_DATA_ROUTE, escape(i18n.t(FRAME_DATA)))
+        '</button></form>%s</section>'
+    ) % (EMAIL_ROUTE, _field_html(value, error), escape(i18n.t(CONTINUE)), _help_html())
+    body = wizard_shell.page_head_html(i18n.t(TITLE), i18n.t(SUBTITLE)) + card
+    return wizard_shell.document(i18n.t(TITLE), body, STEP, ui_theme)
+
+
+def render_signed_in(ui_theme, address, next_href):
+    """The same page once the person is signed in and the frame is theirs
+    (reached with Back from the next step): their address, read only, and
+    Continue as a link to the next step."""
+    escape = layout.escape_html
+    card = (
+        '<section class="wizard-card"><div class="wizard-card__body">%s'
+        '<a class="btn btn--primary" href="%s">%s</a></div>%s</section>'
+    ) % (_field_html(address, None, readonly=True), escape(next_href),
+         escape(i18n.t(CONTINUE)), _help_html())
     body = wizard_shell.page_head_html(i18n.t(TITLE), i18n.t(SUBTITLE)) + card
     return wizard_shell.document(i18n.t(TITLE), body, STEP, ui_theme)

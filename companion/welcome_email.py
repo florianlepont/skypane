@@ -26,6 +26,8 @@ from server import fleet_db, fleet_ops
 
 SIGN_IN_ROUTE = "/login/auth0"
 CLAIM_ROUTE = "/welcome/claim"
+# The wizard's next step after the claim (the frame is now the person's).
+WIZARD_ROUTE = "/start"
 _EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 _STORE_ERRORS = (sqlite3.Error, fleet_db.FleetDbError, OSError)
 
@@ -106,7 +108,7 @@ def handle_claim(h, m):
             set_cookies=[clear])
     conn = fleet_db.connect(h.args.state_dir)
     try:
-        result = fleet_ops.claim_by_token(
+        fleet_ops.claim_by_token(
             conn, h.args.state_dir, welcome.token_sha256(token), principal.user_id,
             audit.actor_for(h))
     except (fleet_ops.ClaimRefused, fleet_ops.OwnerUnavailable):
@@ -115,7 +117,7 @@ def handle_claim(h, m):
             set_cookies=[clear])
     finally:
         conn.close()
-    return h.redirect("/devices/%s/" % result.device_id, set_cookie=clear)
+    return h.redirect(WIZARD_ROUTE, set_cookie=clear)
 
 
 ROUTES = (

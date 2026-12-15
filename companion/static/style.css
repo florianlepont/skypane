@@ -8602,8 +8602,34 @@ html.is-picture-transition .preview-frame__image {
   background: var(--color-accent);
 }
 
+.wizard-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+/* Back to the previous step: a quiet text link with a chevron, a full
+ * 44px tap target without changing the row's height. */
+.wizard-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: -12px 0;
+  padding-right: var(--space-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.wizard-back:hover {
+  text-decoration: underline;
+}
+
 .wizard-step-no {
   margin: 0;
+  margin-left: auto;
   text-align: right;
   font-size: var(--font-caption-size);
   color: color-mix(in srgb, var(--color-text) 70%, transparent);

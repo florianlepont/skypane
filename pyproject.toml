@@ -258,6 +258,7 @@ module = [
     "server.plane.calendar_rules.ics",
     "server.plane.calendar_rules.match",
     "server.wake",
+    "server.wizard_state",
     "server.panel_format",
     "server.hardware",
     "server.firmware.image",
