@@ -120,6 +120,7 @@ PAGE_REQUESTS = (
 # auth.post_origin_ok() accepts (the server's own base URL).
 _UNAUTH_GET_REQUESTS = (
     companion_app.LOGIN_ROUTE,
+    "/welcome",
     companion_app.STYLE_ROUTE,
     companion_app.SCRIPT_ROUTE,
     companion_app.NAV_SCRIPT_ROUTE,
