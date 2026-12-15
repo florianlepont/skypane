@@ -568,16 +568,39 @@
     box-shadow: none;
   }
 
+  /* Zebra rows, the clock alone under its day, a failure as a red dot and word. */
   .dashboard-shell--console .audit-event__row {
     min-height: var(--console-hit);
-  }
-
-  .dashboard-shell--console .audit-event > details {
-    border-bottom: 1px solid var(--console-line);
+    padding-inline: 12px;
   }
 
   .dashboard-shell--console .audit-event + .audit-event {
     border-top-width: 0;
+  }
+
+  .dashboard-shell--console .audit-event__zebra {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .audit-event__when .time-value__age,
+  .dashboard-shell--console .audit-toolbar .filter-bar__chips--links {
+    display: none;
+  }
+
+  .dashboard-shell--console .audit-event__row:has(.audit-outcome--failed) {
+    grid-template-columns: auto minmax(0, 1fr) 20px;
+    grid-template-areas: "when when chevron" "action action chevron" "outcome who chevron";
+  }
+
+  .dashboard-shell--console .audit-outcome--failed {
+    padding: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+  }
+
+  .dashboard-shell--console .audit-outcome--failed::after {
+    content: "\00a0\00b7";
   }
 
   .dashboard-shell--console .audit-day {

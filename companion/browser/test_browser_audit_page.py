@@ -84,8 +84,13 @@ def test_rows_are_compact_expand_and_never_overflow(
         # A chip is the 24px left inside its 30px track, so the selected one is centred.
         floor = 28 if on_console_desktop(page) else MIN_TAP_PX
         chip_floor = 24 if on_console_desktop(page) else MIN_TAP_PX
-        for selector, minimum in ((".filter-bar__chips--links " + chip, chip_floor),
-                                  (".audit-pager .text-link", floor)):
+        # A phone chooses the category on its one "Show" row instead of the chips.
+        checks = [(".audit-pager .text-link", floor)]
+        if on_console_desktop(page):
+            checks.append((".filter-bar__chips--links " + chip, chip_floor))
+        else:
+            checks.append((".filter-pick", MIN_TAP_PX))
+        for selector, minimum in checks:
             assert page.locator(selector).first.bounding_box()["height"] >= minimum
     finally:
         context.close()
@@ -125,7 +130,7 @@ def _ink_contrast(page, locator):
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_phone_filter_is_one_scrolling_row_with_the_chosen_chip_marked(
+def test_phone_filter_is_one_show_row_that_opens_the_chosen_category(
         new_context, app_server_in_process, scheme):
     server = app_server_in_process
     fx.seed_fleet(server.state_dir)
@@ -138,29 +143,19 @@ def test_phone_filter_is_one_scrolling_row_with_the_chosen_chip_marked(
         page.locator("main").wait_for(state="visible")
         page.wait_for_function("document.readyState === 'complete'")
         assert _no_sideways_scroll(page)
-        strip = page.locator("nav.filter-bar__chips--links")
-        boxes = page.locator("nav.filter-bar__chips--links .filter-chip__box")
-        assert boxes.count() == 7
-        tops = boxes.evaluate_all("els => els.map(e => Math.round(e.getBoundingClientRect().top))")
-        assert len(set(tops)) == 1, "the chips share one line"
-        assert strip.evaluate("e => e.scrollWidth > e.clientWidth"), "the row scrolls sideways"
-        assert strip.evaluate("e => getComputedStyle(e).overflowX") == "auto"
-        for height in boxes.evaluate_all("els => els.map(e => e.getBoundingClientRect().height)"):
-            assert height >= MIN_TAP_PX
-        current = page.locator("nav.filter-bar__chips--links a[aria-current='true']")
-        assert current.count() == 1 and current.inner_text().strip() == "Failed"
-        # The chosen chip opens in view, so a chosen category is never hidden off the edge.
-        inside = current.evaluate(
-            "e => { const r = e.getBoundingClientRect(), s = e.parentElement.getBoundingClientRect();"
-            " return r.left >= s.left && r.right <= s.right; }")
-        assert inside
-        # Its text is centred in the filled box.
-        offset = current.evaluate(
-            "e => { const t = e.querySelector('.filter-chip__text').getBoundingClientRect(),"
-            " b = e.querySelector('.filter-chip__box').getBoundingClientRect();"
-            " return [Math.abs((t.left + t.right) / 2 - (b.left + b.right) / 2),"
-            " Math.abs((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2)]; }")
-        assert offset[0] <= 1 and offset[1] <= 2
+        assert page.locator("nav.filter-bar__chips--links").is_hidden()
+        row = page.locator(".filter-pick")
+        assert row.is_visible() and row.bounding_box()["height"] >= MIN_TAP_PX
+        assert row.locator(".filter-pick__label").inner_text() == "Show"
+        assert row.locator(".filter-pick__value").inner_text() == "Failed"
+        select = row.locator("select")
+        assert select.locator("option").count() == 7
+        # The native list lies over the whole row, so a tap anywhere opens it.
+        assert select.bounding_box() == row.bounding_box()
+        with page.expect_navigation():
+            select.select_option(label="Users")
+        assert page.url.endswith("/audit?category=users")
+        assert page.locator(".filter-pick__value").inner_text() == "Users"
     finally:
         context.close()
 

@@ -72,7 +72,7 @@ def test_events_are_listed_newest_first_with_every_column(rig):
         assert ">%s</span>" % head in html
     for label in ("Target", "From", "Exact date", "Author"):
         assert "<dt>%s</dt>" % label in rows[0]
-    assert "<details>" in rows[0] and "<summary" in rows[0]
+    assert "<details" in rows[0] and "<summary" in rows[0]
     assert "127.0.0.1" in rows[0]
     assert "pairing.claim" not in html and "device.retire" not in html
 

@@ -543,7 +543,8 @@
 
   .dashboard-shell--console .time-value__date,
   .dashboard-shell--console .audit-head__cell--outcome,
-  .dashboard-shell--console .audit-outcome--ok {
+  .dashboard-shell--console .audit-outcome--ok,
+  .dashboard-shell--console .audit-outcome--failed .dot {
     display: none;
   }
 

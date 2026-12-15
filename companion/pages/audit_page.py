@@ -394,7 +394,8 @@ def _outcome_html(event):
     from companion.ui import components as ui_components
     if event.outcome == "ok":
         return ui_components.pill_html(i18n.t(label), extra_class="audit-outcome--ok")
-    return ui_components.pill_html(i18n.t(label), tone="warn", extra_class="audit-outcome--failed")
+    return ui_components.pill_html(
+        i18n.t(label), tone="warn", extra_class="audit-outcome--failed", dot_class="dot--error")
 
 
 def _detail_item(label, value_html, extra_class=""):
@@ -451,15 +452,15 @@ def _detail_html(event):
     return '<dl class="audit-event__detail">%s</dl>' % "".join(items)
 
 
-def _event_html(event, now):
+def _event_html(event, now, zebra=False):
     return (
-        '<li class="audit-event"><details>'
+        '<li class="audit-event"><details%s>'
         '<summary class="audit-event__row">'
         '<span class="audit-event__when">%s</span>'
         '<span class="audit-event__who">%s</span>'
         '<span class="audit-event__action">%s%s</span>'
         '<span class="audit-event__outcome">%s</span>%s</summary>%s</details></li>' % (
-            _when_html(event, now), _esc(actor_text(event)),
+            ' class="audit-event__zebra"' if zebra else "", _when_html(event, now), _esc(actor_text(event)),
             _esc(action_text(event.action)), _target_beside_html(event), _outcome_html(event),
             icon_html("icon-chevron-right", size=16, extra_class="audit-event__chevron"),
             _detail_html(event)))
@@ -497,15 +498,17 @@ def _day_heading_html(day, today):
 
 def _events_html(view):
     """The rows, with a heading before the first row of each local day (the
-    Console shows the headings; the phone does not)."""
+    Console shows the headings). Every second row of a day, its first included, is
+    marked for the zebra tint."""
     today = view.now.astimezone(ui_time.display_zone()).date()
-    parts, day = [], None
+    parts, day, index = [], None, 0
     for event in view.events:
         event_day = _local_day(event.ts)
         if event_day != day:
-            day = event_day
+            day, index = event_day, 0
             parts.append(_day_heading_html(day, today))
-        parts.append(_event_html(event, view.now))
+        parts.append(_event_html(event, view.now, zebra=index % 2 == 0))
+        index += 1
     return "".join(parts)
 
 
@@ -535,10 +538,10 @@ def audit_href(category, page, query=""):
 
 
 def _chips_html(view):
+    chips = [(_esc(audit_href(key, 1, view.query)), i18n.t(label), key == view.category)
+             for key, label in CATEGORY_CHIPS]
     return ui_filter.chip_links_html(
-        [(_esc(audit_href(key, 1, view.query)), i18n.t(label), key == view.category)
-         for key, label in CATEGORY_CHIPS],
-        i18n.t(_CHIPS_LABEL), tabs="audit")
+        chips, i18n.t(_CHIPS_LABEL), tabs="audit") + ui_filter.chip_links_pick_html(chips)
 
 
 def _search_html(view):
