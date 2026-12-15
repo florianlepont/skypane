@@ -102,13 +102,33 @@ def test_session_columns_and_indexes_keep_their_shape(tmp_path):
         conn.close()
 
 
+V4_USER_COLUMNS = "id, email, role, disabled, iss, sub, created_at"
+V4_PENDING_COLUMNS = (
+    "id, mac, secret_sha256, token, hardware_type, status, code_salt, code_hash, "
+    "code_expires_at, last_seen_at, battery_mv, fw_version, created_at, created_by, "
+    "previous_owner_user_id, previous_device_id, previous_state_path, previous_name, "
+    "retired_at")
+
+
+def _columns_rows(path, table, columns):
+    # `table` and `columns` are fixed names from this module, never input.
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute("SELECT %s FROM %s ORDER BY id" % (columns, table)).fetchall()
+    finally:
+        conn.close()
+
+
 def test_other_tables_and_audit_trail_are_untouched(tmp_path):
     path, _first, _second, _sessions = _v4_file(tmp_path)
-    tables = ("users", "devices", "locations", "pending_devices",
-              "device_co_managers", "audit_log", "meta")
+    # users and pending_devices gain empty columns at schema 6; they are
+    # compared on the columns schema 4 had.
+    tables = ("devices", "locations", "device_co_managers", "audit_log", "meta")
     order = {"devices": "id", "meta": "key", "pending_devices": "id",
              "device_co_managers": "device_id, user_id"}
     before = {t: _rows(path, t, order.get(t, "id")) for t in tables}
+    users_before = _columns_rows(path, "users", V4_USER_COLUMNS)
+    pending_before = _columns_rows(path, "pending_devices", V4_PENDING_COLUMNS)
     assert len(before["audit_log"]) == 1
     conn = fleet_db.connect(str(tmp_path))
     try:
@@ -124,6 +144,8 @@ def test_other_tables_and_audit_trail_are_untouched(tmp_path):
     finally:
         conn.close()
     assert {t: _rows(path, t, order.get(t, "id")) for t in tables} == before
+    assert _columns_rows(path, "users", V4_USER_COLUMNS) == users_before
+    assert _columns_rows(path, "pending_devices", V4_PENDING_COLUMNS) == pending_before
 
 
 def test_foreign_key_still_rejects_a_session_for_a_missing_user(tmp_path):

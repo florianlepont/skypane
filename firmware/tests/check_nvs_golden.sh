@@ -9,9 +9,9 @@
 # ESP-IDF NVS partition generator in the pinned container with the exact
 # command provision.sh uses; the 12288 bytes it produces must equal the
 # committed vector companion/testdata/frame_prep/nvs/<case>.bin.
-# A case holds exactly two items (enrol_secret then api_base) or exactly three
-# (the same two, then selftest_req, the first-start self-test request); any
-# other shape is refused.
+# A case holds enrol_secret then api_base, then optionally claim (the frame's
+# claim token), then optionally selftest_req (the first-start self-test
+# request); any other shape is refused.
 #
 # Usage:
 #   firmware/tests/check_nvs_golden.sh [--update] [--keep <dir>]
@@ -81,10 +81,12 @@ with open(partitions_path) as handle:
 print(size)
 for case in doc["cases"]:
     keys = [key for key, _value in case["items"]]
-    if keys not in (["enrol_secret", "api_base"], ["enrol_secret", "api_base", "selftest_req"]):
+    if keys not in (["enrol_secret", "api_base"], ["enrol_secret", "api_base", "selftest_req"],
+                    ["enrol_secret", "api_base", "claim"],
+                    ["enrol_secret", "api_base", "claim", "selftest_req"]):
         sys.exit(
-            "case %s must hold enrol_secret then api_base, then optionally selftest_req"
-            % case["name"])
+            "case %s must hold enrol_secret then api_base, then optionally claim, "
+            "then optionally selftest_req" % case["name"])
     directory = os.path.join(work, case["name"])
     os.mkdir(directory)
     with open(os.path.join(directory, "secret.csv"), "w", newline="") as out:

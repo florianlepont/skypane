@@ -472,6 +472,48 @@ def get_user_emails(conn: sqlite3.Connection, user_ids: Sequence[int]) -> dict[i
     return {int(row["id"]): str(row["email"]) for row in rows}
 
 
+# A first or last name: at most this many characters after trimming; any
+# control character (a line break included) is refused.
+NAME_MAX_CHARS = 60
+
+
+def clean_name(value: str) -> str | None:
+    """`value` trimmed, or None when it is empty after trimming. Raises
+    ValueError for a name that is too long or holds a control character."""
+    text = value.strip()
+    if not text:
+        return None
+    if len(text) > NAME_MAX_CHARS:
+        raise ValueError("name too long")
+    if any(ord(c) < 0x20 or 0x7F <= ord(c) < 0xA0 for c in text):
+        raise ValueError("name holds a control character")
+    return text
+
+
+def set_user_names(
+    conn: sqlite3.Connection, user_id: int, first_name: str, last_name: str
+) -> bool:
+    """Store a user's first and last name (each trimmed, empty stored as
+    NULL). False for an unknown id; ValueError for an invalid name."""
+    first, last = clean_name(first_name), clean_name(last_name)
+    cur = conn.execute(
+        "UPDATE users SET first_name = ?, last_name = ? WHERE id = ?",
+        (first, last, user_id),
+    )
+    return cur.rowcount == 1
+
+
+def get_user_names(conn: sqlite3.Connection, user_id: int) -> tuple[str, str] | None:
+    """(first name, last name) of a user, "" for a missing one; None for an
+    unknown id."""
+    row = conn.execute(
+        "SELECT first_name, last_name FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    return (row["first_name"] or "", row["last_name"] or "")
+
+
 def count_active_admins(conn: sqlite3.Connection) -> int:
     row = conn.execute(
         "SELECT count(*) FROM users WHERE role = 'admin' AND disabled = 0"
@@ -1413,6 +1455,20 @@ def register_pending(
              PENDING_STATUS_PENDING, utc_now_iso(), created_by),
         )
     return pending_id
+
+
+def set_pending_claim(
+    conn: sqlite3.Connection, pending_id: str, claim_sha256: str
+) -> bool:
+    """Store the SHA-256 of a pending frame's claim token. The token itself is
+    never accepted here. False when no pending frame has that id."""
+    if not _SHA256_RE.fullmatch(claim_sha256):
+        raise ValueError("claim_sha256 must be 64 lowercase hex characters")
+    cur = conn.execute(
+        "UPDATE pending_devices SET claim_sha256 = ? WHERE id = ? AND status = ?",
+        (claim_sha256, pending_id, PENDING_STATUS_PENDING),
+    )
+    return cur.rowcount == 1
 
 
 # The code columns are included for single-row lookups (the pairing check

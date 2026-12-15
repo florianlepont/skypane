@@ -141,6 +141,15 @@
 #define FP_NVS_SELFTEST_REQUEST "selftest_req"
 #define FP_NVS_SELFTEST_REQUEST_VALUE "1"
 
+/* String key in the same `secret` partition, written there by the frame
+ * preparation page: the frame's claim token, 26 characters of the RFC 4648
+ * base32 alphabet (16 random bytes). The server stores only its SHA-256; the
+ * first invited account that opens the wizard with it owns the frame. Read
+ * only, like every key of that partition; absent on a frame prepared by an
+ * older flow. The name is fixed once released. */
+#define FP_NVS_CLAIM "claim"
+#define FP_NVS_CLAIM_LEN 26
+
 /* String key, set to "1" once after a container validation failure.
  * Absent means the frame announces the container format in its display
  * request; present means it asks for the raw image only. Cleared only by

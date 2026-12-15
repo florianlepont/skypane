@@ -269,6 +269,15 @@ def test_reset_commit_http_over_a_claimed_frame_keeps_its_label_and_frees_the_ow
     assert _rows(server.state_dir, "pending_devices", mac)[0]["secret_sha256"] == NEW_HASH
 
 
+def test_reset_commit_http_stores_the_new_claim_hash_on_the_pending_row(rig):
+    server, cookie, _seed = rig
+    claim = "ef" * 32
+    status, _headers, answer = _commit(server, cookie, mac=fx.MAC_OWNED, claim_sha256=claim)
+    assert status == 200 and claim not in json.dumps(answer)
+    assert _rows(server.state_dir, "pending_devices", fx.MAC_OWNED)[0]["claim_sha256"] == claim
+    assert _commit(server, cookie, mac=fx.MAC_PENDING, claim_sha256="EF" * 32)[0] == 400
+
+
 def test_reset_commit_http_replays_the_same_request_without_writing_again(rig):
     server, cookie, _seed = rig
     first = _commit(server, cookie, mac=fx.MAC_OWNED)
@@ -518,7 +527,8 @@ def test_reset_allow_list_a_request_missing_a_required_field_is_a_400(rig):
 
 def test_reset_allow_list_the_field_sets_are_the_public_constants(rig):
     assert console_reset.CHECK_FIELDS == {"csrf_token", "mac", "hardware_type", "release"}
-    assert console_reset.COMMIT_FIELDS == console_reset.CHECK_FIELDS | {"secret_sha256"}
+    assert console_reset.COMMIT_FIELDS == console_reset.CHECK_FIELDS | {
+        "secret_sha256", "claim_sha256"}
 
 
 # ---- throttle --------------------------------------------------------------

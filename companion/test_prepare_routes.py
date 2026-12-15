@@ -423,6 +423,36 @@ def test_allow_list_commit_needs_a_lowercase_sha256(rig, monkeypatch, value):
     assert calls == []
 
 
+CLAIM_HASH = "cd" * 32
+
+
+def test_claim_commit_stores_the_claim_hash_on_the_pending_row(rig):
+    server, cookie, _files = rig
+    status, _headers, answer = _commit(server, cookie, claim_sha256=CLAIM_HASH)
+    assert status == 200
+    assert CLAIM_HASH not in json.dumps(answer)
+    conn = fleet_db.connect_readonly(server.state_dir)
+    try:
+        stored = conn.execute(
+            "SELECT claim_sha256 FROM pending_devices WHERE mac = ?", (MAC,)).fetchone()
+    finally:
+        conn.close()
+    assert stored["claim_sha256"] == CLAIM_HASH
+
+
+@pytest.mark.parametrize("value", [
+    "", "CD" * 32, "cd" * 31, "g" * 64, "cd" * 32 + "\n", "ABCDEFGHIJKLMNOPQRSTUVWXY2", CANARY])
+def test_claim_commit_needs_a_lowercase_sha256_when_present(rig, monkeypatch, value):
+    server, cookie, _files = rig
+    calls = []
+    monkeypatch.setattr(fleet_ops, "prepare_commit", lambda *a, **k: calls.append(a))
+    before = _logical(server.state_dir)
+    status, _headers, answer = _commit(server, cookie, claim_sha256=value)
+    assert (status, answer) == (400, {"error": "invalid_request"})
+    assert _logical(server.state_dir) == before
+    assert calls == []
+
+
 def test_allow_list_a_request_missing_a_required_field_is_a_400(rig):
     server, cookie, _files = rig
     for name in ("mac", "hardware_type", "release"):
@@ -438,7 +468,9 @@ def test_allow_list_a_request_missing_a_required_field_is_a_400(rig):
 
 def test_allow_list_the_field_sets_are_the_public_constants(rig):
     assert console_prepare.CHECK_FIELDS == {"csrf_token", "mac", "hardware_type", "release"}
-    assert console_prepare.COMMIT_FIELDS == console_prepare.CHECK_FIELDS | {"secret_sha256"}
+    assert console_prepare.COMMIT_FIELDS == console_prepare.CHECK_FIELDS | {
+        "secret_sha256", "claim_sha256"}
+    assert "claim_sha256" not in console_prepare.COMMIT_REQUIRED
 
 
 # ---- throttle --------------------------------------------------------------

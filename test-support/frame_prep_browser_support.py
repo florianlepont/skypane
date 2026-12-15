@@ -443,6 +443,7 @@ NVS_ADDRESS = 0x9000
 NVS_SIZE = 0x6000
 APP_ADDRESS = 0x20000
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+CLAIM_TOKEN = re.compile(r"^[A-Z2-7]{26}$")
 RESET_SIGNAL = 'signal {"requestToSend":false}'
 
 # Records, in order, every request the page script makes through fetch and
@@ -649,6 +650,14 @@ def port_is_closed(page):
 def chip_secret_items(page):
     import nvs_decode
     return nvs_decode.decode(read_flash(page, SECRET_ADDRESS, SECRET_SIZE))
+
+
+def chip_claim(page):
+    """The claim token on the chip's flash, or None when none was written."""
+    for item in chip_secret_items(page):
+        if item.key == "claim":
+            return item.value
+    return None
 
 
 def _rows(state_dir, table, mac):

@@ -66,7 +66,10 @@ CSRF_FIELD = "csrf_token"
 FRAME_FIELDS = frozenset({"mac", "hardware_type", "release"})
 CHECK_FIELDS = FRAME_FIELDS | {CSRF_FIELD}
 COMMIT_REQUIRED = FRAME_FIELDS | {"secret_sha256"}
-COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD}
+# The SHA-256 of the frame's claim token: optional, so a page cached from an
+# earlier release can still commit (that frame then has no claim token).
+CLAIM_FIELD = "claim_sha256"
+COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD, CLAIM_FIELD}
 _HASH_RE = re.compile(r"[0-9a-f]{64}")
 HASH_RE = _HASH_RE
 # The self-test line: the label of the frame just registered and one word per
@@ -362,19 +365,31 @@ def frame_id_for(conn, mac):
     return "" if row is None else str(row["id"])
 
 
+def commit_hashes(form):
+    """(secret hash, claim hash or None) from a commit form, or None when
+    either is not 64 lowercase hex characters."""
+    secret, claim = form["secret_sha256"], form.get(CLAIM_FIELD)
+    if not _HASH_RE.fullmatch(secret):
+        return None
+    if claim is not None and not _HASH_RE.fullmatch(claim):
+        return None
+    return secret, claim
+
+
 def _commit_answer(h):
     parsed = parse_request(h, COMMIT_REQUIRED, COMMIT_FIELDS)
     if isinstance(parsed, Answer):
         return parsed
-    secret = parsed.form["secret_sha256"]
-    if not _HASH_RE.fullmatch(secret):
+    hashes = commit_hashes(parsed.form)
+    if hashes is None:
         return Answer(400, _INVALID, True)
+    secret, claim = hashes
     actor = audit.actor_for(h)
 
     def commit(conn):
         done = fleet_ops.prepare_commit(
             conn, h.args.state_dir, parsed.mac, parsed.hardware_type, parsed.release,
-            secret, actor)
+            secret, actor, claim_sha256=claim)
         return done, fleet_ops.prepared_record(conn, done.label_id), frame_id_for(conn, parsed.mac)
 
     done, record, frame_id = in_fleet(h, commit)
