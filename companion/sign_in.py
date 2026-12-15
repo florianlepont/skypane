@@ -391,13 +391,31 @@ class SignInMixin:
         text = flash.resolve_flash_text(key, self.args.state_dir)
         return flash.flash_toast_html(key, text, self.path)
 
+    def _own_names(self, principal):
+        """The caller's stored (first, last) names, None when the caller has
+        no account row or the store cannot be read (the Name row is left
+        out then)."""
+        if principal.user_id is None:
+            return None
+        try:
+            conn = fleet_db.connect(self.args.state_dir)
+        except (sqlite3.Error, fleet_db.FleetDbError, OSError):
+            return None
+        try:
+            return fleet_db.get_user_names(conn, principal.user_id)
+        except sqlite3.Error:
+            return None
+        finally:
+            conn.close()
+
     def _handle_account_get(self):
         """GET /account: who is signed in, the browser preferences and the
         caller's own frames. Reads the principal, the preference cookies and
         the frames the principal owns; never another account's data.
         """
         principal = self._principal()
-        identity = account_page.Identity(principal.email or _NO_EMAIL, principal.role)
+        identity = account_page.Identity(
+            principal.email or _NO_EMAIL, principal.role, self._own_names(principal))
         prefs.set_request_prefs(lang=self._lang_from_request())
         theme = self._resolved_ui_theme()
         body = account_page.render(

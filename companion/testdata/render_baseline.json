@@ -546,6 +546,10 @@
    "location": "/login?next=%2Fusers",
    "status": 303
   },
+  "POST /account/name": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /airlines/artwork/delete": {
    "location": "/login?expired=1",
    "status": 303

@@ -293,6 +293,7 @@ def _form_tokens(page_html, action_fragment):
     ("/account", 'action="/ui-theme"'),
     ("/account", 'action="/ui-lang"'),
     ("/account", 'action="/logout"'),
+    ("/account", 'action="/account/name"'),
     ("/display/calendar/connect", config_page.CALENDAR_CONNECT_ROUTE),
     ("/display/special-looks/new", config_page.RULES_ADD_ROUTE),
     ("/airlines/manage", airlines_page.RENAME_ROUTE),
@@ -420,6 +421,7 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
             "/update-settings/mode", "/update-settings/accept", "/update-settings/cancel",
             "/wifi-change", "/wifi-change/cancel", "/wifi-change/ack")}
     pair_frame_post = {("POST", routes.Exact("/pair-frame"))}
+    account_name_post = {("POST", routes.Exact("/account/name"))}
     airline_posts = {
         ("POST", routes.Exact(routes.airlines_page.RENAME_MANUAL_ROUTE)),
         ("POST", routes.Exact(routes.airlines_page.ARTWORK_DELETE_ROUTE)),
@@ -433,5 +435,5 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
     assert len(routes.CSRF_ROUTE_KEYS) == 20
     assert flagged == (
         set(routes.CSRF_ROUTE_KEYS) | console_posts | co_manager_posts | quiet_window_post
-        | pair_frame_post | airline_posts | release_policy_posts | update_settings_posts)
+        | pair_frame_post | account_name_post | airline_posts | release_policy_posts | update_settings_posts)
     assert all(method == "POST" for method, _matcher in console_posts)

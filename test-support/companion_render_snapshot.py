@@ -192,6 +192,7 @@ _UNAUTH_POST_REQUESTS = (
     companion_app.THEME_ROUTE,
     companion_app.LANG_ROUTE,
     companion_app.LOGOUT_ROUTE,
+    "/account/name",
     routes.SESSION_CHECK_ROUTE,
     airlines_page.RESOLVE_ROUTE,
     airlines_page.RENAME_ROUTE,

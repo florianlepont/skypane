@@ -131,6 +131,7 @@ ACTION_LABELS = {
     "user.enable": i18n.msg("admin_lifecycle.action_user_enable", "User enabled"),
     "user.unlink": i18n.msg("admin_lifecycle.action_user_unlink", "Identity unlinked"),
     "user.delete": i18n.msg("admin_lifecycle.action_user_delete", "User deleted"),
+    "user.names": i18n.msg("admin_lifecycle.action_user_names", "Name changed"),
     "location.add": i18n.msg("admin_lifecycle.action_location_add", "Location added"),
     "location.update": i18n.msg("admin_lifecycle.action_location_update", "Location updated"),
     "location.delete": i18n.msg("admin_lifecycle.action_location_delete", "Location deleted"),

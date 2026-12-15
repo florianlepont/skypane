@@ -745,7 +745,8 @@ def test_a_co_managed_frame_says_who_shared_it_and_offers_only_its_settings_gear
     assert row.select_one("a.row__main").attrs["href"] == rig.path
     (action,) = row.select("a.account-frame__action")
     assert action.attrs["href"] == _settings_path(rig)
-    assert not tree.select("dialog") and "Manage access" not in tree.text()
+    frame_dialogs = [d for d in tree.select("dialog") if d.attrs.get("id") != "dlg-account-name"]
+    assert not frame_dialogs and "Manage access" not in tree.text()
 
 
 def test_a_co_manager_leaves_from_the_frame_settings_not_manage_access(rig):

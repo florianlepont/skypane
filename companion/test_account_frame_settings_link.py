@@ -22,6 +22,12 @@ def _gears(tree):
     return tree.select("li.account-frame a.account-frame__action")
 
 
+def _frame_dialogs(tree):
+    """The dialogs of a page other than the Account page's own "Your name"
+    dialog: a frame's dialogs never sit on the Account page."""
+    return [d for d in tree.select("dialog") if d.attrs.get("id") != "dlg-account-name"]
+
+
 def _account(rig, who, lang=None):
     status, _headers, body = rig.get(who, "/account", lang=lang)
     assert status == 200
@@ -57,7 +63,7 @@ def test_a_co_manager_reaches_the_settings_of_the_shared_frame(rig):
     _body, tree = _account(rig, "co")
     (gear,) = _gears(tree)
     assert gear.attrs["href"] == rig.path("/frame-settings")
-    assert not tree.select("dialog")
+    assert not _frame_dialogs(tree)
 
 
 def test_a_stranger_with_no_frame_sees_no_gear(rig):
