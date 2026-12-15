@@ -111,12 +111,32 @@ Interactive canvas https://claude.ai/artifact/34K3XCG32qZNptLGBrCfHK
   the password); an unknown one gets the red message on the same page.
 - **D-17 A second frame.** An invited person who already owns a frame follows
   the same email page; the new frame is added to their account.
-- **D-18 Step pages.** One page per step with a 6-part step bar and no
-  navigation bar: email, switch on ("Il affiche le QR code"), Wi-Fi
-  (waiting row that moves on by itself, help "Ouvrez Safari ou Chrome"),
-  place (address or airport field, "Ma position actuelle" row), look (the
-  real look previews, two columns), first image ("C'est prêt", preview,
+- **D-18 Step pages.** One page per step with a 8-part step bar and no
+  navigation bar: email, name (D-05), switch on (full-width animation
+  rendered from the casing CAD: the frame turns over, zoom on the switch at
+  the OFF/ON marks of the lid opening; transparent background; button
+  "J'ai allumé le cadre"), Wi-Fi (waiting row that moves on by itself, help
+  "Ouvrez Safari ou Chrome"; states connected (full success page: green check, network
+  name, thumbnail of the CONNECTÉ panel, Continuer), password refused with "scan
+  the QR again", nothing after 10 min with "check it is on, hold a back
+  button 5 s"),
+  place (address or airport field, "Ma position actuelle" row), style = screen layout, not colour (owner, 15 Dec):
+  Classique, Nez et queue, Avion entier, Lettres en haut, real server
+  previews in two small columns so the page fits; then colour on its own
+  page (Blanc, Gris, Bleu clair, Rouge clair, Jaune clair, each previewed in
+  the chosen layout, three columns), first image ("C'est prêt", preview,
   "Voir mon cadre").
+- **D-19 Panel after Wi-Fi.** Once the frame has joined the Wi-Fi and until
+  place, style and colour are chosen, the panel shows "RÉGLAGES" (Wi-Fi icon,
+  "Continuez sur votre téléphone.") in the giant-title family (owner asked
+  for a short word, 15 Dec; wording may still move); no live preview on the
+  panel while choosing; then the first image.
+- **D-20 Firmware update during setup (owner OK, 15 Dec 09:48).** An update
+  offered at first contact runs in the background while the person chooses
+  place, style and colour; the panel shows the family's "MISE À JOUR" screen.
+  If it is still running at the last step, the phone shows "Encore un
+  instant" (installing, keep it on, progress bar, first image greyed) and
+  moves to "C'est prêt" by itself.
 
 ### Earlier decisions that bind this phase
 
