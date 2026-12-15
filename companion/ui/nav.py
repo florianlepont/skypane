@@ -551,6 +551,7 @@ REFRESH_SWAP_SELECTORS_BY_PAGE = {
         ".frame-strip",
     ),
     REFRESH_PAGE_FLEET: (
+        "#fleet-section-state",
         ".health-row__summary",
         ".sys-card__head",
         "div." + HEALTH_ANOMALY_CLASS,

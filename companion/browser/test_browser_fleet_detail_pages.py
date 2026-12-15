@@ -93,8 +93,13 @@ def test_the_battery_row_shows_its_evidence_without_a_tap(
         assert rows.count() == 1
         _assert_health_rows_flat(page)
         assert rows.first.locator(".health-row__body").is_visible()
-        # The battery row's chart and readings table are on the page.
-        assert page.locator("#health-row-battery .battery-readout").is_visible()
+        # The battery row's chart and readings table are on the page. The wide Console shows
+        # a reading as a bubble while a point is hovered; a phone keeps its line under the chart.
+        readout = page.locator("#health-row-battery .battery-readout")
+        if viewport["width"] >= 960:
+            assert not readout.is_visible()
+            page.locator("#health-row-battery .sparkline-hit:visible").last.hover()
+        assert readout.is_visible()
         assert page.locator("#health-row-battery .sparkline__canvas:visible").first.is_visible()
         # Nothing of the platform: no flight data row, no link to the unresolved airlines.
         assert page.locator("#health-row-flight-data").count() == 0
@@ -129,13 +134,14 @@ def test_the_connection_tile_states_the_last_and_next_connection_and_fits(
             assert line["x"] + line["width"] <= box["x"] + box["width"] + 0.5, (where, index, line, box)
             assert line["y"] + line["height"] <= box["y"] + box["height"] + 0.5, (where, index, line, box)
         words = ("Last check-in", "Next wake") if lang == "en" else ("", "Prochain réveil")
+        # The Console's State keys are set in lowercase, so the words compare case-blind.
         first = lines.nth(0).inner_text()
         if lang == "en":
-            assert first.startswith(words[0]), where
+            assert first.lower().startswith(words[0].lower()), where
         else:
             # The tile's title already says "Dernier contact": its first line is the age alone.
             assert first.strip() and not first.startswith("Dernier contact"), (where, first)
-        assert lines.nth(1).inner_text().startswith(words[1]), where
+        assert lines.nth(1).inner_text().lower().startswith(words[1].lower()), where
     finally:
         context.close()
 

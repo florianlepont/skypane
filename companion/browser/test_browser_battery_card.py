@@ -275,7 +275,7 @@ def test_the_wide_page_uses_the_width_with_a_half_height_chart_and_the_readings_
             "the facts run across the header row", last, level, hero)
         chart = page.locator(ROW + " .sparkline__canvas:visible").first.bounding_box()
         card = page.locator(ROW).bounding_box()
-        assert 170 <= chart["height"] <= 190, chart
+        assert 250 <= chart["height"] <= 270, chart
         assert chart["width"] >= card["width"] - 80, (chart, card)
         readings = page.locator(ROW + " .battery-readings").bounding_box()
         assert readings["y"] > chart["y"] + chart["height"] - 0.5

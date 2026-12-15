@@ -2395,3 +2395,50 @@
     display: none;
   }
 }
+
+/* The wide Console's Battery chart: taller and quiet. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .battery-trend-section .battery-chart svg:not(.icon) {
+    height: 260px;
+  }
+
+  /* A quiet chart: no grid and no value scale, no "daily averages" caption. A point's
+   * reading shows in a small bubble above it while it is hovered or focused. */
+  .dashboard-shell--console .battery-trend-section :is(.sparkline-axis, .sparkline-text--grid),
+  .dashboard-shell--console .battery-chart__caption small {
+    display: none;
+  }
+
+  .dashboard-shell--console .battery-trend-section .battery-chart {
+    position: relative;
+  }
+
+  .dashboard-shell--console .battery-trend-section .battery-readout {
+    position: absolute;
+    z-index: 2;
+    margin: 0;
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--console-radius);
+    background: var(--color-toast-bg);
+    color: var(--color-toast-fg);
+    font-size: var(--font-caption-size);
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 8px));
+    visibility: hidden;
+  }
+
+  .dashboard-shell--console .battery-trend-section .battery-readout[data-bubble] {
+    visibility: visible;
+  }
+
+  .dashboard-shell--console .battery-trend-section .battery-readout .battery-readout__value {
+    font-weight: var(--weight-semibold);
+    color: inherit;
+  }
+
+  .dashboard-shell--console .battery-trend-section .battery-readout .battery-readout__detail {
+    color: inherit;
+    opacity: 0.75;
+  }
+}
