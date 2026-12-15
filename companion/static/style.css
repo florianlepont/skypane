@@ -8456,7 +8456,7 @@ html.is-picture-transition .preview-frame__image {
     position: absolute;
     top: calc(50% - 22px);
     left: 0;
-    width: 100%;
+    width: max(100%, 44px);
     height: 44px;
   }
 }
