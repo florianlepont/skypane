@@ -236,10 +236,10 @@ def test_a_pending_frames_page_offers_pairing_with_an_evenly_padded_centred_butt
         gaps = page.evaluate(
             "() => { const s = document.querySelector('.fleet-other [aria-labelledby=\"fleet-other-action\"] .group');"
             " const a = s.getBoundingClientRect();"
-            " const b = s.querySelector('a.fleet-action-button').getBoundingClientRect();"
+            " const b = s.querySelector('.fleet-option--main .fleet-option__button').getBoundingClientRect();"
             " return [b.top - a.top, a.bottom - b.bottom]; }")
         assert abs(gaps[0] - gaps[1]) <= 2, gaps
-        button = page.locator(".fleet-other a.fleet-action-button")
+        button = page.locator(".fleet-other .fleet-option--main .fleet-option__button")
         assert button.inner_text() == "Pair frame"
         style = button.evaluate(
             "e => { const c = getComputedStyle(e); return [c.justifyContent, c.textAlign]; }")

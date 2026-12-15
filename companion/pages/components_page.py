@@ -879,6 +879,7 @@ CATALOGUE = (
 # listed in a family above.
 EXEMPT = {
     "ui_components.card_status_class": "returns a CSS class name for a status, no markup",
+    "ui_filter.chip_links_pick_html": "the Console phone's stand-in for chip_links_html above",
     "ui_components.csrf_field": "a hidden form field, used inside the dialogs above",
     "ui_components.flash_banner": "floats over the page by design; its toast is shown docked",
     "ui_components.frame_strip_html": "needs a live frame context; built from the switches above",

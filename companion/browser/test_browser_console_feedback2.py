@@ -888,28 +888,30 @@ def test_the_install_question_dialog_is_compact_and_lives_in_the_console_shell(n
 
 _OTHER_FACTS = """() => {
   const vis = e => e.getClientRects().length > 0;
-  const facts = [...document.querySelectorAll('.fleet-other__facts .row')].filter(vis);
+  const facts = [...document.querySelectorAll('[aria-labelledby="fleet-other-ids"] .row')].filter(vis);
   const action = document.querySelector('.fleet-other [aria-labelledby="fleet-other-action"] .row');
-  const left = e => e.querySelector('.row__main, .row__text').getBoundingClientRect().left;
+  const sections = [...document.querySelectorAll('.fleet-other .fleet-block')].filter(vis);
   return {rows: facts.map(e => e.textContent.trim().replace(/\\s+/g, ' ')),
-          lefts: [...facts, action].map(left),
+          last: sections[sections.length - 1].getAttribute('aria-labelledby'),
+          first: sections[0].getAttribute('aria-labelledby'),
           label: [...action.querySelectorAll('.row__label')].some(vis),
-          button: action.querySelector('.fleet-action-button').getBoundingClientRect().height};
+          button: action.querySelector('.fleet-option__button').getBoundingClientRect().height};
 }"""
 
 
 @pytest.mark.parametrize("which", ("retired_id", "pending_id"))
-def test_a_retired_or_pending_frame_states_what_it_is_above_its_one_action(new_context, rig, which):
+def test_a_retired_or_pending_frame_opens_on_its_one_action_and_ends_on_its_identity(
+        new_context, rig, which):
     path = "/fleet?frame=%s" % getattr(rig.seed, which)
     with console_page(new_context, rig.server, path, WIDE) as page:
         found = page.evaluate(_OTHER_FACTS)
-        words = (("Frame ID", "MAC address", "Label ID", "Former owner", "Retired on")
+        words = (("Frame ID", "MAC address", "Label ID", "Retired on")
                  if which == "retired_id"
                  else ("Pairing ID", "MAC address", "Label ID"))
         assert len(found["rows"]) == len(words), found
         assert all(word in row for word, row in zip(words, found["rows"])), found
-        assert max(found["lefts"]) - min(found["lefts"]) <= 1, found  # one left edge
-        assert not found["label"] and abs(found["button"] - 30) <= 1, found
+        assert found["first"] == "fleet-other-action" and found["last"] == "fleet-other-ids", found
+        assert found["label"] and abs(found["button"] - 30) <= 1, found
 
 
 @pytest.mark.parametrize("kind", ("live_id", "owned_id", "pending_id", "retired_id"))
@@ -928,15 +930,12 @@ def test_every_frame_page_keeps_the_section_gap_under_its_title(new_context, rig
         assert abs(gap - float(section.replace("px", ""))) <= 1, (gap, section)
 
 
-def test_a_retired_frames_head_does_not_repeat_the_former_owner_the_identity_group_gives(
-        new_context, rig):
-    with console_page(new_context, rig.server, "/fleet?frame=%s" % rig.seed.retired_id, WIDE) as page:
-        head = page.locator(".fleet-head__state")
-        assert "Belonged to" not in head.inner_text()
-        assert page.locator(".fleet-other__facts").inner_text().count("Former owner") == 1
+@pytest.mark.parametrize("viewport", (WIDE, {"width": 700, "height": 900}), ids=("wide", "700"))
+def test_a_retired_frame_names_its_former_owner_once_under_its_title(new_context, rig, viewport):
     with console_page(new_context, rig.server, "/fleet?frame=%s" % rig.seed.retired_id,
-                      {"width": 700, "height": 900}) as page:
+                      viewport) as page:
         assert "Belonged to" in page.locator(".fleet-head__state").inner_text()
+        assert page.locator("main").inner_text().count(fx.OWNER_EMAIL) == 1
 
 
 # ---- Activity: search, day headings, flat rows ----
@@ -985,3 +984,28 @@ def test_the_frame_page_keeps_a_coloured_dot_beside_its_status_word(new_context,
           const s = getComputedStyle(e);
           return [e.className.replace('dot ', ''), s.backgroundColor, Math.round(e.getBoundingClientRect().width)]; }""")
     assert dot[0] == "dot--ok" and dot[2] == 8 and dot[1] != "rgba(0, 0, 0, 0)", dot
+
+
+_TIP_STATE = """() => {
+  const label = [...document.querySelectorAll('#fleet-section-settings .fleet-tile__label')]
+    .find(e => e.getClientRects().length);
+  const tip = label.closest('.fleet-tile').querySelector('details.console-tip');
+  const mark = tip.querySelector('summary svg');
+  return {open: tip.open, mark: !!mark,
+          shown: tip.querySelector('.console-tip__text').checkVisibility({contentVisibilityAuto: true})};
+}"""
+
+
+def test_a_setting_name_shows_its_description_on_hover_without_an_info_mark(new_context, rig):
+    with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
+        label = page.locator("#fleet-section-settings .fleet-tile__label:visible").first
+        page.mouse.move(0, 0)
+        assert page.evaluate(_TIP_STATE) == {"open": False, "mark": False, "shown": False}
+        box = label.bounding_box()
+        page.mouse.move(box["x"] + 4, box["y"] + box["height"] / 2)
+        page.wait_for_function("() => !!document.querySelector('details.console-tip[open]')")
+        # A click while it shows keeps it open; leaving the name closes it.
+        page.mouse.click(box["x"] + 4, box["y"] + box["height"] / 2)
+        assert page.evaluate(_TIP_STATE)["open"]
+        page.mouse.move(0, 0)
+        page.wait_for_function("() => !document.querySelector('details.console-tip[open]')")

@@ -129,9 +129,11 @@ def test_a_retired_frame_opens_its_own_page_with_only_its_action(fleet):
     assert 'data-fleet-mode="other"' in page
     assert '<h1 class="fleet-head__title">%s</h1>' % fx.MAC_RETIRED in main
     assert 'href="#dlg-reactivate-%s"' % seed.retired_id.lower().replace("_", "-") in main
-    assert "Press Reset to restart it now." in main
-    assert "Settings" not in main and "fleet-block" not in main
-    assert "Former owner" in main and "Retired on" in main
+    assert "It will show its code at its next wake." in main
+    assert "Settings" not in main and "fleet-block--settings" not in main
+    # The former owner is said once, under the title, not again in Identity.
+    assert main.count("owner@example.test") == 1 and "Retired on" in main
+    assert _sections(main) == ["action", "options", "ids"]
 
 
 def test_a_pending_frame_opens_its_own_page_with_the_pairing_action(fleet):
@@ -141,7 +143,8 @@ def test_a_pending_frame_opens_its_own_page_with_the_pairing_action(fleet):
     main = _main(page)
     assert 'data-fleet-mode="other"' in page
     assert 'href="/fleet/pair/%s"' % seed.pending_id in main and "Pair frame" in main
-    assert "fleet-block" not in main
+    assert "Choose its hardware and its owner." in main
+    assert "fleet-block--settings" not in main
 
 
 def test_retired_and_pending_frames_never_appear_on_a_frames_page(fleet):
@@ -416,11 +419,11 @@ def _sections(main):
     return re.findall(r'<h2 class="section-label" id="fleet-other-(\w+)"', main)
 
 
-def test_a_pending_frame_opens_on_the_pairing_action_then_identity_state_and_frame(fleet):
+def test_a_pending_frame_opens_on_the_pairing_action_then_state_tools_and_identity(fleet):
     server, seed, cookie = fleet
     main = _main(fx.get(server, cookie, "/fleet?frame=%s" % seed.pending_id)[2])
-    assert _sections(main) == ["action", "facts", "state", "options"]
-    options = main[main.index('id="fleet-other-options"'):]
+    assert _sections(main) == ["action", "state", "options", "ids"]
+    options = main[main.index('id="fleet-other-options"'):main.index('id="fleet-other-ids"')]
     assert "Factory reset" in options and 'href="#dlg-factory-reset-' in options
     assert "Reset settings" not in options and "Delete history" not in options
     state = main[main.index('id="fleet-other-state"'):main.index('id="fleet-other-options"')]
@@ -454,7 +457,7 @@ def test_a_prepared_pending_frame_states_its_release_pack_contact_and_prints_its
     assert "10 000 mAh" in state
     assert 'class="dot dot--ok fleet-contact__dot"' in state
     assert "Vu, logiciel fw-v1.2.2" in state
-    options = main[main.index('id="fleet-other-options"'):]
+    options = main[main.index('id="fleet-other-options"'):main.index('id="fleet-other-ids"')]
     assert re.search(r'<a class="fleet-option__button" href="/fleet/prepare/label/%s" '
                      r'target="_blank" rel="noopener"[^>]*>Imprimer…</a>' % done.label_id, options)
     assert "Réglages d’usine" in options

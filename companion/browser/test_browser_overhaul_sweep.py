@@ -827,6 +827,8 @@ AMBIENT_LOOPS = {
     # The status dot read from across a room: a soft halo and a slow breath.
     ("skypane-dot-halo", ".home-state__dot--pulse", "::after"),
     ("skypane-dot-breathe", ".home-state__dot--pulse", None),
+    # The head of Home's cycle ring: its halo breathes so the countdown reads as running.
+    ("skypane-dot-halo", ".home-ring__halo", None),
 }
 
 
@@ -1166,7 +1168,7 @@ _BLUR_AND_ANIMATIONS = """
     const target = a.effect && a.effect.target;
     return t && t.iterations === Infinity &&
       !(target && target.closest(
-        '.home-state__dot--pulse, [class*="dot--pulse"]'));
+        '.home-state__dot--pulse, [class*="dot--pulse"], .home-ring__halo'));
   }).map((a) => (a.effect.target && a.effect.target.className) || a.id || 'animation');
   return {blurred, infinite};
 }

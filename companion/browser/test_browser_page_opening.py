@@ -399,7 +399,8 @@ def _assert_carried(page, probe, strip):
     assert page.evaluate(_CARRIERS) == 1
 
 
-@pytest.mark.parametrize("viewport", VIEWPORTS)
+# A phone chooses the audit category on its one Show row, so the chips are a wide screen's.
+@pytest.mark.parametrize("viewport", [pytest.param(VIEWPORT_DESKTOP, id="1280")])
 def test_the_audit_chips_carry_the_selection_through_the_page_change(
         new_context, server, viewport):
     """choosing another audit category loads that page: the selected chip glides to its new

@@ -86,7 +86,9 @@ def test_week_panel_has_seven_bars_scaled_to_the_tallest_with_today_marked():
     heights = [int(c.select_one("svg").attrs["height"]) for c in cols]
     assert heights[3] == 60 and heights[6] == round(14 / 58 * 60)
     assert [c.attrs["class"].endswith("--today") for c in cols] == [False] * 6 + [True]
-    assert [c.text()[-3:] for c in cols] == ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"]
+    # Today's bar is named "Today" in place of its weekday: the legend of the dark bar.
+    assert [c.text()[-3:] for c in cols[:6]] == ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed"]
+    assert cols[6].text().endswith("Today")
     assert panel.select_one(".home-stats__big").text() == "269"
     facts = panel.select_one(".home-stats__facts").text()
     assert "Air France" in facts and "most seen · 41" in facts

@@ -83,6 +83,7 @@ MESSAGES = {
 
     "home.stats_day": "Jour",
     "home.stats_week": "Semaine",
+    "home.stats_today": "Auj.",
     "home.stats_flights_today": "vols aujourd’hui",
     "home.stats_flight_today": "vol aujourd’hui",
     "home.stats_flights_week": "vols en 7 jours",

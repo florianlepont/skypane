@@ -150,7 +150,7 @@ def _reactivate(new_context, server, lang, theme, **kwargs):
     if theme:
         _set_ui_theme(page, theme)
     dialog = "#dlg-reactivate-" + _slug(seed.retired_id)
-    return context, page, dialog, lambda: page.locator(".fleet-other a.fleet-action-button")
+    return context, page, dialog, lambda: page.locator(".fleet-other .fleet-option--main .fleet-option__button")
 
 
 def _account_rig(server):

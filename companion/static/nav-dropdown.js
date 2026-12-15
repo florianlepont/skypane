@@ -4,7 +4,7 @@
  * Shell script present on every page. It marks the document as script-capable
  * (the "js" class the stylesheet's .js-scoped rules wait for), and on a Console
  * page adds the compact title bar a phone shows once the title has scrolled
- * away. No build step, ES5-safe subset. Served by companion/app.py's
+ * away and opens the view a phone's "Show" list chooses. No build step, ES5-safe subset. Served by companion/app.py's
  * NAV_SCRIPT_ROUTE. Never a network call, a timer or persistent state.
  */
 (function () {
@@ -13,6 +13,14 @@
   // Runs unconditionally: style.css's .js-scoped rules must never be left
   // unresolved, whatever the page holds.
   document.documentElement.className += " js";
+
+  // A Console phone's "Show <choice> ›" row over links: its native list opens the chosen view.
+  var picks = document.querySelectorAll("select[data-filter-pick-link]");
+  for (var pi = 0; pi < picks.length; pi++) {
+    picks[pi].addEventListener("change", function (evt) {
+      window.location.assign(evt.target.value);
+    });
+  }
 
   // The Console on a phone: once the page's title has scrolled away, a compact bar at the top
   // of the screen repeats it (with a frame's state dot) beside the way back. It copies what the

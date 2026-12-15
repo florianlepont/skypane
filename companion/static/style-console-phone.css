@@ -1,14 +1,7 @@
-/* The administrator Console below 960px: the desktop Console's flat look on a phone.
- *
- * This sheet is linked after the two Console sheets, only by Console pages. Every rule is
- * written under the `dashboard-shell--console` class that page_shell() puts on the shell element
- * of a Console page, so no personal page can match one, and every rule sits inside a `screen`
- * media query that ends at 959.98px, so the desktop Console (the two sheets before it) is never
- * touched. The tokens are the ones those sheets declare on the scope. A colour literal appears
- * only in a custom-property definition, like in every other sheet.
- *
- * Rows are 44px tall so the row itself is the touch target. The floating navigation pill stays.
- */
+/* The administrator Console below 960px, linked after the two Console sheets by Console pages
+ * only. Every rule is scoped by `dashboard-shell--console` and sits in a `screen` query ending at
+ * 959.98px, so neither a personal page nor the desktop Console is touched; colour literals appear
+ * only in custom-property definitions. Rows are 44px tall: the row is the touch target. */
 
 @media screen and (max-width: 959.98px) {
   /* The type scale, the flat radius and shadow scale, and the one flat fill and hairline: the
@@ -194,7 +187,6 @@
   .dashboard-shell--console .btn,
   .dashboard-shell--console a.page-header__action,
   .dashboard-shell--console .fleet-prepare-button,
-  .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
   .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button,
   .dashboard-shell--console .fleet-split__main .fleet-icon-button {
@@ -216,7 +208,7 @@
    * section on the zebra tint, a name in full ink over one muted line, and at the right edge a
    * value, a switch or a chevron. The State rows lead with a status dot. Identity and
    * Diagnostics, read for support only, come last. */
-  .dashboard-shell--console .fleet-frame {
+  .dashboard-shell--console :is(.fleet-frame, .airlines-table) {
     --frame-muted: color-mix(in srgb, var(--color-text) 70%, transparent);
     --frame-name-size: 15px;
   }
@@ -271,6 +263,7 @@
     .fleet-option:has(.fleet-option__button:not(:disabled, .fleet-option__button--cancel)),
     .access-person:has(> a.row-action[href^="#dlg-reassign"]),
     .access-add)::after,
+  .dashboard-shell--console .airlines-row .airlines-name::after,
   .dashboard-shell--console .fleet-frame .fleet-tile--control:not(.fleet-tile--debug) .fleet-tile__ui::after {
     content: "";
     flex: none;
@@ -281,6 +274,12 @@
     border-right: 2px solid var(--frame-muted);
     transform: rotate(45deg);
     pointer-events: none;
+  }
+
+  /* An airline opens its types: a chevron pointing down follows its name. */
+  .dashboard-shell--console .airlines-row .airlines-name::after {
+    display: inline-block;
+    transform: translate(8px, -3px) rotate(135deg);
   }
 
   /* State: the dot, the name, then the status words in ink and the reading in muted ink under
@@ -569,16 +568,39 @@
     box-shadow: none;
   }
 
+  /* Zebra rows, the clock alone under its day, a failure as a red dot and word. */
   .dashboard-shell--console .audit-event__row {
     min-height: var(--console-hit);
-  }
-
-  .dashboard-shell--console .audit-event > details {
-    border-bottom: 1px solid var(--console-line);
+    padding-inline: 12px;
   }
 
   .dashboard-shell--console .audit-event + .audit-event {
     border-top-width: 0;
+  }
+
+  .dashboard-shell--console .audit-event__zebra {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .audit-event__when .time-value__age,
+  .dashboard-shell--console .audit-toolbar .filter-bar__chips--links {
+    display: none;
+  }
+
+  .dashboard-shell--console .audit-event__row:has(.audit-outcome--failed) {
+    grid-template-columns: auto minmax(0, 1fr) 20px;
+    grid-template-areas: "when when chevron" "action action chevron" "outcome who chevron";
+  }
+
+  .dashboard-shell--console .audit-outcome--failed {
+    padding: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+  }
+
+  .dashboard-shell--console .audit-outcome--failed::after {
+    content: "\00a0\00b7";
   }
 
   .dashboard-shell--console .audit-day {

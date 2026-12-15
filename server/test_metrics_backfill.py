@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 import sys
+from datetime import datetime, timedelta, timezone
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
@@ -18,8 +19,14 @@ import server.metrics_store as metrics_store  # noqa: E402
 
 FRAME_A = "d_0000000a"
 FRAME_B = "d_0000000b"
-OLD = "2026-11-10T08:15:00+00:00"
-OLD_HOUR = "2026-11-10T08:00:00+00:00"
+# Older than the store's first write but well inside its retention window, whatever today is.
+_OLD_AT = (datetime.now(timezone.utc) - timedelta(days=5)).replace(
+    minute=15, second=0, microsecond=0)
+OLD = _OLD_AT.isoformat()
+OLD_HOUR = _OLD_AT.replace(minute=0).isoformat()
+# A poll cycle after the old rows, also inside the window.
+RECENT = (_OLD_AT + timedelta(days=2)).isoformat()
+LATER = (_OLD_AT + timedelta(days=3)).isoformat()
 
 
 def _frame(root, frame_id, lookups=(), events=(), registry=None):
@@ -78,16 +85,16 @@ def test_older_rows_of_every_frame_are_carried_over_once(tmp_path):
 def test_rows_the_poll_already_counted_are_not_carried_over(tmp_path):
     root = str(tmp_path)
     _frame(root, FRAME_A, [(OLD, "vrs", "found"), ("2999-01-01T00:00:00+00:00", "vrs", "found")])
-    metrics_store.record_cycle(root, "2026-11-12T09:00:00+00:00", [("vrs", "found")])
+    metrics_store.record_cycle(root, RECENT, [("vrs", "found")])
     metrics_backfill.backfill_missing(root)
     assert _rows(root, "SELECT SUM(n) FROM route_requests") == [(2,)]
 
 
 def test_a_prefix_seen_after_the_first_poll_write_counts_as_one_sighting(tmp_path):
     root = str(tmp_path)
-    metrics_store.record_cycle(root, "2026-11-12T09:00:00+00:00", [("vrs", "found")])
+    metrics_store.record_cycle(root, RECENT, [("vrs", "found")])
     _frame(root, FRAME_A, registry={"ZZZ": {
-        "count": 40, "first_seen": OLD, "last_seen": "2026-11-13T00:00:00+00:00",
+        "count": 40, "first_seen": OLD, "last_seen": LATER,
         "example_callsign": "ZZZ1"}})
     metrics_backfill.backfill_missing(root)
     assert _rows(root, "SELECT count FROM unresolved_prefixes") == [(1,)]

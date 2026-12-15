@@ -147,6 +147,24 @@ def chip_links_html(chips, aria_label, tabs=""):
         ui_segmented.CARRY_END_HTML if tabs else "")
 
 
+def chip_links_pick_html(chips):
+    """The Console phone's one "Show <choice> ›" row in place of `chip_links_html`'s links:
+    the system's own list of the same choices lies over the whole row, and `nav-dropdown.js`
+    opens the chosen view. `chips` is `chip_links_html`'s sequence."""
+    current = next((label for _href, label, on in chips if on), chips[0][1])
+    options = "".join(
+        '<option value="%s"%s>%s</option>' % (href, " selected" if on else "", escape_html(label))
+        for href, label, on in chips)
+    label = escape_html(i18n.t(SHOW_LABEL))
+    return console_only.wrap_html(
+        "div", "filter-pick js-gate",
+        '<span class="filter-pick__label" aria-hidden="true">%s</span>'
+        '<span class="filter-pick__value" aria-hidden="true">%s</span>'
+        '<select class="filter-pick__select" data-filter-pick-link aria-label="%s">%s</select>%s' % (
+            label, escape_html(current), label, options,
+            icon_html("icon-chevron-right", 16, "filter-pick__chevron")))
+
+
 def _search_html(input_id, label, placeholder, server=None, named=None):
     """The visually-hidden label, the field (a magnifier, the 16px input)
     and its inline clear button: the one search control both bar forms use.

@@ -31,10 +31,11 @@ MESSAGES = {
     "admin_fleet.search_frames": "Rechercher parmi %d cadres",
     "admin_fleet.all_frames_n": "Tous les cadres (%d)",
     "admin_fleet.no_frame_found": "Aucun cadre trouvé",
-    "admin_fleet.ready_to_pair": "Prêt à être associé",
-    "admin_fleet.reactivate_wake_hint":
-        "Le cadre affichera son code à son prochain réveil (24\u00a0h au plus). "
-        "Appuyez sur Reset pour le relancer tout de suite.",
+    "admin_fleet.pair_heading": "Associer",
+    "admin_fleet.pair_row": "Associer le cadre",
+    "admin_fleet.pair_detail": "Choisir son matériel et son propriétaire.",
+    "admin_fleet.reactivate_row": "Réactiver le cadre",
+    "admin_fleet.reactivate_detail": "Il affichera son code à son prochain réveil.",
     "admin_fleet.unnamed_frame": "Cadre sans nom",
     "admin_fleet.battery_history_download": "Télécharger l’historique",
     "admin_fleet.waiting_for_pairing": "En attente d’association",
@@ -85,7 +86,6 @@ MESSAGES = {
     "admin_fleet.retired_on": "Retiré le %s",
     "admin_fleet.belonged_to": "Appartenait à %s",
     "admin_fleet.ids_pairing": "ID d’association",
-    "admin_fleet.former_owner": "Ancien propriétaire",
     "admin_fleet.retired_day": "Retiré le",
     "admin_fleet.other_facts": "Identité",
     "admin_fleet.code_shown_ago": "Code affiché %s",

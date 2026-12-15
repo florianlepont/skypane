@@ -36,11 +36,12 @@ _SWITCH_ARIA = i18n.msg("nav.frame_strip_aria", "Your frames")
 _RETIRED_ON = i18n.msg("admin_fleet.retired_on", "Retired %s")
 _BELONGED_TO = i18n.msg("admin_fleet.belonged_to", "Belonged to %s")
 _CODE_SHOWN = i18n.msg("admin_fleet.code_shown_ago", "Code shown %s")
-_READY_TO_PAIR = i18n.msg("admin_fleet.ready_to_pair", "Ready to pair")
-_REACTIVATE_HINT = i18n.msg(
-    "admin_fleet.reactivate_wake_hint",
-    "The frame shows its pairing code at its next wake (up to 24 h). Press "
-    "Reset to restart it now.")
+_PAIR_HEADING = i18n.msg("admin_fleet.pair_heading", "Pair")
+_PAIR_ROW = i18n.msg("admin_fleet.pair_row", "Pair the frame")
+_PAIR_DETAIL = i18n.msg("admin_fleet.pair_detail", "Choose its hardware and its owner.")
+_REACTIVATE_ROW = i18n.msg("admin_fleet.reactivate_row", "Re-activate the frame")
+_REACTIVATE_DETAIL = i18n.msg(
+    "admin_fleet.reactivate_detail", "It will show its code at its next wake.")
 
 
 def frame_href(frame_id):
@@ -227,7 +228,6 @@ _IDS_NO_LABEL = i18n.msg("admin_fleet.ids_label_none", "Not printed yet")
 _IDS_COPY_ARIA = i18n.msg("admin_fleet.ids_copy_aria", "Copy: %s")
 _IDS_COPIED = i18n.msg("admin_fleet.ids_copied", "Copied")
 _IDS_PAIRING = i18n.msg("admin_fleet.ids_pairing", "Pairing ID")
-_FORMER_OWNER = i18n.msg("admin_fleet.former_owner", "Former owner")
 _RETIRED_DAY = i18n.msg("admin_fleet.retired_day", "Retired on")
 _OTHER_FACTS = i18n.msg("admin_fleet.other_facts", "Identity")
 _STATE_HEADING = i18n.msg("admin_fleet.block_state", "State")
@@ -277,8 +277,7 @@ def _state_line(row, view):
     quiet = frame_status.frame_status(row).key == frame_status.KEY_UP_TO_DATE
     tail = "" if quiet or not seen else _seen_html(seen)
     if row.kind == fleet_page.KIND_RETIRED:
-        # The Console states the former owner in the Identity group, so it drops it here.
-        tail = (_seen_html(i18n.t(_BELONGED_TO) % row.owner_email, " fleet-head__seen--owner")
+        tail = (_seen_html(i18n.t(_BELONGED_TO) % row.owner_email)
                 if row.owner_email else _seen_html(fleet_page.owner_line(row)))
     return '<p class="fleet-head__state">%s<span>%s</span>%s</p>' % (
         frame_status.status_dot_html(row), _esc(word), tail)
@@ -330,28 +329,43 @@ def plain_head_html(device):
 
 
 def other_page_html(row, view):
-    """The page of a pending or retired frame: its title and the one useful
-    action (Re-activate with what happens next, or Pair frame)."""
+    """The page of a pending or retired frame, laid out like a live frame's: its one useful
+    action (Pair, or Re-activate) as a row that opens it, then a pending frame's State, the
+    Tools and, last, the Identity."""
     if row.kind == fleet_page.KIND_RETIRED:
-        label = i18n.t(fleet_page.ACTION_REACTIVATE)
+        heading = i18n.t(fleet_page.ACTION_REACTIVATE)
         action = ui_modal.trigger_html(
-            fleet_page.slug("dlg-reactivate", row.frame_id), _esc(label),
-            "fleet-action-button row__trailing")
-        item = ui_groups.row(label, detail=i18n.t(_REACTIVATE_HINT), trailing_html=action)
-        block = ui_groups.group(item, label=label, label_id="fleet-other-action")
+            fleet_page.slug("dlg-reactivate", row.frame_id), _esc(heading),
+            "fleet-option__button")
+        item = _action_row_html(_REACTIVATE_ROW, _REACTIVATE_DETAIL, action)
+        state = ""
     else:
-        label = i18n.t(fleet_page.PAIR_SUBMIT)
-        action = '<a class="fleet-action-button row__trailing" href="%s">%s</a>' % (
-            pair_console_page.pair_href(row.frame_id), _esc(label))
-        item = ui_groups.row(label, detail=i18n.t(_READY_TO_PAIR),
-                             trailing_html=action)
-        block = ui_groups.group(item, label=label, label_id="fleet-other-action")
-    state = "" if row.kind == fleet_page.KIND_RETIRED else _pending_state_html(row)
-    sections = [_other_facts_html(row, view), state, _pending_options_html(row)]
-    # A pending frame opens on its one action; a retired frame keeps it last.
-    sections = [block] + sections if row.kind == fleet_page.KIND_PENDING else sections + [block]
-    return head_html(row, view) + '<div class="fleet-other">%s</div>%s' % (
-        "".join(sections), _pending_dialogs_html(row))
+        heading = i18n.t(_PAIR_HEADING)
+        action = '<a class="fleet-option__button" href="%s">%s</a>' % (
+            pair_console_page.pair_href(row.frame_id), _t(fleet_page.PAIR_SUBMIT))
+        item = _action_row_html(_PAIR_ROW, _PAIR_DETAIL, action)
+        state = _pending_state_html(row)
+    block = _section_html(item, heading, "action")
+    sections = block + state + _other_options_html(row) + _other_facts_html(row, view)
+    return head_html(row, view) + (
+        '<div class="fleet-other fleet-frame"><div class="fleet-blocks">%s</div></div>%s' % (
+            sections, _other_dialogs_html(row)))
+
+
+def _action_row_html(label_msg, detail_msg, button_html):
+    return (
+        '<li class="row fleet-option fleet-option--main"><div class="row__main">'
+        '<span class="row__text"><span class="row__label">%s</span>'
+        '<span class="row__detail">%s</span></span></div>%s</li>') % (
+            _t(label_msg), _t(detail_msg), button_html)
+
+
+def _section_html(rows, heading, slug):
+    """One section of a pending or retired frame's page, drawn as a live frame's."""
+    return ui_groups.group(
+        rows, label=heading, label_id="fleet-other-" + slug,
+        extra_class="fleet-block fleet-block--" + slug).replace(
+            '<ul class="group">', '<ul class="group fleet-group">', 1)
 
 
 def _value_row(label_msg, value_html):
@@ -375,40 +389,31 @@ def _pending_state_html(row):
         '<span data-contact="%s">%s</span>') % (
             prepare_page.contact_dot_class(row.contact), _esc(row.contact or "waiting"),
             _esc(prepare_page.contact_text(row.contact, row.fw_version))))
-    return ui_groups.group(rows, label=i18n.t(_STATE_HEADING), label_id="fleet-other-state")
+    return _section_html(rows, i18n.t(_STATE_HEADING), "state")
 
 
-def _pending_options_html(row):
-    """The Tools section of a pending frame, after its State: the
-    label and the USB factory reset, like a live frame's Tools section."""
-    if row.kind != fleet_page.KIND_PENDING:
-        return ""
+def _other_options_html(row):
+    """The Tools section of a pending or retired frame: the label and the USB factory reset,
+    like a live frame's Tools section."""
     from companion.pages import fleet_options
-    return ui_groups.group(
-        fleet_options.pending_rows_html(row), label=i18n.t(fleet_options.HEADING),
-        label_id="fleet-other-options")
+    return _section_html(
+        fleet_options.pending_rows_html(row), i18n.t(fleet_options.HEADING), "options")
 
 
-def _pending_dialogs_html(row):
-    """The dialog of the pending Tools section, after the page so the page reads on."""
-    if row.kind != fleet_page.KIND_PENDING:
-        return ""
+def _other_dialogs_html(row):
+    """The dialog of the Tools section, after the page so the page reads on."""
     from companion.pages import fleet_options
     return fleet_options.pending_dialogs_html(row)
 
 
 def _other_facts_html(row, view):
-    """The Console's key-value section above the one action of a pending or retired
-    frame: what the frame is. The identifiers come first, in the order of a live frame's (the
-    ID, the MAC address, the label ID: a pending frame's pairing ID, a retired frame's former
-    frame ID), then, for a retired frame, its former owner and retirement day."""
+    """The Identity section that ends a pending or retired frame's page: the identifiers in
+    the order of a live frame's (the ID, the MAC address, the label ID: a pending frame's
+    pairing ID, a retired frame's former frame ID), then, for a retired frame, its retirement
+    day."""
     if row.kind == fleet_page.KIND_RETIRED:
         rows = (_id_row_html(_IDS_LABEL, row.mono_id) + _id_row_html(_IDS_ADDRESS, row.mac)
                 + _id_row_html(_IDS_LABEL_ID, row.label_id))
-        if row.owner_email:
-            rows += ui_groups.row(
-                i18n.t(_FORMER_OWNER), extra_class="fleet-ids__row",
-                trailing_html='<span class="fleet-ids__none">%s</span>' % _esc(row.owner_email))
         day = _retired_day(row, view.now)
         if day:
             rows += ui_groups.row(
@@ -419,5 +424,4 @@ def _other_facts_html(row, view):
                 + _id_row_html(_IDS_LABEL_ID, row.label_id))
     if not rows:
         return ""
-    return console_only.wrap_html("div", "fleet-other__facts", ui_groups.group(
-        rows, label=i18n.t(_OTHER_FACTS), label_id="fleet-other-facts"))
+    return _section_html(rows, i18n.t(_OTHER_FACTS), "ids")

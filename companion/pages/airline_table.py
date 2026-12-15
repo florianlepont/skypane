@@ -174,15 +174,17 @@ def change_art_form(page, key, text=None, css="row-menu__item", code="", aria=No
          escape_html(i18n.t(ART_UPLOAD_TEXT)))
 
 
-def _post_form(route, fields, text, css="row-menu__item"):
-    """A one-button form posting `fields` (name -> value) to `route`."""
+def _post_form(route, fields, text, css="row-menu__item", icon=""):
+    """A one-button form posting `fields` (name -> value) to `route`, its text after `icon`
+    (a sprite id) when given."""
     hidden = "".join(
         '<input type="hidden" name="%s" value="%s">' % (escape_html(name), escape_html(value))
         for name, value in fields)
     return (
         '<form class="airlines-menu__form" method="post" action="%s">%s%s'
-        '<button type="submit" class="%s">%s</button></form>'
-    ) % (device_scope.scoped(route, "POST"), hidden, csrf_field(), css, escape_html(text))
+        '<button type="submit" class="%s">%s%s</button></form>'
+    ) % (device_scope.scoped(route, "POST"), hidden, csrf_field(), css,
+         layout.icon_html(icon) if icon else "", escape_html(text))
 
 
 def _delete_art_form(row_key):
@@ -190,7 +192,7 @@ def _delete_art_form(row_key):
     the default type's picture (or the vendored one) again."""
     return _post_form(
         airline_sheet.ARTWORK_DELETE_ROUTE, (("key", row_key),), i18n.t(MENU_DELETE_ART),
-        "row-menu__item row-menu__item--destructive")
+        "row-menu__item row-menu__item--destructive", "icon-toast-trash")
 
 
 def _name_cell(row):
@@ -223,24 +225,26 @@ def _reset_form(page, row):
         action = device_scope.scoped(airline_sheet.RENAME_RESET_ROUTE, "POST")
         hidden = '<input type="hidden" name="airline" value="%s">' % escape_html(sheet["builtin"])
         text = i18n.t(MENU_RESET)
+        icon, css = "icon-undo", "row-menu__item"
     elif manual is not None and not manual[1]:
         action = page._manual_delete_action(manual[0])
         hidden = '<p class="text-label section-caption airlines-menu__note">%s</p>' % (
             escape_html(i18n.t(page.MANUAL_DELETE_CAPTION)))
         text = i18n.t(page.DELETE_BUTTON_TEXT)
+        icon, css = "icon-toast-trash", "row-menu__item row-menu__item--destructive"
     else:
         return ""
     return (
         '<form class="airlines-menu__form" method="post" action="%s">%s%s'
-        '<button type="submit" class="row-menu__item">%s</button></form>'
-    ) % (action, hidden, csrf_field(), escape_html(text))
+        '<button type="submit" class="%s">%s%s</button></form>'
+    ) % (action, hidden, csrf_field(), css, layout.icon_html(icon), escape_html(text))
 
 
 def _menu_html(items, aria):
     return (
         '<details class="row-menu"><summary class="row-menu__toggle" aria-label="%s">%s</summary>'
         '<div class="row-menu__panel">%s</div></details>'
-    ) % (escape_html(aria), layout.icon_html("icon-more", size=20), items)
+    ) % (escape_html(aria), layout.icon_html("icon-more-vertical", size=20), items)
 
 
 def _rename_dialog(row):
@@ -441,7 +445,7 @@ def _sub_menu_html(page, sub, row):
         items += _post_form(
             airline_sheet.DEFAULT_TYPE_ROUTE,
             (("airline_key", row["key"]), ("type", "" if stored else sub["code_ok"])),
-            i18n.t(MENU_CLEAR_DEFAULT_TYPE if stored else MENU_SET_DEFAULT_TYPE))
+            i18n.t(MENU_CLEAR_DEFAULT_TYPE if stored else MENU_SET_DEFAULT_TYPE), icon="icon-star")
     if sub["has_override"]:
         items += _delete_art_form(sub["picture"].key)
     if not items:

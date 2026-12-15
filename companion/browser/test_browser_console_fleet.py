@@ -333,7 +333,7 @@ _PENDING = """() => {
   const panel = document.querySelector('.fleet-other');
   const pb = panel.getBoundingClientRect();
   const panelStyle = getComputedStyle(panel);
-  const action = document.querySelector('.fleet-other a.fleet-action-button');
+  const action = document.querySelector('.fleet-other .fleet-option--main .fleet-option__button');
   return {belowHead: pb.top >= head.bottom - 0.5, text: panel.textContent,
           bars: document.querySelectorAll('.console-wizard__progress, .console-wizard__steps').length,
           shadow: panelStyle.boxShadow, radius: parseFloat(panelStyle.borderTopLeftRadius),
@@ -345,14 +345,15 @@ _PENDING = """() => {
 @pytest.mark.parametrize("viewport", (MID, WIDE), ids=("1000", "1280"))
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("theme", THEMES)
-def test_the_pending_screen_is_a_ready_to_pair_row_with_no_step_bar(
+def test_the_pending_screen_opens_on_a_pair_row_with_no_step_bar(
         new_context, rig, theme, lang, viewport):
     with console_page(
             new_context, rig.server, _frame_path(rig, "pending_id"), viewport, theme=theme,
             lang=lang) as page:
         facts = page.evaluate(_PENDING)
         assert facts["belowHead"] and facts["bars"] == 0, facts
-        ready = {"en": "Ready to pair", "fr": "Prêt à être associé"}[lang]
+        ready = {"en": "Choose its hardware and its owner.",
+                 "fr": "Choisir son matériel et son propriétaire."}[lang]
         assert ready in facts["text"]
         assert "Step 3" not in page.inner_text("main") and "Étape" not in page.inner_text("main")
         assert facts["shadow"] == "none" and facts["radius"] <= 6
@@ -363,7 +364,7 @@ def test_the_pending_screen_is_a_ready_to_pair_row_with_no_step_bar(
 
 _RETIRED = """() => {
   const row = document.querySelector('.fleet-other [aria-labelledby="fleet-other-action"] .group > li');
-  const button = document.querySelector('.fleet-other a.fleet-action-button');
+  const button = document.querySelector('.fleet-other .fleet-option--main .fleet-option__button');
   const title = document.querySelector('.fleet-head__title');
   return {title: getComputedStyle(title).fontSize, row: row.getBoundingClientRect().height,
           button: button.getBoundingClientRect().height, name: button.textContent.trim(),
@@ -463,7 +464,7 @@ def test_touch_keeps_a_44px_hit_area_on_every_control_of_the_fleet_stacks(new_co
 
 def test_touch_keeps_a_44px_hit_area_on_the_pair_action(new_context, rig):
     with console_page(new_context, rig.server, _frame_path(rig, "pending_id"), WIDE, coarse=True) as page:
-        assert_touch_target(page, page.locator(".fleet-other a.fleet-action-button"), stacked=True)
+        assert_touch_target(page, page.locator(".fleet-other .fleet-option--main .fleet-option__button"), stacked=True)
 
 
 def test_touch_keeps_a_44px_hit_area_on_the_back_link(new_context, rig):

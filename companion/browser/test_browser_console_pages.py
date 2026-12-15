@@ -302,7 +302,7 @@ _NOT_FLAT = """root => [...document.querySelectorAll(root + ' *')]
 
 # The drawn height of every visible button-like control and field of `root`.
 _CONTROL_HEIGHTS = """root => [...document.querySelectorAll(root + ' :is(button:not(.battery-unit__option),'
-  + ' .btn, a.pair-link, a.fleet-action-button, a.fleet-back,'
+  + ' .btn, a.pair-link, a.fleet-back,'
   + ' input:not([type=hidden], [type=checkbox], [type=radio]), select)')]
   .filter(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')
   .map(e => ({el: e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\\s+/).join('.'),
@@ -479,7 +479,7 @@ def test_a_phone_computes_the_same_with_and_without_the_console_lists_sheet(new_
 # --- touch: the same drawing and invisible 44px hit areas, on every page of this plan ---------
 
 _TOUCH_CONTROLS = (
-    "main :is(button, .btn, a.pair-link, a.fleet-action-button, a.fleet-back, .console-back, "
+    "main :is(button, .btn, a.pair-link, a.fleet-back, .console-back, "
     "summary, .battery-unit__option)")
 
 
