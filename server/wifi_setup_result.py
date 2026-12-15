@@ -5,7 +5,7 @@ own state directory.
 The device server writes it from the frame's X-Diag report: `wf` says a
 network entered on the frame's setup page was refused (with its Wi-Fi reason
 code), `wn` says the check-in came over a network just entered there. The
-picture then carries a band (`server.wifi_band`): red for a refusal until
+picture then carries a band (`server.result_band`): red for a refusal until
 someone acknowledges it on the site or a day has passed, green for a new
 network on one picture only. The companion and the Console read it for the
 Wi-Fi row. The file holds a kind, two times, a reason code, a language and a
