@@ -331,6 +331,17 @@ Plans:
 **Not in this phase**: the photo-mode steps (mode, orientation, first photos), which belong to v1.4; the step registry only has to accept them later without a rewrite.
 **Must not break**: the pairing page and its rules, the access matrix, the design system (`sketch-findings-skypane`).
 **Research**: standard patterns (existing settings forms and the existing two-step pairing page).
+**Plans:** 0/8 plans complete (6 waves)
+
+Plans:
+- [ ] 77-01-PLAN.md — Claim token written at preparation (hash on the server), first and last names on accounts (wave 1)
+- [ ] 77-02-PLAN.md — Welcome entry: landing page, token cookie, short code, throttle (wave 2)
+- [ ] 77-03-PLAN.md — Self sign-up gated by the token, reusing the invitation path; claim at first sign-in (wave 3)
+- [ ] 77-04-PLAN.md — Wizard shell, step registry, switch-on and Wi-Fi steps (wave 4)
+- [ ] 77-05-PLAN.md — Place, look and first image steps (wave 5)
+- [ ] 77-06-PLAN.md — Fast first contact, server only (wave 4)
+- [ ] 77-07-PLAN.md — Firmware: welcome screen and power-on into setup, release after fw-v1.2.7 (wave 5, checkpoint)
+- [ ] 77-08-PLAN.md — Owner rehearsal and verification (wave 6, checkpoint)
 **Plans**: TBD
 **UI hint**: yes
 
