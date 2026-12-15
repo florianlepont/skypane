@@ -116,12 +116,20 @@ replace theirs.
 - **Upstream hashes:** `dns_server.c` `3518fb31750735e0b1e74fd423b96eeed53fa98c9757e38af43328445919a001`,
   `dns_server.h` `8d5ce968858b3331feec73fd088eebb9734c06f5013847886ba5c16e7301a9a3`
   (the header is kept byte for byte).
-- **Local modifications (`dns_server.c` only):** the question name is parsed
+- **Local modifications (`dns_server.c` only):** the reply is built by
+  `main/dns_reply.c` (original to this repository, host-tested by
+  `tests/test_dns_reply.c`) instead of upstream's `parse_dns_request`.
+  Upstream announced one answer per question but wrote one only for A
+  questions, so an AAAA or HTTPS question (which iPhones send next to the
+  A one) got a record of leftover bytes, and it copied the query's EDNS
+  record in front of its answers; iOS read such replies as a broken
+  network and never opened the setup page by itself. Now A questions get
+  the access point's address, other types get no data and no error, the
+  answers follow the questions directly, and the question name is parsed
   within the received request (a label past its end, a label over 63 bytes
-  or a compression pointer is refused, where upstream read past the
-  buffer); at most four questions; each question and answer advances its
-  own pointer (upstream answered every question at the first one's
-  offset); the tag is `fp_dns` and the per-packet lines are debug level.
+  or a compression pointer is refused). At most four questions; receive
+  buffer 300 bytes; TTL 60 s. The tag is `fp_dns`; each question is logged
+  at info level (name and type only) during a setup window.
 - **Use:** `main/wifi_setup.c`, during a setup window only.
 
 ## Original To This Repository

@@ -305,7 +305,7 @@ static bool scanned_open(const session_t *ses, const char *ssid, bool *open)
 static void log_path(const char *method, const char *uri)
 {
     size_t n = strcspn(uri, "?");
-    ESP_LOGD(TAG, "setup %s %.*s", method, (int)(n > 64 ? 64 : n), uri);
+    ESP_LOGI(TAG, "setup %s %.*s", method, (int)(n > 64 ? 64 : n), uri);
 }
 
 static esp_err_t on_get(httpd_req_t *req)
