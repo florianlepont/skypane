@@ -984,3 +984,28 @@ def test_the_frame_page_keeps_a_coloured_dot_beside_its_status_word(new_context,
           const s = getComputedStyle(e);
           return [e.className.replace('dot ', ''), s.backgroundColor, Math.round(e.getBoundingClientRect().width)]; }""")
     assert dot[0] == "dot--ok" and dot[2] == 8 and dot[1] != "rgba(0, 0, 0, 0)", dot
+
+
+_TIP_STATE = """() => {
+  const label = [...document.querySelectorAll('#fleet-section-settings .fleet-tile__label')]
+    .find(e => e.getClientRects().length);
+  const tip = label.closest('.fleet-tile').querySelector('details.console-tip');
+  const mark = tip.querySelector('summary svg');
+  return {open: tip.open, mark: !!mark,
+          shown: tip.querySelector('.console-tip__text').checkVisibility({contentVisibilityAuto: true})};
+}"""
+
+
+def test_a_setting_name_shows_its_description_on_hover_without_an_info_mark(new_context, rig):
+    with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
+        label = page.locator("#fleet-section-settings .fleet-tile__label:visible").first
+        page.mouse.move(0, 0)
+        assert page.evaluate(_TIP_STATE) == {"open": False, "mark": False, "shown": False}
+        box = label.bounding_box()
+        page.mouse.move(box["x"] + 4, box["y"] + box["height"] / 2)
+        page.wait_for_function("() => !!document.querySelector('details.console-tip[open]')")
+        # A click while it shows keeps it open; leaving the name closes it.
+        page.mouse.click(box["x"] + 4, box["y"] + box["height"] / 2)
+        assert page.evaluate(_TIP_STATE)["open"]
+        page.mouse.move(0, 0)
+        page.wait_for_function("() => !document.querySelector('details.console-tip[open]')")

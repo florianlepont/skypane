@@ -786,6 +786,38 @@
     }
   }, true);
 
+  // A Console setting's name opens its description bubble on a mouse hover and closes it
+  // when the pointer leaves; a click while it shows keeps it open. A tap toggles it.
+  var TIP_SUMMARY = "details.console-tip > summary";
+
+  function tipSummary(target) {
+    return target && target.closest ? target.closest(TIP_SUMMARY) : null;
+  }
+
+  document.addEventListener("pointerover", function (evt) {
+    var summary = evt.pointerType === "mouse" && tipSummary(evt.target);
+    if (summary) {
+      shutDetails(summary.parentNode);
+      summary.parentNode.setAttribute("open", "");
+    }
+  });
+
+  document.addEventListener("pointerout", function (evt) {
+    var summary = evt.pointerType === "mouse" && tipSummary(evt.target);
+    if (summary && !summary.contains(evt.relatedTarget)) {
+      summary.parentNode.removeAttribute("open");
+    }
+  });
+
+  document.addEventListener("click", function (evt) {
+    var summary = tipSummary(evt.target);
+    if (summary && evt.detail > 0 && summary.matches(":hover") &&
+        summary.parentNode.hasAttribute("open") && window.matchMedia &&
+        window.matchMedia("(hover: hover)").matches) {
+      evt.preventDefault();
+    }
+  });
+
   syncAllChoiceGates();
   upgradeOnLoad();
 })();

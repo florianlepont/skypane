@@ -54,14 +54,14 @@ def wrap_html(tag, css_class, inner_html, attrs=""):
 
 
 def info_tip_html(label, text):
-    """A small "i" button after the name `label` of a Console setting or tool that opens its
-    one-line description `text` in a bubble under it. Both are plain, translated text. A
+    """The one-line description `text` of the Console setting or tool named `label`, in a
+    bubble under its name. The name itself opens it (a hover with a mouse, a tap): the
+    summary is laid invisibly over the name's line. Both are plain, translated text. A
     `<details>`, so it works without script; Escape and a tap elsewhere close it (modal.js)."""
     return (
-        '<details class="console-tip" %s><summary class="console-tip__button" aria-label="%s">%s'
+        '<details class="console-tip" %s><summary class="console-tip__button" aria-label="%s">'
         '</summary><span class="console-tip__text">%s</span></details>' % (
-            INFO_TIP_ATTRS, escape(i18n.t(INFO_TIP_LABEL) % label),
-            icon_html("icon-info", ROW_ICON_SIZE), escape(text)))
+            INFO_TIP_ATTRS, escape(i18n.t(INFO_TIP_LABEL) % label), escape(text)))
 
 
 def shown_value_html(text):
