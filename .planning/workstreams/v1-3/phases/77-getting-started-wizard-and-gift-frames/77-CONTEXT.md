@@ -111,12 +111,21 @@ Interactive canvas https://claude.ai/artifact/34K3XCG32qZNptLGBrCfHK
   the password); an unknown one gets the red message on the same page.
 - **D-17 A second frame.** An invited person who already owns a frame follows
   the same email page; the new frame is added to their account.
-- **D-18 Step pages.** One page per step with a 6-part step bar and no
-  navigation bar: email, switch on ("Il affiche le QR code"), Wi-Fi
-  (waiting row that moves on by itself, help "Ouvrez Safari ou Chrome"),
+- **D-18 Step pages.** One page per step with a 7-part step bar and no
+  navigation bar: email, name (D-05), switch on (full-width animation
+  rendered from the casing CAD: the frame turns over, zoom on the switch at
+  the OFF/ON marks of the lid opening; transparent background; button
+  "J'ai allumé le cadre"), Wi-Fi (waiting row that moves on by itself, help
+  "Ouvrez Safari ou Chrome"; states connected, password refused with "scan
+  the QR again", nothing after 10 min with "check it is on, hold a back
+  button 5 s"),
   place (address or airport field, "Ma position actuelle" row), look (the
   real look previews, two columns), first image ("C'est prêt", preview,
   "Voir mon cadre").
+- **D-19 Panel after Wi-Fi (proposed 15 Dec, awaiting the owner).** Once the
+  frame has joined the Wi-Fi and until place and look are chosen, the panel
+  shows "CONNECTÉ" (Wi-Fi icon, "Continuez sur votre téléphone.") in the
+  giant-title family; then the first image.
 
 ### Earlier decisions that bind this phase
 
