@@ -25,13 +25,16 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
+#include "diag_state.h"
 #include "dns_server.h"
 #include "fault_screen.h"
 #include "nvs_schema.h"
 #include "nvs_util.h"
 #include "panel.h"
+#include "panel_guard.h"
 #include "setup_hint.h"
 #include "setup_portal.h"
+#include "setup_prefs.h"
 #include "setup_screen.h"
 #include "wake_deadline.h"
 #include "wake_guard.h"
@@ -51,7 +54,16 @@ static const char *TAG = "fp_setup";
  * the access point goes, or the phone shows a connection error instead. */
 #define SAVED_LINGER_US (5 * 1000000LL)
 #define LOOP_TICK_MS    250
+/* Open connections the setup page serves at once. The web server keeps
+ * three sockets of its own on top, and the wildcard DNS one more; the sum
+ * stays under CONFIG_LWIP_MAX_SOCKETS so a phone that opens many
+ * connections gets the oldest one recycled instead of a refused accept. */
+#define HTTP_MAX_OPEN   8
+#define HTTP_OWN_SOCKS  3
+#define DNS_SOCKS       1
 
+_Static_assert(HTTP_MAX_OPEN + HTTP_OWN_SOCKS + DNS_SOCKS < CONFIG_LWIP_MAX_SOCKETS,
+               "the setup page's sockets must fit the lwIP socket table");
 _Static_assert(SAVED_LINGER_US / 1000000LL < FP_WAKE_STAGE_AP_DOWN_S,
                "the linger after a save must fit the setup wake's stop stage");
 
@@ -104,8 +116,15 @@ static bool make_secrets(char suffix[5], char pass[9])
     return ok && fp_setup_ssid_suffix_valid(suffix);
 }
 
+static esp_err_t draw_without_spacing(const uint8_t *buf)
+{
+    fp_panel_guard_skip_spacing_once();
+    return fp_panel_draw(buf);
+}
+
 /* Radio off, panel on, then off again: the two are never powered
- * together. The sentinel hash makes the first healthy poll redraw the
+ * together. Someone is waiting in front of the frame for this screen, so
+ * it skips the refresh spacing. The sentinel hash makes the first healthy poll redraw the
  * real picture. */
 static bool draw_screen(const char *suffix, const char *pass)
 {
@@ -115,8 +134,13 @@ static bool draw_screen(const char *suffix, const char *pass)
         ESP_LOGW(TAG, "setup screen skipped: no PSRAM");
         return false;
     }
-    bool ok = fp_setup_screen_render(buf, suffix, pass, fp_wake_feed);
-    esp_err_t err = ok ? fp_panel_draw(buf) : ESP_ERR_INVALID_ARG;
+    fp_setup_screen_t screen = {
+        .lang = fp_setup_prefs_lang(),
+        .failed = fp_diag_wifi_refused_pending(),
+        .window = fp_setup_prefs_window(),
+    };
+    bool ok = fp_setup_screen_render(buf, &screen, suffix, pass, fp_wake_feed);
+    esp_err_t err = ok ? draw_without_spacing(buf) : ESP_ERR_INVALID_ARG;
     wipe(buf, FP_FAULT_SCREEN_BYTES); /* the passphrase is drawn in it */
     heap_caps_free(buf);
     if (err != ESP_OK) {
@@ -138,7 +162,8 @@ static void draw_hint(void)
         ESP_LOGW(TAG, "setup hint skipped: no PSRAM");
         return;
     }
-    fp_setup_hint_render(buf, fp_wake_feed);
+    fp_setup_window_t window = fp_setup_prefs_window();
+    fp_setup_hint_render(buf, fp_setup_prefs_lang(), &window, fp_wake_feed);
     esp_err_t err = fp_panel_draw(buf);
     heap_caps_free(buf);
     if (err == ESP_OK) {
@@ -276,9 +301,17 @@ static bool scanned_open(const session_t *ses, const char *ssid, bool *open)
     return false;
 }
 
+/* The path only: a query can carry a network name. */
+static void log_path(const char *method, const char *uri)
+{
+    size_t n = strcspn(uri, "?");
+    ESP_LOGD(TAG, "setup %s %.*s", method, (int)(n > 64 ? 64 : n), uri);
+}
+
 static esp_err_t on_get(httpd_req_t *req)
 {
     session_t *ses = req->user_ctx;
+    log_path("GET", req->uri);
     fp_portal_lang_t lang = req_lang(req);
     fp_portal_buf_t b;
     fp_portal_buf_init(&b, ses->page, sizeof(ses->page));
@@ -389,6 +422,7 @@ static httpd_handle_t start_http(session_t *ses)
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.uri_match_fn = httpd_uri_match_wildcard;
     cfg.lru_purge_enable = true;
+    cfg.max_open_sockets = HTTP_MAX_OPEN;
     httpd_handle_t h = NULL;
     if (httpd_start(&h, &cfg) != ESP_OK) {
         return NULL;

@@ -25,7 +25,7 @@ from typing import NamedTuple, Optional
 
 # Single server-side source of truth for the header size cap. It must equal
 # the firmware formatter's cap, and a CI check compares the two. The worst
-# case with every field at its bound is 147 bytes, so the cap never refuses
+# case with every field at its bound is 159 bytes, so the cap never refuses
 # a legitimate frame and leaves room for later keys under a new version.
 DIAG_MAX_BYTES = 256
 
@@ -66,6 +66,12 @@ FIELDS: tuple[DiagField, ...] = (
     DiagField("ch", "diag_wifi_channel", "int", 14, ()),
     DiagField("pb", "diag_panel_busy", "int", 65535, ()),
     DiagField("pd", "diag_panel_driver", "int", 65535, ()),
+    # A network entered on the frame's setup page that it could not join:
+    # the Wi-Fi reason code of the refusal, sent once.
+    DiagField("wf", "diag_wifi_refused", "int", 255, ()),
+    # 1 on the check-in made over a network just entered on the setup page,
+    # the one whose 200 makes the frame keep it.
+    DiagField("wn", "diag_wifi_new", "int", 1, ()),
 )
 
 # Stored column names and SQL types, in header order.

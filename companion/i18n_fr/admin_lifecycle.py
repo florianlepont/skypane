@@ -93,6 +93,7 @@ MESSAGES = {
     "admin_lifecycle.action_device_history_archive": "Historique archivé",
     "admin_lifecycle.action_device_wifi_change_request": "Changement de Wi-Fi demandé",
     "admin_lifecycle.action_device_wifi_change_cancel": "Changement de Wi-Fi annulé",
+    "admin_lifecycle.action_device_wifi_change_ack": "Wi-Fi refusé vu",
     "admin_lifecycle.action_device_history_export": "Historique de batterie téléchargé",
     "admin_lifecycle.action_device_battery_clean_since":
         "Date de début propre enregistrée",

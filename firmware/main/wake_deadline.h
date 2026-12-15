@@ -17,6 +17,10 @@
 /* Per-stage budgets a single legitimate wake can stack, in seconds
  * (mirrors the timeouts coded in api_client.c/panel.c). */
 #define FP_WAKE_STAGE_WIFI_S     15u /* state_machine.c fp_wifi_connect(15000) */
+/* wifi.c FP_WIFI_FALLBACK_MS: after a network entered on the setup page is
+ * refused, the networks that worked before are tried in the same wake, on
+ * a budget of their own; only the first join of a wake can test one. */
+#define FP_WAKE_STAGE_WIFI_FALLBACK_S 15u
 #define FP_WAKE_STAGE_SNTP_S     10u /* wifi.c pdMS_TO_TICKS(10000), only after a brownout */
 #define FP_WAKE_STAGE_SETUP_S    15u /* api_client.c .timeout_ms = 15000, only first wake / re-enrol */
 #define FP_WAKE_STAGE_DISPLAY_S  20u /* api_client.c .timeout_ms = 20000 */
@@ -45,7 +49,8 @@
  * deadline (app_main.c) so a shrunk deadline fails the build instead
  * of only failing on hardware. */
 #define FP_WAKE_WORST_CASE_S(guard_wait_s) \
-    (FP_WAKE_STAGE_WIFI_S + FP_WAKE_STAGE_SNTP_S + FP_WAKE_STAGE_SETUP_S + \
+    (FP_WAKE_STAGE_WIFI_S + FP_WAKE_STAGE_WIFI_FALLBACK_S + \
+     FP_WAKE_STAGE_SNTP_S + FP_WAKE_STAGE_SETUP_S + \
      FP_WAKE_STAGE_DISPLAY_S + FP_WAKE_STAGE_DOWNLOAD_S + \
      FP_WAKE_STAGE_BLIT_S + (guard_wait_s))
 
@@ -66,7 +71,8 @@
  * wake budget (CONFIG_SKYPANE_WAKE_BUDGET_S) must exceed both worst
  * cases - see wake_guard.c's two _Static_assert lines. */
 #define FP_WAKE_OTA_WORST_CASE_S(guard_wait_s) \
-    (FP_WAKE_STAGE_WIFI_S + FP_WAKE_STAGE_SNTP_S + FP_WAKE_STAGE_SETUP_S + \
+    (FP_WAKE_STAGE_WIFI_S + FP_WAKE_STAGE_WIFI_FALLBACK_S + \
+     FP_WAKE_STAGE_SNTP_S + FP_WAKE_STAGE_SETUP_S + \
      FP_WAKE_STAGE_DISPLAY_S + (guard_wait_s) + FP_WAKE_STAGE_BLIT_S + \
      FP_WAKE_STAGE_WIFI_S + FP_WAKE_STAGE_OTA_S + \
      FP_WAKE_STAGE_DOWNLOAD_S + FP_WAKE_STAGE_BLIT_S)

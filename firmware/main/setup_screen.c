@@ -10,39 +10,28 @@
 
 #if defined(CONFIG_FP_PANEL_7IN3E) && CONFIG_FP_PANEL_7IN3E
 #include "setup_screen_layout_800x480.h"
-#include "setup_screen_mask_800x480.h"
 #else
 #include "setup_screen_layout.h"
-#include "setup_screen_mask.h"
 #endif
 
 /* The join QR code stays at or below version 4, so its buffers are small
  * enough for the stack. */
 #define SETUP_QR_MAX_VERSION 4
 
-_Static_assert(FP_SETUP_MASK_X + FP_SETUP_MASK_W <= FP_FAULT_SCREEN_WIDTH,
-               "setup screen mask exceeds screen width");
-_Static_assert(FP_SETUP_MASK_Y + FP_SETUP_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
-               "setup screen mask exceeds screen height");
 _Static_assert(FP_SETUP_JOIN_QR_X + (FP_SETUP_JOIN_QR_MODULES + 8) *
                        FP_SETUP_JOIN_QR_MODULE_PX <= FP_FAULT_SCREEN_WIDTH,
                "join QR exceeds screen width");
-_Static_assert(FP_SETUP_JOIN_QR_Y + (FP_SETUP_JOIN_QR_MODULES + 8) *
+_Static_assert(FP_SETUP_JOIN_QR_Y + FP_SETUP_FAIL_QR_SHIFT + (FP_SETUP_JOIN_QR_MODULES + 8) *
                        FP_SETUP_JOIN_QR_MODULE_PX <= FP_FAULT_SCREEN_HEIGHT,
                "join QR exceeds screen height");
-
-static const fp_hold_mask_t kSetupMask = {
-    .x = FP_SETUP_MASK_X,
-    .y = FP_SETUP_MASK_Y,
-    .w = FP_SETUP_MASK_W,
-    .h = FP_SETUP_MASK_H,
-    .stride = FP_SETUP_MASK_STRIDE,
-    .bits = fp_setup_mask_bits,
-};
+_Static_assert(FP_SETUP_BAND_X + FP_SETUP_BAND_W <= FP_FAULT_SCREEN_WIDTH &&
+               FP_SETUP_BAND_Y + FP_SETUP_BAND_H <= FP_FAULT_SCREEN_HEIGHT,
+               "refused band exceeds the screen");
 
 /* Panel nibbles (PROTOCOL.md section 1): left pixel in the high nibble. */
 #define PX_BLACK 0x0u
 #define PX_WHITE 0x1u
+#define PX_RED 0x3u
 
 bool fp_setup_ssid_suffix_valid(const char *suffix)
 {
@@ -223,23 +212,42 @@ static void draw_text(uint8_t *buf, int x, int y, const char *text)
     }
 }
 
-bool fp_setup_screen_render(uint8_t *buf, const char *suffix, const char *pass,
+/* The fixed parts on the field: the mark, the fallback block, then the
+ * sentence, moved down under the red band after a refused password. */
+static void draw_fixed(uint8_t *buf, fp_setup_lang_t lang, bool failed,
+                       fp_hold_screen_tick_fn tick)
+{
+    fp_hold_screen_render(buf, fp_setup_mask(FP_SETUP_PART_ICON, lang), tick);
+    fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_FALLBACK, lang), 0);
+    fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_LINES, lang),
+                        failed ? FP_SETUP_FAIL_SHIFT : 0);
+    if (failed) {
+        fill_rect(buf, FP_SETUP_BAND_X, FP_SETUP_BAND_Y, FP_SETUP_BAND_W,
+                  FP_SETUP_BAND_H, PX_RED);
+        fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_BAND, lang), 0);
+    }
+}
+
+bool fp_setup_screen_render(uint8_t *buf, const fp_setup_screen_t *screen,
+                            const char *suffix, const char *pass,
                             fp_hold_screen_tick_fn tick)
 {
     char payload[FP_SETUP_JOIN_PAYLOAD_CAP];
     uint8_t join[qrcodegen_BUFFER_LEN_FOR_VERSION(SETUP_QR_MAX_VERSION)];
-    bool ok = buf && fp_setup_join_payload(payload, sizeof payload, suffix, pass) &&
+    bool ok = buf && screen && fp_setup_join_payload(payload, sizeof payload, suffix, pass) &&
               encode_qr(payload, join, FP_SETUP_JOIN_QR_MODULES);
     memset(payload, 0, sizeof payload); /* it held the passphrase */
     if (!ok) {
         memset(join, 0, sizeof join);
         return false;
     }
-    fp_hold_screen_render(buf, &kSetupMask, tick);
-    draw_qr(buf, join, FP_SETUP_JOIN_QR_X, FP_SETUP_JOIN_QR_Y,
+    draw_fixed(buf, screen->lang, screen->failed, tick);
+    draw_qr(buf, join, FP_SETUP_JOIN_QR_X,
+            FP_SETUP_JOIN_QR_Y + (screen->failed ? FP_SETUP_FAIL_QR_SHIFT : 0),
             FP_SETUP_JOIN_QR_MODULE_PX);
     memset(join, 0, sizeof join);
     draw_text(buf, FP_SETUP_SUFFIX_X, FP_SETUP_SUFFIX_Y, suffix);
     draw_text(buf, FP_SETUP_PASS_X, FP_SETUP_PASS_Y, pass);
+    fp_setup_window_fit(buf, &screen->window);
     return true;
 }

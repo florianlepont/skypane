@@ -17,5 +17,6 @@ ROWS = {
     ("POST", "/update-settings/cancel"): "owner-device",
     ("POST", "/wifi-change"): "owner-device",
     ("POST", "/wifi-change/cancel"): "owner-device",
+    ("POST", "/wifi-change/ack"): "owner-device",
 }
 SAMPLES = {}

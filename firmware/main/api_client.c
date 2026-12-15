@@ -27,6 +27,7 @@
 #include "enrol_secret.h"
 #include "lever_arm.h"
 #include "nvs_schema.h"
+#include "setup_prefs.h"
 #include "nvs_util.h"
 #include "ota.h"
 #include "tls_session.h"
@@ -601,6 +602,49 @@ void fp_api_release(void)
  * either the server has a bug, or a compromised/misbehaving server is
  * sending a malformed offer. Never rejects the whole poll either way -
  * PROTOCOL.md's OTA offer field is exactly as optional as led_enabled. */
+/* The optional "panel" object (setup_prefs.h): the language and visible
+ * window the frame draws its own setup screens with. Anything missing or
+ * malformed leaves that value out (NULL), never rejects the poll. */
+typedef struct {
+    bool has_lang;
+    fp_setup_lang_t lang;
+    bool has_window;
+    fp_setup_window_t window;
+} panel_prefs_t;
+
+static bool u16_of(const cJSON *item, uint16_t *out)
+{
+    if (!cJSON_IsNumber(item) || item->valuedouble < 0 || item->valuedouble > 65535 ||
+        item->valuedouble != (double)(int)item->valuedouble) {
+        return false;
+    }
+    *out = (uint16_t)item->valuedouble;
+    return true;
+}
+
+static void parse_panel(const cJSON *json, panel_prefs_t *out)
+{
+    *out = (panel_prefs_t){0};
+    const cJSON *panel = cJSON_GetObjectItem(json, "panel");
+    if (!cJSON_IsObject(panel)) {
+        return;
+    }
+    const cJSON *lang = cJSON_GetObjectItem(panel, "lang");
+    if (cJSON_IsString(lang) && (strcmp(lang->valuestring, "fr") == 0 ||
+                                 strcmp(lang->valuestring, "en") == 0)) {
+        out->has_lang = true;
+        out->lang = lang->valuestring[0] == 'e' ? FP_SETUP_LANG_EN : FP_SETUP_LANG_FR;
+    }
+    const cJSON *win = cJSON_GetObjectItem(panel, "window");
+    uint16_t v[4];
+    if (cJSON_IsArray(win) && cJSON_GetArraySize(win) == 4 &&
+        u16_of(cJSON_GetArrayItem(win, 0), &v[0]) && u16_of(cJSON_GetArrayItem(win, 1), &v[1]) &&
+        u16_of(cJSON_GetArrayItem(win, 2), &v[2]) && u16_of(cJSON_GetArrayItem(win, 3), &v[3])) {
+        out->has_window = true;
+        out->window = (fp_setup_window_t){v[0], v[1], v[2], v[3]};
+    }
+}
+
 static void parse_fw_offer(const cJSON *json, fp_fw_offer_t *out)
 {
     *out = (fp_fw_offer_t){0};
@@ -730,9 +774,13 @@ esp_err_t fp_api_get_display(const char *boot_reason, fp_display_t *out)
 
     const cJSON *ws = cJSON_GetObjectItem(json, "wifi_setup");
     parsed.wifi_setup = fp_wifi_setup_resolve(cJSON_IsBool(ws), cJSON_IsTrue(ws));
+    panel_prefs_t panel;
+    parse_panel(json, &panel);
 
     *out = parsed;
     cJSON_Delete(json);
+    fp_setup_prefs_note(panel.has_lang ? &panel.lang : NULL,
+                        panel.has_window ? &panel.window : NULL);
     memset(resp, 0, sizeof(resp));
     /* An OTA result carried by this request's X-Ota-Result header (see
      * telemetry_headers()) has now been delivered in a response the

@@ -2375,3 +2375,23 @@
     row-gap: 0;
   }
 }
+
+/* On a computer a refused Change Wi-Fi row keeps Retry and Got it under its sentence
+ * and hides the phone's own Got it row. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .wifi-change-option--refused {
+    flex-wrap: wrap;
+  }
+
+  .dashboard-shell--console .wifi-change-option--refused > .wifi-change__actions {
+    display: flex;
+    flex: 0 0 100%;
+    gap: var(--space-sm);
+    padding-block-end: var(--space-sm);
+    padding-inline-start: calc(var(--console-key-w) - 6px + 14px + var(--space-sm));
+  }
+
+  .dashboard-shell--console .fleet-wifi-list > .wifi-change-ack-option {
+    display: none;
+  }
+}

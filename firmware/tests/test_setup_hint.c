@@ -2,14 +2,15 @@
  * SPDX-License-Identifier: Apache-2.0 */
 /* Host-side unit test for the setup hint screen (setup_hint.c): the
  * render is deterministic, uses only black and white, carries every ink
- * pixel of its committed mask, and differs from the NO CONNECTION screen.
- * With --dump <out.bin> it writes the render for
- * server/test_setup_hint_mask.py.
+ * pixel of its committed masks, differs between languages and from the NO
+ * CONNECTION screen. With --dump <out.bin> it writes the French render on
+ * the full panel for server/test_setup_hint_mask.py.
  *
  *   cc -Wall -Wextra -std=c11 main/setup_hint.c main/hold_screen.c \
- *      main/fault_screen.c tests/test_setup_hint.c -o /tmp/tsh && /tmp/tsh
+ *      main/fault_screen.c main/setup_masks.c main/setup_window.c \
+ *      tests/test_setup_hint.c -o /tmp/tsh && /tmp/tsh
  */
-/* HOST_TEST_DEPS: hold_screen.c fault_screen.c */
+/* HOST_TEST_DEPS: hold_screen.c fault_screen.c setup_masks.c setup_window.c */
 /* HOST_TEST_PROFILES: second */
 #include <assert.h>
 #include <stdbool.h>
@@ -20,11 +21,6 @@
 
 #include "../main/fault_screen.h"
 #include "../main/setup_hint.h"
-#if defined(CONFIG_FP_PANEL_7IN3E) && CONFIG_FP_PANEL_7IN3E
-#include "../main/setup_hint_mask_800x480.h"
-#else
-#include "../main/setup_hint_mask.h"
-#endif
 
 static uint8_t nibble_at(const uint8_t *buf, int row, int col)
 {
@@ -32,15 +28,20 @@ static uint8_t nibble_at(const uint8_t *buf, int row, int col)
     return (col & 1) == 0 ? (uint8_t)(byte >> 4) : (uint8_t)(byte & 0x0F);
 }
 
-static bool mask_bit_set(int col, int row)
+static bool bit_of(const fp_hold_mask_t *m, int col, int row)
 {
-    int mx = col - FP_SETUP_HINT_MASK_X;
-    int my = row - FP_SETUP_HINT_MASK_Y;
-    if (mx < 0 || mx >= FP_SETUP_HINT_MASK_W || my < 0 || my >= FP_SETUP_HINT_MASK_H) {
+    int mx = col - m->x;
+    int my = row - m->y;
+    if (mx < 0 || mx >= m->w || my < 0 || my >= m->h) {
         return false;
     }
-    uint8_t byte = fp_setup_hint_mask_bits[my * FP_SETUP_HINT_MASK_STRIDE + mx / 8];
-    return (byte & (0x80 >> (mx % 8))) != 0;
+    return (m->bits[my * m->stride + mx / 8] & (0x80 >> (mx % 8))) != 0;
+}
+
+static bool mask_bit_set(int col, int row)
+{
+    return bit_of(fp_setup_mask(FP_SETUP_PART_ICON, FP_SETUP_LANG_FR), col, row) ||
+           bit_of(fp_setup_mask(FP_SETUP_PART_HINT, FP_SETUP_LANG_FR), col, row);
 }
 
 int main(int argc, char **argv)
@@ -50,8 +51,8 @@ int main(int argc, char **argv)
     assert(a && b);
     memset(a, 0x00, FP_FAULT_SCREEN_BYTES);
     memset(b, 0xAA, FP_FAULT_SCREEN_BYTES);
-    fp_setup_hint_render(a, NULL);
-    fp_setup_hint_render(b, NULL);
+    fp_setup_hint_render(a, FP_SETUP_LANG_FR, NULL, NULL);
+    fp_setup_hint_render(b, FP_SETUP_LANG_FR, NULL, NULL);
     assert(memcmp(a, b, FP_FAULT_SCREEN_BYTES) == 0);
 
     long ink = 0;
@@ -67,6 +68,8 @@ int main(int argc, char **argv)
     }
     assert(ink > 1000);
 
+    fp_setup_hint_render(b, FP_SETUP_LANG_EN, NULL, NULL);
+    assert(memcmp(a, b, FP_FAULT_SCREEN_BYTES) != 0);
     fp_fault_screen_render(b, NULL);
     assert(memcmp(a, b, FP_FAULT_SCREEN_BYTES) != 0);
 

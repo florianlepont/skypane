@@ -97,7 +97,8 @@ MESSAGES = {
     "frame_data.wifi_label": "Pourquoi son Wi-Fi s’est coupé en dernier",
     "frame_data.wifi_purpose":
         "Le code de la raison et le canal Wi-Fi utilisé, pour distinguer un "
-        "mauvais mot de passe d’un signal faible.",
+        "mauvais mot de passe d’un signal faible, et si un nouveau réseau a "
+        "été refusé ou rejoint.",
     "frame_data.failed_label": "Derniers réveils échoués",
     "frame_data.failed_purpose":
         "L’étape qui a échoué et le nombre d’échecs de suite, pour expliquer "

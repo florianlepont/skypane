@@ -3,14 +3,15 @@
 
 Three checks, for both panel sizes:
 
-- The committed headers (`firmware/main/setup_screen_mask*.h`,
+- The committed headers (`firmware/main/setup_*_mask*.h`,
   `setup_screen_layout*.h`) are byte-for-byte what
-  `firmware/tools/gen_fault_screen.py` produces now. Regenerate in the CI
-  container (python:3.14 with libraqm), never by hand.
-- The firmware renderer (`setup_screen.c`, compiled on the host) differs
-  from its own plain hold screen exactly by the run-time parts the server
-  draws with `setup_screen._draw_runtime`: the join QR code (same module
-  matrix as the vendored Python encoder) and the run-time characters.
+  `firmware/tools/gen_fault_screen.py --setup-all` produces now. Regenerate
+  in the CI container (python:3.14 with libraqm), never by hand.
+- The firmware renderer (`setup_screen.c`, compiled on the host) draws,
+  over its own dithered field, exactly what the server composes: the fixed
+  parts in each language, the red band of a refused password, the join QR
+  code (same module matrix as the vendored Python encoder), the run-time
+  characters, and the fit into a visible window.
 - The layout leaves the QR box and the run-time text free of fixed ink and
   inside the canvas.
 """
@@ -47,11 +48,11 @@ def _load_gen():
 def test_setup_headers_match_generator_output(panel):
     """Mask and layout headers are what the generator writes now."""
     gen = _load_gen()
-    mask_path = gen._header_path("setup", panel)
-    with open(mask_path, encoding="utf-8") as f:
-        assert f.read() == gen.render_header_text("setup", panel), (
-            "regenerate with firmware/tools/gen_fault_screen.py --screen setup "
-            "--panel %s in the CI container" % panel)
+    for screen in gen.SETUP_SCREENS:
+        with open(gen._header_path(screen, panel), encoding="utf-8") as f:
+            assert f.read() == gen.render_header_text(screen, panel), (
+                "regenerate with firmware/tools/gen_fault_screen.py --setup-all "
+                "in the CI container (%s, %s)" % (screen, panel))
     with open(gen.setup_layout_header_path(panel), encoding="utf-8") as f:
         assert f.read() == gen.render_setup_layout_header_text(panel), (
             "regenerate with firmware/tools/gen_fault_screen.py --setup-layout "
@@ -66,13 +67,14 @@ def _render_firmware(tmp_path, panel):
     subprocess.run(
         [cc, "-Wall", "-Wextra", "-Werror", "-std=c11", *defines,
          os.path.join(FW_MAIN, "setup_screen.c"), os.path.join(FW_MAIN, "hold_screen.c"),
-         os.path.join(FW_MAIN, "qrcodegen.c"), TEST_C, "-o", str(exe)],
+         os.path.join(FW_MAIN, "qrcodegen.c"), os.path.join(FW_MAIN, "setup_masks.c"),
+         os.path.join(FW_MAIN, "setup_window.c"), TEST_C, "-o", str(exe)],
         check=True,
     )
-    hold, setup = tmp_path / "hold.bin", tmp_path / "setup.bin"
-    subprocess.run([str(exe), "--dump", str(hold), str(setup)], check=True,
-                   capture_output=True)
-    return hold.read_bytes(), setup.read_bytes()
+    out = tmp_path / ("dump_" + panel)
+    out.mkdir()
+    subprocess.run([str(exe), "--dump", str(out)], check=True, capture_output=True)
+    return {p.stem: p.read_bytes() for p in out.iterdir()}
 
 
 def _unpack(packed, size):
@@ -87,15 +89,28 @@ def _unpack(packed, size):
     return canvas
 
 
+def _expected(field, size, lang, failed, window=None):
+    canvas = _unpack(field, size)
+    setup_screen.compose_fixed(canvas, size, lang, failed)
+    setup_screen._draw_runtime(canvas, size, SUFFIX, PASSPHRASE, failed)
+    return setup_screen.fit_window(canvas, window) if window else canvas
+
+
 @pytest.mark.parametrize("panel", sorted(PANELS))
-def test_firmware_runtime_parts_match_server(tmp_path, panel):
-    """Firmware setup screen = its hold screen + the server's run-time parts."""
+def test_firmware_screens_match_server(tmp_path, panel):
+    """Every firmware setup screen = its dithered field + what the server
+    composes on it, in both languages, plain and refused, and fitted into
+    the type's default window."""
     size = PANELS[panel]
-    hold, setup = _render_firmware(tmp_path, panel)
-    expected = _unpack(hold, size)
-    setup_screen._draw_runtime(expected, size, SUFFIX, PASSPHRASE)
-    got = _unpack(setup, size)
-    assert got.tobytes() == expected.tobytes()
+    dumps = _render_firmware(tmp_path, panel)
+    for lang in setup_screen.LANGS:
+        for failed in (False, True):
+            name = lang + ("-failed" if failed else "")
+            got = _unpack(dumps[name], size)
+            assert got.tobytes() == _expected(dumps["field"], size, lang, failed).tobytes(), name
+    window = _load_gen().default_window(panel)
+    got = _unpack(dumps["fr-failed-window"], size)
+    assert got.tobytes() == _expected(dumps["field"], size, "fr", True, window).tobytes()
 
 
 def _box(x, y, w, h):
@@ -112,9 +127,15 @@ def test_layout_keeps_runtime_parts_clear(panel):
     the run-time characters; the two values do not touch each other."""
     size = PANELS[panel]
     lay = setup_screen.setup_layout(size)
-    flat = setup_screen.build_setup(size, flat=True)
+    for lang in setup_screen.LANGS:
+        for failed in (False, True):
+            _check_clear(size, lay, lang, failed)
+
+
+def _check_clear(size, lay, lang, failed):
+    flat = setup_screen.build_setup(size, flat=True, lang=lang, failed=failed)
     b = lay.join_qr
-    qr = _box(b.x, b.y, b.side, b.side)
+    qr = _box(b.x, b.y + (lay.fail_qr_shift if failed else 0), b.side, b.side)
     assert qr[2] <= size[0] and qr[3] <= size[1]
     assert flat.crop(qr).getextrema() == (pf.IDX_BLACK, pf.IDX_BLACK)
     atlas = setup_screen.glyph_atlas(size)

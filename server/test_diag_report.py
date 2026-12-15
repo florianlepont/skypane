@@ -62,8 +62,17 @@ def test_typical_header_returns_the_nine_columns():
         "diag_psram_min": 7340032, "diag_wifi_reason": 0,
         "diag_wifi_channel": 6, "diag_panel_busy": 0, "diag_panel_driver": 0,
     }
-    assert set(report.columns) == set(DIAG_COLUMNS)
+    assert set(report.columns) == set(DIAG_COLUMNS) - {"diag_wifi_refused", "diag_wifi_new"}
     assert report.failed_wakes == ()
+
+
+def test_setup_network_keys_carry_only_a_reason_and_a_flag():
+    report = parse_diag(TYPICAL + ";wf=15;wn=1")
+    assert report is not None
+    assert report.columns["diag_wifi_refused"] == 15
+    assert report.columns["diag_wifi_new"] == 1
+    assert parse_diag(TYPICAL + ";wn=2") is None
+    assert parse_diag(TYPICAL + ";wf=256") is None
 
 
 def test_full_header_carries_the_ring_newest_last():
@@ -86,7 +95,7 @@ def test_version_alone_is_a_valid_empty_report():
 
 def test_worst_case_is_accepted():
     worst = _worst_case()
-    assert len(worst) == _worst_case_length() == 147
+    assert len(worst) == _worst_case_length() == 159
     assert len(worst) <= DIAG_MAX_BYTES
     report = parse_diag(worst)
     assert report is not None
@@ -253,7 +262,7 @@ def test_parse_never_raises():
 
 
 def test_columns_do_not_overlap_the_wake_columns():
-    assert len(DIAG_COLUMNS) == 9 == len(set(DIAG_COLUMNS))
+    assert len(DIAG_COLUMNS) == 11 == len(set(DIAG_COLUMNS))
     assert not set(DIAG_COLUMNS) & set(WAKE_COLUMNS)
     assert all(name.startswith("diag_") for name in DIAG_COLUMNS)
     assert set(DIAG_COLUMN_TYPES) == set(DIAG_COLUMNS)
@@ -272,13 +281,14 @@ def test_field_table_columns_and_keys_are_unique_and_the_columns_follow_it():
 # fail here.
 CONTRACT_BOUNDS = {
     "rr": 31, "rc": 65535, "hi": 1_048_576, "hp": 33_554_432, "wr": 255,
-    "ch": 14, "pb": 65535, "pd": 65535,
+    "ch": 14, "pb": 65535, "pd": 65535, "wf": 255, "wn": 1,
 }
 CONTRACT_COLUMNS = {
     "cs": "diag_crash_stage", "rr": "diag_reset_reason",
     "rc": "diag_reset_count", "hi": "diag_heap_min", "hp": "diag_psram_min",
     "wr": "diag_wifi_reason", "ch": "diag_wifi_channel",
     "pb": "diag_panel_busy", "pd": "diag_panel_driver",
+    "wf": "diag_wifi_refused", "wn": "diag_wifi_new",
 }
 
 

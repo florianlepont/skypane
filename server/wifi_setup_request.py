@@ -8,15 +8,18 @@ request with 200 from a firmware that has the `wifi_setup` capability, adds
 `"wifi_setup": true` to that answer and removes the file, so the request
 reaches the frame once. Taking it leaves a second small file (`HANDED_NAME`)
 saying when it was handed over, so the site can show that it waits for the frame to
-come back on a network; the next request replaces it. The file holds when the request was made and the
-address of who made it, nothing about any network: the network and its
-password are typed on the frame's own page and never reach the server.
+come back on a network; the next request replaces it. The file holds when the request was made, the
+address of who made it and their site language (for the band the picture
+then carries, `server.wifi_setup_result`), nothing about any network: the
+network and its password are typed on the frame's own page and never reach
+the server. A new request forgets how the last setup ended.
 """
 import json
 import os
 import time
 from typing import NamedTuple
 
+from server import wifi_setup_result
 from server.atomic_io import atomic_write
 from server.firmware import versions
 
@@ -29,6 +32,13 @@ _ACTOR_MAX = 320
 class Request(NamedTuple):
     requested_at: int
     requested_by: str
+    lang: str = wifi_setup_result.DEFAULT_LANG
+
+
+def _lang(value: object) -> str:
+    if isinstance(value, str) and value in wifi_setup_result.LANGS:
+        return value
+    return wifi_setup_result.DEFAULT_LANG
 
 
 def _path(state_dir: str) -> str:
@@ -54,15 +64,20 @@ def read(state_dir: str) -> Request | None:
         return None
     if not isinstance(by, str) or len(by) > _ACTOR_MAX:
         return None
-    return Request(at, by)
+    return Request(at, by, _lang(data.get("lang")))
 
 
-def request(state_dir: str, actor: str, now: float | None = None) -> Request:
-    """Records a request by `actor` (an address, or "" when unknown),
-    replacing any earlier one. Raises OSError when it cannot be written."""
-    made = Request(int(time.time() if now is None else now), str(actor)[:_ACTOR_MAX])
+def request(
+    state_dir: str, actor: str, now: float | None = None, lang: str | None = None
+) -> Request:
+    """Records a request by `actor` (an address, or "" when unknown) whose
+    site is in `lang`, replacing any earlier one and forgetting how the last
+    setup ended. Raises OSError when it cannot be written."""
+    made = Request(
+        int(time.time() if now is None else now), str(actor)[:_ACTOR_MAX], _lang(lang))
     atomic_write(_path(state_dir), json.dumps(made._asdict(), sort_keys=True))
     _forget_handed(state_dir)
+    wifi_setup_result.clear(state_dir)
     return made
 
 
@@ -73,15 +88,25 @@ def _forget_handed(state_dir: str) -> None:
         pass
 
 
-def handed_at(state_dir: str) -> int | None:
-    """When the last request was handed to the frame (epoch seconds), or None when none
-    was or the file is not a valid one. Never raises."""
+def _handed(state_dir: str) -> dict:
     try:
         with open(_handed_path(state_dir), encoding="utf-8") as fh:
             data = json.load(fh)
     except (OSError, ValueError):
-        return None
-    at = data.get("handed_at") if isinstance(data, dict) else None
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def handed_lang(state_dir: str) -> str:
+    """The site language of whoever made the request last handed to the
+    frame, French when unknown. Never raises."""
+    return _lang(_handed(state_dir).get("lang"))
+
+
+def handed_at(state_dir: str) -> int | None:
+    """When the last request was handed to the frame (epoch seconds), or None when none
+    was or the file is not a valid one. Never raises."""
+    at = _handed(state_dir).get("handed_at")
     if isinstance(at, bool) or not isinstance(at, int) or at <= 0:
         return None
     return at
@@ -102,7 +127,8 @@ def take(state_dir: str, fw_version: object, now: float | None = None) -> bool:
     place for a firmware that cannot act on it yet. Never raises: a file that cannot be
     removed is not sent, so it is never sent twice. A handover time that cannot be
     written only costs the site its waiting state."""
-    if not versions.has_capability(fw_version, CAPABILITY) or read(state_dir) is None:
+    pending = read(state_dir)
+    if not versions.has_capability(fw_version, CAPABILITY) or pending is None:
         return False
     try:
         taken = cancel(state_dir)
@@ -111,7 +137,8 @@ def take(state_dir: str, fw_version: object, now: float | None = None) -> bool:
     if taken:
         try:
             atomic_write(_handed_path(state_dir), json.dumps(
-                {"handed_at": int(time.time() if now is None else now)}))
+                {"handed_at": int(time.time() if now is None else now),
+                 "lang": pending.lang}))
         except OSError:
             pass
     return taken
