@@ -83,6 +83,7 @@ _PUBLIC_EXEMPTIONS = {
     ("GET", routes.Exact("/login/auth0")),
     ("GET", routes.Exact("/callback")),
     ("GET", routes.Exact(routes.CREDITS_ROUTE)),
+    ("GET", routes.Exact("/welcome")),
     ("GET", routes.Exact("/api/export/battery-history")),
 }
 _PUBLIC_EXEMPTIONS |= {("GET", routes.Exact(route)) for route in routes.EXPORT_EXTRA_ROUTES}
@@ -97,7 +98,8 @@ _GATED_ROUTE_IDS = [
 
 def test_public_routes_are_exactly_login_and_static_assets():
     """The only routes with a PUBLIC access are GET /login, the
-    GET sign-in start and callback, the credits page, the bearer-token exports (which
+    GET sign-in start and callback, the credits page, the welcome link from a
+    frame (which checks its own token), the bearer-token exports (which
     authenticate themselves), and one GET per companion/static_files.py STATIC_ROUTES entry - nothing
     else in the table ever grants pre-session access.
     """
@@ -107,6 +109,7 @@ def test_public_routes_are_exactly_login_and_static_assets():
         ("GET", routes.Exact("/login/auth0")),
         ("GET", routes.Exact("/callback")),
         ("GET", routes.Exact(routes.CREDITS_ROUTE)),
+        ("GET", routes.Exact("/welcome")),
         ("GET", routes.Exact("/api/export/battery-history")),
     }
     expected |= {("GET", routes.Exact(route)) for route in routes.EXPORT_EXTRA_ROUTES}

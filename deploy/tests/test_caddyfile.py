@@ -190,7 +190,8 @@ def test_device_block_carries_no_encode_directive():
 
 
 def test_companion_log_drops_callback_query_values():
-    """The companion access log deletes the sign-in callback query keys.
+    """The companion access log deletes the sign-in callback query keys and
+    the welcome link's claim token.
 
     Text assertions on the rendered output; the real `caddy validate`
     runs on the VPS inside deploy/activate.sh.
@@ -202,7 +203,7 @@ def test_companion_log_drops_callback_query_values():
     assert "format filter {" in lines
     assert "wrap json" in lines
     assert "request>uri query {" in lines
-    for key in ("code", "state", "error_description"):
+    for key in ("code", "state", "error_description", "t"):
         assert "delete " + key in lines, key
     assert "format json" not in lines
 
