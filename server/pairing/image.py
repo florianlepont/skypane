@@ -24,7 +24,7 @@ from server import hardware, panel_format, visible_window
 from server.pairing import code as pairing_code
 from server.plane import dither
 from server.plane.render import style
-from server.plane.render.giant import status
+from server.plane.render.giant import continue_screen, status
 
 
 # Bumped whenever the retired screen's copy or layout changes on purpose; the
@@ -83,6 +83,14 @@ def render_pairing_image(profile: hardware.HardwareProfile, code: str) -> bytes:
     """The pairing screen for `code` (raw or formatted) as packed panel nibbles."""
     shown = pairing_code.format_code(code.replace("-", "").upper())
     return _pack(_framed(profile, lambda size: status.build_pairing(size, shown)))
+
+
+def render_continue_image(
+        profile: hardware.HardwareProfile, qr_text: str | None, lang: str = "fr") -> bytes:
+    """The "continue on your phone" screen as packed panel nibbles, with the
+    QR code of `qr_text` when given."""
+    return _pack(_framed(
+        profile, lambda size: continue_screen.build_continue(size, qr_text, lang=lang)))
 
 
 def render_retired_image(profile: hardware.HardwareProfile) -> bytes:

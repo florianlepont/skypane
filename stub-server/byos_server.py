@@ -126,6 +126,7 @@ from byos_identity import (  # noqa: F401
     resolve_hardware_type,
 )
 import byos_calibration
+import byos_wizard
 from byos_sleep import (  # noqa: F401
     _HHMM_RE, BATTERY_CRITICAL_RECOVER_MV, BATTERY_CRITICAL_SLEEP_S, DISPLAY_OFF_SLEEP_S,
     QUIET_HOURS_TZ, WAKE_INTERVAL_MAX_S, WAKE_INTERVAL_MIN_S, base_sleep_s,
@@ -581,6 +582,22 @@ def _result_band(root_state_dir, ctx, headers, hardware_type, image, mode):
         return image, None, None
 
 
+def _wizard_screen(root_state_dir, ctx, hardware_type, image, mark_banded, mode):
+    """(panel bytes, band mark) with the "continue on your phone" screen in
+    place of the picture while the frame's getting-started wizard is open
+    (a band still due waits for the picture); unchanged otherwise, while
+    the calibration screen is up, or when the screen cannot be drawn."""
+    if mode.state != byos_calibration.MODE_OFF or not byos_wizard.is_open(ctx.state_dir):
+        return image, mark_banded
+    try:
+        panel = byos_wizard.claimed_panel(root_state_dir, ctx.mac, hardware_type)
+    except (ValueError, OSError):
+        panel = None
+    if panel is None or len(panel) != len(image):
+        return image, mark_banded
+    return panel, None
+
+
 SETUP_PANEL_CAPABILITY = "setup_panel"
 
 
@@ -891,16 +908,17 @@ def _write_pairing_panel(directory, name, image):
     _atomic_write(os.path.join(directory, name), image, 0o600)
 
 
-def _issue_pairing_code(conn, directory, row, profile, name, now):
-    """Generate a code, render it into the pending frame's panel file `name`
-    (drawn with `profile`, the frame's own window included), store only its
-    salted hash and audit the issue; return the panel bytes. The plaintext
-    code exists only here and in the pixels.
+def _issue_pairing_code(conn, directory, row, profile, name, now,
+                        render=pairing_image.render_pairing_image):
+    """Generate a code, render it with `render(profile, code)` into the
+    pending frame's panel file `name` (drawn with `profile`, the frame's own
+    window included), store only its salted hash and audit the issue; return
+    the panel bytes. The plaintext code exists only here and in the pixels.
     """
     pending_id = row["id"]
     code = pairing_code.generate_code()
     salt = pairing_code.new_salt()
-    image = pairing_image.render_pairing_image(profile, code)
+    image = render(profile, code)
     _write_pairing_panel(directory, name, image)
     expires_at = now + pairing_code.CODE_TTL_S
     fleet_db.issue_pending_code(
@@ -927,20 +945,25 @@ def _retired_panel(directory, profile, margins):
 
 
 def _pairing_panel(conn, directory, current, profile, margins, now):
-    """The pairing screen drawn in the frame's own window. A live, unexpired
-    code is never re-issued while its screen for the current window exists;
-    when the window has changed the old picture cannot be redrawn (the code
-    is not kept), so a new code is issued in the new window.
+    """The pairing screen drawn in the frame's own window, or for a frame
+    prepared for the getting-started wizard its "continue on your phone"
+    screen, whose QR code carries the same code. A live, unexpired code is
+    never re-issued while its screen for the current window exists; when the
+    window has changed the old picture cannot be redrawn (the code is not
+    kept), so a new code is issued in the new window.
     """
-    name = byos_calibration.window_name(PAIRING_PANEL, margins)
+    wizard = bool(current["for_wizard"])
+    base = byos_wizard.CONTINUE_PANEL if wizard else PAIRING_PANEL
+    render = byos_wizard.render_pending if wizard else pairing_image.render_pairing_image
+    name = byos_calibration.window_name(base, margins)
     expires_at = current["code_expires_at"]
     image = None
     if current["code_hash"] is not None and expires_at is not None and expires_at > now:
         image = _read_panel(os.path.join(directory, name), (profile.width // 2) * profile.height)
     if image is None:
         drawn = frame_window.resolve_profile(profile, margins)
-        image = _issue_pairing_code(conn, directory, current, drawn, name, now)
-        byos_calibration.remove_other_windows(directory, PAIRING_PANEL, name)
+        image = _issue_pairing_code(conn, directory, current, drawn, name, now, render)
+        byos_calibration.remove_other_windows(directory, base, name)
     return image
 
 
@@ -1252,6 +1275,8 @@ class Handler(BaseHTTPRequestHandler):
             _log_claim_mismatch_once(ctx.mac, self.headers.get("X-Hw-Type"))
         image, mark_banded, band = _result_band(
             self.args.state_dir, ctx, self.headers, resolved, image, mode)
+        image, mark_banded = _wizard_screen(
+            self.args.state_dir, ctx, resolved, image, mark_banded, mode)
         served = _served_image(announced, image, ctx.width, ctx.height)
         digest = hashlib.sha256(served).hexdigest()
         try:

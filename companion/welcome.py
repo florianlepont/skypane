@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The getting-started entry from a frame: GET /welcome?t=<claim token>, the
 link behind the Continue button of the page the frame serves once it has
-joined Wi-Fi.
+joined Wi-Fi, or GET /welcome?c=<pairing code>, the QR code of the "continue
+on your phone" screen the frame shows meanwhile (for whoever closed the page).
 
 Security invariants:
 - The token travels in the query (key `t`), which the companion's request log
@@ -18,6 +19,9 @@ Security invariants:
   code; a locked caller is refused without a lookup's answer mattering.
 - A valid token is kept in a short-lived HttpOnly, SameSite=Lax cookie for
   the sign-in that claims the frame; it is the cookie's only content.
+- A code follows the same rules (query key `c`, deleted by the same log
+  filters). It opens only a frame prepared for the wizard, is checked
+  against the salted hash its screen stored, and expires with that screen.
 """
 import hashlib
 import re
@@ -26,10 +30,12 @@ from urllib.parse import parse_qs
 
 from companion import auth, prefs, route_types, throttle
 from companion.pages import welcome_email_page, welcome_page
-from server import fleet_db
+from server import fleet_db, fleet_ops
+from server.pairing import code as pairing_code
 
 WELCOME_ROUTE = "/welcome"
 TOKEN_QUERY = "t"
+CODE_QUERY = "c"
 COOKIE_NAME = "sp_welcome"
 COOKIE_MAX_AGE_S = 3600
 # Where a valid token goes next: the wizard's email page.
@@ -57,34 +63,60 @@ def _caller_key(h):
     return auth.client_ip(h.client_address[0], h.headers.get("X-Forwarded-For"))
 
 
-def _token_of(query):
-    values = parse_qs(query or "", keep_blank_values=True).get(TOKEN_QUERY, [])
+def _query_value(query, key):
+    values = parse_qs(query or "", keep_blank_values=True).get(key, [])
     return values[0] if len(values) == 1 else ""
 
 
-def _pending_id(h, token):
-    """The pending frame the token opens, or None. Always hashes and looks up
+def is_resume_code(value):
+    """True when a kept welcome value is a resume code rather than a token."""
+    return _TOKEN_RE.fullmatch(value) is None
+
+
+def _token_opens(h, token):
+    """True when the token opens a pending frame. Always hashes and looks up
     once, whatever the token looks like."""
     well_formed = _TOKEN_RE.fullmatch(token) is not None
     digest = token_sha256(token if well_formed else "-")
     try:
         conn = fleet_db.connect(h.args.state_dir)
     except _STORE_ERRORS:
-        return None
+        return False
     try:
         found = fleet_db.pending_id_for_claim(conn, digest)
     except _STORE_ERRORS:
         found = None
     finally:
         conn.close()
-    return found if well_formed else None
+    return well_formed and found is not None
+
+
+def _code_opens(h, code):
+    """True when the code is the live code of a frame prepared for the
+    wizard. The same salted comparison as the pairing code, read only."""
+    try:
+        conn = fleet_db.connect(h.args.state_dir)
+    except _STORE_ERRORS:
+        return False
+    try:
+        return fleet_ops.resume_code_opens(conn, code)
+    except _STORE_ERRORS:
+        return False
+    finally:
+        conn.close()
+
+
+def _opens(h, value):
+    if not is_resume_code(value):
+        return _token_opens(h, value)
+    return _code_opens(h, value)
 
 
 def cookie_token(h):
-    """The token kept by the welcome cookie when it still opens a pending
-    frame, else None."""
-    token = auth.parse_cookies(h.headers.get("Cookie")).get(COOKIE_NAME) or ""
-    return token if _pending_id(h, token) is not None else None
+    """The token or resume code kept by the welcome cookie when it still
+    opens a pending frame, else None."""
+    value = auth.parse_cookies(h.headers.get("Cookie")).get(COOKIE_NAME) or ""
+    return value if _opens(h, value) else None
 
 
 def clear_cookie_header():
@@ -119,14 +151,17 @@ def handle_get(h, m):
     h.referrer_policy = "no-referrer"
     key = _caller_key(h)
     locked = bool(CALLER_THROTTLE.locked_for(key) or GLOBAL_THROTTLE.locked_for(_GLOBAL_KEY))
-    token = _token_of(m.query)
-    pending = _pending_id(h, token)
-    if locked or pending is None:
+    value = _query_value(m.query, TOKEN_QUERY)
+    if not value:
+        code = pairing_code.normalise_code(_query_value(m.query, CODE_QUERY))
+        # A malformed code still costs one lookup, with an impossible value.
+        value = code if code is not None else "-"
+    if locked or not _opens(h, value):
         # A bare /welcome (no token at all) is where a refused claim lands:
         # it shows the page without counting as a guess.
         return _refuse(h, key, locked or not m.query)
     CALLER_THROTTLE.record_success(key)
-    return h.redirect(NEXT_ROUTE, set_cookie=cookie_header(token))
+    return h.redirect(NEXT_ROUTE, set_cookie=cookie_header(value))
 
 
 ROUTES = (

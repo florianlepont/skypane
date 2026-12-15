@@ -16,9 +16,11 @@ from companion.test_welcome_helpers import (
     INVITED, OTHER, english_and_fresh_throttles, owned_by, seed_rig, sign_in_and_claim,
     welcome_cookie)
 from companion.wizard import steps
-from companion_app_server import http_request, login_via_auth0, with_csrf
+from companion_app_server import (
+    http_request, http_request_full, login_via_auth0, named_cookie, with_csrf)
 from companion_markup import parse_html
 from server import device_dirs, fleet_db, wizard_state
+from server.pairing import code as pairing_code
 
 
 @pytest.fixture(autouse=True)
@@ -201,3 +203,50 @@ def test_the_steps_run_in_bar_order_and_back_walks_them_backwards():
         assert steps.previous_route(after.key) == before.route
         assert steps.next_route(before.key) == after.route
     assert welcome_email.WIZARD_ROUTE == steps.START_ROUTE
+
+
+RESUME_CODE = "ABCD2345"
+
+
+def _give_code(rig, claim_hash=True):
+    salt = pairing_code.new_salt()
+    conn = fleet_db.connect(rig.state_dir)
+    try:
+        conn.execute(
+            "UPDATE pending_devices SET code_salt = ?, code_hash = ?, code_expires_at = ?",
+            (salt, pairing_code.hash_code(salt, RESUME_CODE), 4102444800))
+        if not claim_hash:
+            conn.execute("UPDATE pending_devices SET claim_sha256 = NULL")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_the_resume_code_of_the_frame_screen_leads_to_the_claim_and_the_wizard(rig):
+    _give_code(rig)
+    status, headers, _b = http_request_full(
+        rig.server.url("/welcome?c=" + RESUME_CODE.lower()))
+    assert status == 303 and headers["Location"] == "/welcome/address"
+    assert headers["Referrer-Policy"] == "no-referrer"
+    cookie = named_cookie(headers, "sp_welcome")
+    assert cookie == "sp_welcome=" + RESUME_CODE
+    status, _h, _b = http_request(rig.server.url("/welcome/address"), cookie=cookie)
+    assert status == 200
+    status, headers, _session = sign_in_and_claim(rig, INVITED, "auth0|camille", cookie)
+    assert status == 303 and headers["Location"] == steps.START_ROUTE
+    (device,) = owned_by(rig, INVITED)
+    assert wizard_state.is_open(_state_dir(rig, device[0]))
+    assert RESUME_CODE not in repr(rig.rows("SELECT * FROM audit_log"))
+
+
+@pytest.mark.parametrize("query", ("c=ABCD2346", "c=ABC", "c=" + RESUME_CODE + "&c=x"))
+def test_a_wrong_resume_code_gets_the_refused_page(rig, query):
+    _give_code(rig)
+    status, headers, _b = http_request_full(rig.server.url("/welcome?" + query))
+    assert status == 404 and named_cookie(headers, "sp_welcome") is None
+
+
+def test_the_resume_code_of_a_frame_not_prepared_for_the_wizard_is_refused(rig):
+    _give_code(rig, claim_hash=False)
+    status, _h, _b = http_request_full(rig.server.url("/welcome?c=" + RESUME_CODE))
+    assert status == 404

@@ -223,11 +223,16 @@ def record_claim_failure(
     )
 
 
-def _claim_candidates(conn: sqlite3.Connection) -> list[dict[str, object]]:
+def _claim_candidates(
+    conn: sqlite3.Connection, wizard_only: bool = False
+) -> list[dict[str, object]]:
+    """Pending rows showing a pairing code; with `wizard_only`, only the
+    frames prepared for the getting-started wizard (a claim token's hash)."""
     rows = conn.execute(
         "SELECT id, mac, secret_sha256, token, hardware_type, code_salt, code_hash, "
         "code_expires_at FROM pending_devices "
-        "WHERE status = ? AND code_hash IS NOT NULL",
+        "WHERE status = ? AND code_hash IS NOT NULL"
+        + (" AND claim_sha256 IS NOT NULL" if wizard_only else ""),
         (fleet_db.PENDING_STATUS_PENDING,),
     )
     return [dict(r) for r in rows]
@@ -324,6 +329,49 @@ def claim_pairing_code(
                 raise ClaimRefused("pairing code not accepted")
             device_id, pending_id, created_dir = _claim_row(
                 conn, root, row, owner_user_id, actor, environ, {})
+    except BaseException:
+        if created_dir is not None:
+            shutil.rmtree(created_dir, ignore_errors=True)
+        raise
+    shutil.rmtree(pairing_dir(root, pending_id), ignore_errors=True)
+    return ClaimResult(device_id, pending_id, owner_user_id)
+
+
+def resume_code_opens(conn: sqlite3.Connection, code_text: str, now: int | None = None) -> bool:
+    """True when `code_text` is the live pairing code of a frame prepared for
+    the getting-started wizard: the code its "continue on your phone" screen
+    carries in its QR code. Reads only; the code stays valid."""
+    normalised = pairing_code.normalise_code(code_text)
+    row = pairing_code.match_candidates(
+        _claim_candidates(conn, wizard_only=True), normalised or _DUMMY_CODE, _now(now))
+    return normalised is not None and row is not None
+
+
+def claim_resume_code(
+    conn: sqlite3.Connection,
+    root: str,
+    code_text: str,
+    owner_user_id: int,
+    actor: fleet_db.AuditActor,
+    now: int | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> ClaimResult:
+    """The getting-started claim through the resume code (see
+    `resume_code_opens`) instead of the claim token: the effects of
+    `claim_by_token`, the wizard opened included, for a frame prepared for
+    the wizard only. Raises like `claim_pairing_code`."""
+    ts = _now(now)
+    normalised = pairing_code.normalise_code(code_text)
+    created_dir: str | None = None
+    try:
+        with fleet_db.transaction(conn):
+            row = pairing_code.match_candidates(
+                _claim_candidates(conn, wizard_only=True), normalised or _DUMMY_CODE, ts)
+            if normalised is None or row is None:
+                raise ClaimRefused("pairing code not accepted")
+            device_id, pending_id, created_dir = _claim_row(
+                conn, root, row, owner_user_id, actor, environ, {"via": "welcome_resume"})
+            wizard_state.start(created_dir, ts)
     except BaseException:
         if created_dir is not None:
             shutil.rmtree(created_dir, ignore_errors=True)

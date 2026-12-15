@@ -108,9 +108,13 @@ def handle_claim(h, m):
             set_cookies=[clear])
     conn = fleet_db.connect(h.args.state_dir)
     try:
-        fleet_ops.claim_by_token(
-            conn, h.args.state_dir, welcome.token_sha256(token), principal.user_id,
-            audit.actor_for(h))
+        if welcome.is_resume_code(token):
+            fleet_ops.claim_resume_code(
+                conn, h.args.state_dir, token, principal.user_id, audit.actor_for(h))
+        else:
+            fleet_ops.claim_by_token(
+                conn, h.args.state_dir, welcome.token_sha256(token), principal.user_id,
+                audit.actor_for(h))
     except (fleet_ops.ClaimRefused, fleet_ops.OwnerUnavailable):
         return h.send_html(
             welcome.REFUSED_STATUS, welcome_page.refused_page(h._resolved_ui_theme()),

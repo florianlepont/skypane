@@ -1484,8 +1484,11 @@ def pending_id_for_claim(conn: sqlite3.Connection, claim_sha256: str) -> str | N
 
 
 # The code columns are included for single-row lookups (the pairing check
-# needs the salt and hash); the secret hash and token never are.
-_PENDING_GET_COLS = _PENDING_LIST_COLS + ", code_salt, code_hash"
+# needs the salt and hash); the secret hash and token never are, and of the
+# claim token's hash only whether there is one (a frame prepared for the
+# getting-started wizard).
+_PENDING_GET_COLS = (
+    _PENDING_LIST_COLS + ", code_salt, code_hash, (claim_sha256 IS NOT NULL) AS for_wizard")
 
 
 def get_pending(conn: sqlite3.Connection, pending_id: str) -> sqlite3.Row | None:
