@@ -8,8 +8,7 @@ MESSAGES = {
     "frame_options.heading": "Outils",
     "frame_options.reset_settings": "Réinitialiser les paramètres",
     "frame_options.reset_settings_description":
-        "Remet la fréquence de connexion, le rafraîchissement de l’image et la LED "
-        "par défaut.",
+        "Retour aux réglages par défaut",
     "frame_options.reset_settings_button": "Réinitialiser…",
     "frame_options.reset_settings_title":
         "Réinitialiser les paramètres de « %s » ?",
@@ -20,7 +19,7 @@ MESSAGES = {
     "frame_options.reset_settings_confirm": "Réinitialiser",
     "frame_options.delete_history": "Supprimer l’historique",
     "frame_options.delete_history_description":
-        "Efface les vols vus, la batterie et la collection de compagnies.",
+        "Vols, batterie et collection",
     "frame_options.delete_history_button": "Supprimer…",
     "frame_options.delete_history_title":
         "Supprimer l’historique de « %s » ?",
@@ -32,12 +31,12 @@ MESSAGES = {
     "frame_options.delete_history_confirm": "Supprimer l’historique",
     "frame_options.label": "Étiquette",
     "frame_options.label_description":
-        "Imprime à nouveau l’étiquette d’identité du cadre.",
+        "La réimprimer",
     "frame_options.label_button": "Imprimer…",
     "frame_options.label_aria": "Imprimer l’étiquette de %s",
     "frame_options.factory_reset": "Réglages d’usine",
     "frame_options.factory_reset_description":
-        "Efface tout et rend le cadre vierge, par USB.",
+        "Efface tout, par USB",
     "frame_options.factory_reset_button": "Réglages d’usine…",
     "frame_options.factory_reset_title":
         "Remettre « %s » aux réglages d’usine ?",
@@ -50,7 +49,7 @@ MESSAGES = {
     "frame_options.factory_reset_confirm": "Continuer avec le câble USB",
     "frame_options.unpair": "Dissocier",
     "frame_options.unpair_description":
-        "Le cadre n’affiche plus rien et libère son propriétaire.",
+        "Libère son propriétaire",
     "frame_options.unpair_button": "Dissocier…",
     "frame_options.unpair_title": "Dissocier « %s » ?",
     "frame_options.unpair_stops":

@@ -19,11 +19,9 @@ _TAGS = ("span", "div")
 _FLEET = i18n.msg("nav.fleet", "Fleet")
 
 # The one-line descriptions of the three frame settings, shown instead of the longer sentences.
-BRIEF_WAKE_INTERVAL = i18n.msg(
-    "console.brief_wake_interval",
-    "When the frame connects to the server to fetch the image")
-BRIEF_IMAGE_REFRESH = i18n.msg("console.brief_image_refresh", "How often the image is redrawn")
-BRIEF_LED = i18n.msg("console.brief_led", "Lights at every check")
+BRIEF_WAKE_INTERVAL = i18n.msg("console.brief_wake_interval", "Fetching the image")
+BRIEF_IMAGE_REFRESH = i18n.msg("console.brief_image_refresh", "Redrawing the image")
+BRIEF_LED = i18n.msg("console.brief_led", "At every check-in")
 BRIEF_UPDATES_OFF = i18n.msg(
     "console.brief_updates_off", "Off: the update stays offered on this page.")
 

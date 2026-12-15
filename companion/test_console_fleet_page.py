@@ -368,5 +368,5 @@ def test_every_frame_page_has_its_frame_options_in_order(fleet):
         assert 'name="csrf_token"' in form.group(2) and "Print…" in form.group(2)
     _status, _headers, french = fx.get(
         server, cookie, "/fleet?frame=%s" % seed.owned_id, headers={"Accept-Language": "fr"})
-    for text in ("Étiquette", "Imprime à nouveau l’étiquette d’identité du cadre.", "Imprimer…"):
+    for text in ("Étiquette", "La réimprimer", "Imprimer…"):
         assert text in french, text
