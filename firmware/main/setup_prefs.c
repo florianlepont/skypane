@@ -60,13 +60,28 @@ fp_setup_window_t fp_setup_prefs_window(void)
     return fp_setup_window_valid(&win) ? win : fp_setup_window_default();
 }
 
-void fp_setup_prefs_note(const fp_setup_lang_t *lang, const fp_setup_window_t *window)
+bool fp_setup_prefs_refused(void)
+{
+    uint8_t v = 0;
+    nvs_handle_t nvs;
+    if (nvs_open(FP_NVS_NAMESPACE, NVS_READONLY, &nvs) == ESP_OK) {
+        if (nvs_get_u8(nvs, FP_NVS_PANEL_REFUSED, &v) != ESP_OK) {
+            v = 0;
+        }
+        nvs_close(nvs);
+    }
+    return v == 1;
+}
+
+void fp_setup_prefs_note(const fp_setup_lang_t *lang, const fp_setup_window_t *window,
+                         const bool *refused)
 {
     bool new_lang = lang && *lang != fp_setup_prefs_lang();
     fp_setup_window_t stored = fp_setup_prefs_window();
     bool new_window = window && fp_setup_window_valid(window) &&
                       memcmp(window, &stored, sizeof(stored)) != 0;
-    if (!new_lang && !new_window) {
+    bool new_refused = refused && *refused != fp_setup_prefs_refused();
+    if (!new_lang && !new_window && !new_refused) {
         return;
     }
     nvs_handle_t nvs;
@@ -79,6 +94,9 @@ void fp_setup_prefs_note(const fp_setup_lang_t *lang, const fp_setup_window_t *w
         uint8_t blob[WINDOW_BLOB_LEN];
         pack(window, blob);
         err = nvs_set_blob(nvs, FP_NVS_PANEL_WINDOW, blob, sizeof(blob));
+    }
+    if (err == ESP_OK && new_refused) {
+        err = nvs_set_u8(nvs, FP_NVS_PANEL_REFUSED, *refused ? 1 : 0);
     }
     if (err == ESP_OK) {
         err = nvs_commit(nvs);

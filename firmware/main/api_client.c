@@ -610,6 +610,8 @@ typedef struct {
     fp_setup_lang_t lang;
     bool has_window;
     fp_setup_window_t window;
+    bool has_refused;
+    bool refused;
 } panel_prefs_t;
 
 static bool u16_of(const cJSON *item, uint16_t *out)
@@ -642,6 +644,11 @@ static void parse_panel(const cJSON *json, panel_prefs_t *out)
         u16_of(cJSON_GetArrayItem(win, 2), &v[2]) && u16_of(cJSON_GetArrayItem(win, 3), &v[3])) {
         out->has_window = true;
         out->window = (fp_setup_window_t){v[0], v[1], v[2], v[3]};
+    }
+    const cJSON *refused = cJSON_GetObjectItem(panel, "refused");
+    if (cJSON_IsBool(refused)) {
+        out->has_refused = true;
+        out->refused = cJSON_IsTrue(refused);
     }
 }
 
@@ -780,7 +787,8 @@ esp_err_t fp_api_get_display(const char *boot_reason, fp_display_t *out)
     *out = parsed;
     cJSON_Delete(json);
     fp_setup_prefs_note(panel.has_lang ? &panel.lang : NULL,
-                        panel.has_window ? &panel.window : NULL);
+                        panel.has_window ? &panel.window : NULL,
+                        panel.has_refused ? &panel.refused : NULL);
     memset(resp, 0, sizeof(resp));
     /* An OTA result carried by this request's X-Ota-Result header (see
      * telemetry_headers()) has now been delivered in a response the
