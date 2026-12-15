@@ -38,10 +38,26 @@ static bool bit_of(const fp_hold_mask_t *m, int col, int row)
     return (m->bits[my * m->stride + mx / 8] & (0x80 >> (mx % 8))) != 0;
 }
 
-static bool mask_bit_set(int col, int row)
+static bool part_bit(fp_setup_part_t part, int col, int row)
 {
-    return bit_of(fp_setup_mask(FP_SETUP_PART_ICON, FP_SETUP_LANG_FR), col, row) ||
-           bit_of(fp_setup_mask(FP_SETUP_PART_HINT, FP_SETUP_LANG_FR), col, row);
+    return bit_of(fp_setup_mask(part, FP_SETUP_LANG_FR), col, row);
+}
+
+/* The colour the hint screen must have at (col, row) where a part inks
+ * it, the later stamps winning; -1 where only the field shows. */
+static int expected_nibble(int col, int row)
+{
+    if (part_bit(FP_SETUP_PART_KEYS, col, row)) {
+        return 0x3;
+    }
+    if (part_bit(FP_SETUP_PART_BACK_INK, col, row)) {
+        return 0x0;
+    }
+    if (part_bit(FP_SETUP_PART_BACK, col, row) || part_bit(FP_SETUP_PART_ICON, col, row) ||
+        part_bit(FP_SETUP_PART_HINT, col, row)) {
+        return 0x1;
+    }
+    return -1;
 }
 
 int main(int argc, char **argv)
@@ -56,17 +72,21 @@ int main(int argc, char **argv)
     assert(memcmp(a, b, FP_FAULT_SCREEN_BYTES) == 0);
 
     long ink = 0;
+    long red = 0;
     for (int row = 0; row < FP_FAULT_SCREEN_HEIGHT; row++) {
         for (int col = 0; col < FP_FAULT_SCREEN_WIDTH; col++) {
             uint8_t n = nibble_at(a, row, col);
-            assert(n == 0x0 || n == 0x1);
-            if (mask_bit_set(col, row)) {
-                assert(n == 0x1);
+            assert(n == 0x0 || n == 0x1 || n == 0x3);
+            int want = expected_nibble(col, row);
+            if (want >= 0) {
+                assert(n == (uint8_t)want);
                 ink++;
             }
+            red += n == 0x3;
         }
     }
     assert(ink > 1000);
+    assert(red > 100);
 
     fp_setup_hint_render(b, FP_SETUP_LANG_EN, NULL, NULL);
     assert(memcmp(a, b, FP_FAULT_SCREEN_BYTES) != 0);

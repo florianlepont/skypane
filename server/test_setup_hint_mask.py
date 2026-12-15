@@ -16,6 +16,7 @@ import subprocess
 
 import pytest
 
+from server import panel_format as pf
 from server.plane.render import style
 from server.plane.render.giant import setup_screen
 
@@ -38,7 +39,8 @@ def _load_gen():
 @pytest.mark.parametrize("panel", sorted(PANELS))
 def test_hint_header_matches_generator_output(panel):
     gen = _load_gen()
-    for screen in ("setup-hint-fr", "setup-hint-en", "setup-icon"):
+    for screen in ("setup-hint-fr", "setup-hint-en", "setup-icon", "setup-back",
+                   "setup-back-ink", "setup-keys"):
         with open(gen._header_path(screen, panel), encoding="utf-8") as f:
             assert f.read() == gen.render_header_text(screen, panel), (
                 "regenerate with firmware/tools/gen_fault_screen.py --setup-all "
@@ -46,10 +48,10 @@ def test_hint_header_matches_generator_output(panel):
 
 
 @pytest.mark.parametrize("panel", sorted(PANELS))
-def test_hint_flat_canvas_has_two_colours(panel):
+def test_hint_flat_canvas_has_field_ink_and_a_red_ring(panel):
     canvas = setup_screen.build_setup_hint(PANELS[panel], flat=True, lang="en")
     used = {idx for _count, idx in canvas.getcolors()}
-    assert used == {style.DIMMED_FIELD_IDX, style.DIMMED_INK}
+    assert used == {style.DIMMED_FIELD_IDX, style.DIMMED_INK, pf.IDX_RED}
 
 
 @pytest.mark.parametrize("panel", sorted(PANELS))
@@ -70,10 +72,15 @@ def test_firmware_render_inks_where_the_server_does(tmp_path, panel):
     w, h = PANELS[panel]
     flat = setup_screen.build_setup_hint((w, h), flat=True)
     px = flat.load()
+    back_ink = setup_screen.part_canvas((w, h), "back_ink").load()
     row_bytes = w // 2
     for y in range(0, h, 3):
         for x in range(0, w, 3):
+            byte = data[y * row_bytes + x // 2]
+            nib = byte >> 4 if x % 2 == 0 else byte & 0x0F
             if px[x, y] == style.DIMMED_INK:
-                byte = data[y * row_bytes + x // 2]
-                nib = byte >> 4 if x % 2 == 0 else byte & 0x0F
                 assert nib == 0x1, (panel, x, y)
+            elif px[x, y] == pf.IDX_RED:
+                assert nib == 0x3, (panel, x, y)
+            elif back_ink[x, y] == style.DIMMED_INK:
+                assert nib == 0x0, (panel, x, y)

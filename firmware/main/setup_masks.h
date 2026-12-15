@@ -3,7 +3,9 @@
 /* The fixed parts of the Wi-Fi setup screens, one ink mask each, in the
  * frame's companion language: the Wi-Fi mark and the giant WI-FI title
  * (shared), the fallback block, the line under the QR code, the refused
- * screen's title (BAND) and line (RETRY), and the hint's line. Masks
+ * screen's title (BAND) and line (RETRY), the hint's line, and the
+ * hint's picture of the frame's back: its white (BACK) and black
+ * (BACK_INK) pixels and the red ring round the keys (KEYS). Masks
  * are generated together by firmware/tools/gen_fault_screen.py --setup-all
  * from server/plane/render/giant/setup_screen.py part_canvas(). Pure C11,
  * no ESP-IDF. */
@@ -26,6 +28,9 @@ typedef enum {
     FP_SETUP_PART_BAND,
     FP_SETUP_PART_RETRY,
     FP_SETUP_PART_HINT,
+    FP_SETUP_PART_BACK,
+    FP_SETUP_PART_BACK_INK,
+    FP_SETUP_PART_KEYS,
     FP_SETUP_PART_COUNT,
 } fp_setup_part_t;
 
@@ -37,3 +42,7 @@ const fp_hold_mask_t *fp_setup_mask(fp_setup_part_t part, fp_setup_lang_t lang);
  * under a 1 bit of `mask`, moved down by dy pixels; pixels past the panel
  * are skipped. */
 void fp_setup_mask_stamp(uint8_t *buf, const fp_hold_mask_t *mask, int dy);
+
+/* The same in the panel colour `nibble` (0x0 Black, 0x1 White, 0x3 Red). */
+void fp_setup_mask_stamp_ink(uint8_t *buf, const fp_hold_mask_t *mask, int dy,
+                             uint8_t nibble);
