@@ -13,7 +13,8 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 from companion.pages import (
-    welcome_email_page, wizard_look_page, wizard_name_page, wizard_ready_page)
+    welcome_email_page, wizard_look_page, wizard_name_page, wizard_place_page,
+    wizard_ready_page)
 
 START_ROUTE = "/start"
 EMAIL_ROUTE = START_ROUTE + "/address"
@@ -45,6 +46,8 @@ STEPS: tuple[Step, ...] = (
     # claimed through the email page.
     Step("email", EMAIL_ROUTE, welcome_email_page.STEP, lambda state: True),
     Step("name", wizard_name_page.NAME_ROUTE, wizard_name_page.STEP, _named),
+    Step("place", wizard_place_page.PLACE_ROUTE, wizard_place_page.STEP,
+         lambda state: "place" in state.chosen),
     Step("style", wizard_look_page.STYLE_ROUTE, wizard_look_page.STYLE_STEP,
          lambda state: "style" in state.chosen),
     Step("colour", wizard_look_page.COLOUR_ROUTE, wizard_look_page.COLOUR_STEP,

@@ -3,8 +3,8 @@
 """French strings for the getting-started wizard's pages. The source-side
 Messages are declared in companion/pages/wizard_shell.py and
 companion/pages/welcome_email_page.py and
-companion/pages/wizard_name_page.py, companion/pages/wizard_look_page.py and
-companion/pages/wizard_ready_page.py."""
+companion/pages/wizard_name_page.py, companion/pages/wizard_look_page.py,
+companion/pages/wizard_place_page.py and companion/pages/wizard_ready_page.py."""
 
 MESSAGES = {
     "wizard.step_of": "Étape %d sur %d",
@@ -51,4 +51,36 @@ MESSAGES = {
     "wizard.wait_row": "Mise à jour",
     "wizard.wait_after": "Votre première image s’affichera juste après.",
     "wizard.wait_alt": "Première image, après la mise à jour",
+    "wizard.place_title": "Quels avions afficher\u00a0?",
+    "wizard.place_near": "Ceux autour de moi",
+    "wizard.place_near_line": "Les avions qui survolent votre quartier.",
+    "wizard.place_airport": "Ceux d’un aéroport",
+    "wizard.place_airport_line": "Les décollages et les atterrissages.",
+    "wizard.near_title": "Où est le cadre\u00a0?",
+    "wizard.near_address": "Adresse",
+    "wizard.near_my_position": "Ma position actuelle",
+    "wizard.near_my_position_label": "votre position",
+    "wizard.near_searching": "Recherche…",
+    "wizard.near_none": "Aucune adresse trouvée en France.",
+    "wizard.near_failed": "La recherche n’est pas disponible pour le moment.",
+    "wizard.near_locate_failed": "Votre position n’est pas disponible.",
+    "wizard.near_no_script": "Sans scripts, saisissez les coordonnées du cadre.",
+    "wizard.near_latitude": "Latitude",
+    "wizard.near_longitude": "Longitude",
+    "wizard.radius_title": "Jusqu’où\u00a0?",
+    "wizard.radius_line": "Autour de %s.",
+    "wizard.radius_distance": "Distance",
+    "wizard.radius_km": "%d km",
+    "wizard.airport_title": "Quel aéroport\u00a0?",
+    "wizard.airport_label": "Aéroport",
+    "wizard.airport_search": "Chercher",
+    "wizard.airport_none": "Aucun aéroport trouvé.",
+    "wizard.runway_title": "Quelle piste\u00a0?",
+    "wizard.runway_line": "À %s.",
+    "wizard.runway_group": "Piste",
+    "wizard.place_continue": "Continuer",
+    "wizard.map_credit": "© OpenStreetMap",
+    "wizard.map_label": "Carte",
+    "wizard.place_unavailable": "Ça n’a pas marché. Réessayez dans un instant.",
+    "wizard.place_invalid": "Ce lieu ne peut pas être utilisé. Choisissez-en un autre.",
 }

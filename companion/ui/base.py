@@ -261,6 +261,9 @@ PLACE_SEARCH_SCRIPT_SRC = "/static/place-search.js"
 PLACE_START_SCRIPT_SRC = "/static/place-start.js"
 # Fills the airport list from the map's catalogue; runs before the list filter.
 PLACE_AIRPORT_LIST_SCRIPT_SRC = "/static/place-airport-list.js"
+# Must equal companion/static_files.py's WIZARD_PLACE_SCRIPT_ROUTE. The
+# wizard's place pages: address search, position, airport filter and maps.
+WIZARD_PLACE_SCRIPT_SRC = "/static/wizard-place.js"
 # Opens an airline's aircraft-type rows in the airline editor.
 AIRLINE_TYPES_SCRIPT_SRC = "/static/airline-types.js"
 # Asks for the pending airline-name suggestions in the airline editor.

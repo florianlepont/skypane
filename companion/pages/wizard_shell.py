@@ -27,10 +27,12 @@ _TEMPLATE = (
     "{refresh}"
     "<title>{title} - {site_title}</title>\n"
     '<link rel="stylesheet" href="/static/style.css">\n'
+    "{styles}"
     "{favicon_link}\n"
+    "{scripts}"
     "</head>\n"
     "<body>\n"
-    '<main class="wizard-shell">\n'
+    '<main class="wizard-shell{shell_class}">\n'
     "{chrome}\n"
     "{body}\n"
     "</main>\n"
@@ -72,11 +74,14 @@ def page_head_html(title, subtitle):
     ) % (layout.escape_html(title), layout.escape_html(subtitle))
 
 
-def document(title, body, step, ui_theme="auto", back_href=None, refresh_s=None):
+def document(title, body, step, ui_theme="auto", back_href=None, refresh_s=None,
+             scripts=(), styles=(), shell_class=""):
     """The whole wizard document for a page titled `title` (already
     translated) at step `step`, around `body` (already safe markup), with a
     Back link to `back_href` unless it is None; a page that waits on the
-    frame reloads itself every `refresh_s` seconds."""
+    frame reloads itself every `refresh_s` seconds. `scripts` and `styles`
+    are the page's own fixed static addresses, deferred scripts in order;
+    `shell_class` is one fixed modifier class of the page's column."""
     theme = ui_theme if ui_theme in layout.UI_THEME_CHOICES else "auto"
     return _TEMPLATE.format_map({
         "lang": layout.escape_html(prefs.current_lang()),
@@ -87,6 +92,11 @@ def document(title, body, step, ui_theme="auto", back_href=None, refresh_s=None)
         "title": layout.escape_html(title),
         "site_title": layout.escape_html(ui_base.SITE_TITLE),
         "favicon_link": ui_base.FAVICON_LINK_HTML,
+        "styles": "".join(
+            '<link rel="stylesheet" href="%s">\n' % layout.escape_html(href) for href in styles),
+        "scripts": "".join(
+            '<script src="%s" defer></script>\n' % layout.escape_html(src) for src in scripts),
+        "shell_class": " " + layout.escape_html(shell_class) if shell_class else "",
         "chrome": _chrome_html(step, back_href),
         "body": body,
     })

@@ -95,6 +95,7 @@ PLACE_CARD_SCRIPT_ROUTE = "/static/place-card.js"
 PLACE_SEARCH_SCRIPT_ROUTE = "/static/place-search.js"
 PLACE_START_SCRIPT_ROUTE = "/static/place-start.js"
 PLACE_AIRPORT_LIST_SCRIPT_ROUTE = "/static/place-airport-list.js"
+WIZARD_PLACE_SCRIPT_ROUTE = "/static/wizard-place.js"
 AIRLINE_TYPES_SCRIPT_ROUTE = "/static/airline-types.js"
 AIRLINE_SUGGEST_SCRIPT_ROUTE = "/static/airline-suggest.js"
 UPDATE_QUESTION_SCRIPT_ROUTE = "/static/update-question.js"
@@ -162,6 +163,7 @@ _PLACE_CARD_JS_PATH = os.path.join(STATIC_DIR, "place-card.js")
 _PLACE_SEARCH_JS_PATH = os.path.join(STATIC_DIR, "place-search.js")
 _PLACE_START_JS_PATH = os.path.join(STATIC_DIR, "place-start.js")
 _PLACE_AIRPORT_LIST_JS_PATH = os.path.join(STATIC_DIR, "place-airport-list.js")
+_WIZARD_PLACE_JS_PATH = os.path.join(STATIC_DIR, "wizard-place.js")
 _AIRLINE_TYPES_JS_PATH = os.path.join(STATIC_DIR, "airline-types.js")
 _AIRLINE_SUGGEST_JS_PATH = os.path.join(STATIC_DIR, "airline-suggest.js")
 _UPDATE_QUESTION_JS_PATH = os.path.join(STATIC_DIR, "update-question.js")
@@ -268,6 +270,8 @@ STATIC_ROUTES = {
         _PLACE_SEARCH_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     PLACE_START_SCRIPT_ROUTE: StaticAsset(
         _PLACE_START_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
+    WIZARD_PLACE_SCRIPT_ROUTE: StaticAsset(
+        _WIZARD_PLACE_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     PLACE_AIRPORT_LIST_SCRIPT_ROUTE: StaticAsset(
         _PLACE_AIRPORT_LIST_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     AIRLINE_TYPES_SCRIPT_ROUTE: StaticAsset(

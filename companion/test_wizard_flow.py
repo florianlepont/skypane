@@ -11,7 +11,7 @@ import urllib.parse
 import pytest
 
 from companion import welcome_email
-from companion.pages import wizard_look_page, wizard_name_page, wizard_shell
+from companion.pages import wizard_name_page, wizard_place_page, wizard_shell
 from companion.test_welcome_helpers import (
     INVITED, OTHER, english_and_fresh_throttles, owned_by, seed_rig, sign_in_and_claim,
     welcome_cookie)
@@ -94,10 +94,10 @@ def test_back_shows_the_email_page_signed_in_with_the_address_read_only(rig):
 def test_the_name_step_saves_the_names_and_the_wizard_moves_on(rig):
     session, device = _claimed(rig)
     status, headers, _b = _post_name(rig, session, " Camille ", "Martin")
-    assert status == 303 and headers["Location"] == wizard_look_page.STYLE_ROUTE
+    assert status == 303 and headers["Location"] == wizard_place_page.PLACE_ROUTE
     assert _names(rig) == ("Camille", "Martin")
     status, headers, _b = _get(rig, steps.START_ROUTE, session)
-    assert status == 303 and headers["Location"] == wizard_look_page.STYLE_ROUTE
+    assert status == 303 and headers["Location"] == wizard_place_page.PLACE_ROUTE
     assert wizard_state.is_open(_state_dir(rig, device))
     actions = [row[0] for row in rig.rows("SELECT action FROM audit_log")]
     assert "user.names" in actions
@@ -143,7 +143,7 @@ def test_names_already_on_the_account_skip_the_name_step(rig):
         conn.close()
     session, device = _claimed(rig)
     status, headers, _b = _get(rig, steps.START_ROUTE, session)
-    assert status == 303 and headers["Location"] == wizard_look_page.STYLE_ROUTE
+    assert status == 303 and headers["Location"] == wizard_place_page.PLACE_ROUTE
     assert wizard_state.is_open(_state_dir(rig, device))
 
 
