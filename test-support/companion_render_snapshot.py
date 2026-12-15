@@ -121,6 +121,8 @@ PAGE_REQUESTS = (
 _UNAUTH_GET_REQUESTS = (
     companion_app.LOGIN_ROUTE,
     "/welcome",
+    "/welcome/address",
+    "/welcome/claim",
     companion_app.STYLE_ROUTE,
     companion_app.SCRIPT_ROUTE,
     companion_app.NAV_SCRIPT_ROUTE,
@@ -194,6 +196,7 @@ _UNAUTH_POST_REQUESTS = (
     companion_app.LANG_ROUTE,
     companion_app.LOGOUT_ROUTE,
     "/account/name",
+    "/welcome/address",
     routes.SESSION_CHECK_ROUTE,
     airlines_page.RESOLVE_ROUTE,
     airlines_page.RENAME_ROUTE,

@@ -137,6 +137,7 @@ def test_a_successful_detection_post_redirect_keeps_the_default_policy(rig):
 # The welcome link from a frame answers with no-referrer: its address can
 # carry a claim token.
 WELCOME_PATH = "/welcome"
+WELCOME_PATHS = (WELCOME_PATH,)
 
 
 def _plain_get_paths():
@@ -146,7 +147,7 @@ def _plain_get_paths():
             continue
         if route.matcher.path in (
                 "/detection", PREPARE_PATH, RESET_PATH, "/api/export/battery-history",
-                *routes.EXPORT_EXTRA_ROUTES, WELCOME_PATH):
+                *routes.EXPORT_EXTRA_ROUTES, *WELCOME_PATHS):
             continue
         paths.append(route.matcher.path)
     return sorted(paths)

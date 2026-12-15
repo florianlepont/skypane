@@ -202,9 +202,10 @@ def new_token():
     return secrets.token_urlsafe(32)
 
 
-def authorize_url(cfg, state, nonce, challenge, prompt=None):
-    """The provider's authorize address. `prompt` is added only when given,
-    so the default flow's address is unchanged."""
+def authorize_url(cfg, state, nonce, challenge, prompt=None, login_hint=None):
+    """The provider's authorize address. `prompt` and `login_hint` (the
+    address to prefill) are added only when given, so the default flow's
+    address is unchanged."""
     params = {
         "response_type": "code",
         "client_id": cfg.client_id,
@@ -217,6 +218,8 @@ def authorize_url(cfg, state, nonce, challenge, prompt=None):
     }
     if prompt:
         params["prompt"] = prompt
+    if login_hint:
+        params["login_hint"] = login_hint
     query = urllib.parse.urlencode(params)
     return "%s/authorize?%s" % (cfg.base_url, query)
 
