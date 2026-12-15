@@ -85,10 +85,10 @@ def test_the_battery_page_keeps_its_own_back_link_only(fleet):
     assert 'class="fleet-back"' in page
 
 
-def test_the_pending_screen_says_the_frame_is_ready_to_pair_with_no_step_bar(fleet):
+def test_the_pending_screen_says_what_pairing_does_with_no_step_bar(fleet):
     page = _page(fleet, "?frame=" + fleet[1].pending_id)
-    panel = page[page.index('class="fleet-other"'):]
-    assert "Ready to pair" in panel
+    panel = page[page.index('class="fleet-other fleet-frame"'):]
+    assert "Choose its hardware and its owner." in panel
     for dead in ("console-wizard", "Step 3 of 4", "Step 3"):
         assert dead not in page
 
@@ -108,5 +108,5 @@ def test_the_pending_screen_is_in_french_with_no_step_count(fleet):
     status, _headers, body = fx.get(
         server, cookie + "; %s=fr" % auth.UI_LANG_COOKIE_NAME, "/fleet?frame=" + seed.pending_id)
     assert status == 200
-    assert "Prêt à être associé" in body
+    assert "Choisir son matériel et son propriétaire." in body
     assert "Étape" not in body and "console-wizard" not in body

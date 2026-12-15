@@ -194,7 +194,6 @@
   .dashboard-shell--console .btn,
   .dashboard-shell--console a.page-header__action,
   .dashboard-shell--console .fleet-prepare-button,
-  .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
   .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button,
   .dashboard-shell--console .fleet-split__main .fleet-icon-button {

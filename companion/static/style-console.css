@@ -600,7 +600,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-prepare-button,
   .dashboard-shell--console a.page-header__action,
-  .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action {
     height: var(--console-control-h);
     min-height: var(--console-control-h);
@@ -615,6 +614,13 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     min-height: var(--console-control-h);
     min-width: 10rem;
     padding: 0 var(--space-12);
+  }
+
+  /* The one action of a pending or retired frame is the page's primary button. */
+  .dashboard-shell--console .fleet-option--main .fleet-option__button {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
 
   /* The Screen window dialog has up to three buttons, and the French "Back to the type's window" is
@@ -1594,7 +1600,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main,
   .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-ids__value,
   .dashboard-shell--console .fleet-prepare-button,
-  .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
   .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button,
   .dashboard-shell--console .fleet-frame .fleet-step,
@@ -1613,7 +1618,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main::after,
   .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-ids__value::after,
   .dashboard-shell--console .fleet-prepare-button::after,
-  .dashboard-shell--console .fleet-other a.fleet-action-button::after,
   .dashboard-shell--console .fleet-frame a.row-action::after,
   .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button::after,
   .dashboard-shell--console .fleet-frame .fleet-step::after,

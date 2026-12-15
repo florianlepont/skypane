@@ -106,7 +106,7 @@ def test_a_plain_user_and_a_signed_out_visitor_cannot_open_the_page(rig):
 def test_the_pending_frame_card_links_to_the_page(rig):
     server, fleet, cookie = rig
     page = fx.get(server, cookie, "/fleet?frame=%s" % fleet.pending)[2]
-    card = page[page.index('class="fleet-other"'):]
+    card = page[page.index('class="fleet-other fleet-frame"'):]
 
     assert 'href="%s%s"' % (PAIR, fleet.pending) in card
     assert 'href="/pair-frame"' not in card

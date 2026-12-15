@@ -143,7 +143,7 @@ def test_the_retired_pages_action_and_the_list_text_have_readable_ink(
             " return [css(mixed), css(solid)]; }")
         assert contrast_ratio(_css_hex(ink), _css_hex(fill)) >= WCAG_AA_NORMAL_TEXT
         page.locator("#fleet-list-retired").locator("xpath=..").locator("a").first.click()
-        button = page.locator(".fleet-other a.fleet-action-button")
+        button = page.locator(".fleet-other .fleet-option--main .fleet-option__button")
         button.wait_for(state="visible")
         page.wait_for_function(_SETTLED)
         ink = button.evaluate("el => getComputedStyle(el).color")
