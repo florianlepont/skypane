@@ -50,6 +50,12 @@ def admin_cookie(server):
     return _seed_session(server.state_dir, "admin")
 
 
+def _frame_dialogs(tree):
+    """The dialogs of a page other than the Account page's own "Your name"
+    dialog: a frame's dialogs never sit on the Account page."""
+    return [d for d in tree.select("dialog") if d.attrs.get("id") != "dlg-account-name"]
+
+
 def _get(server, path, cookie=None):
     status, headers, body = http_request(server.url(path), cookie=cookie)
     return status, headers, body.decode("utf-8", "replace")
@@ -216,7 +222,8 @@ def _hrefs(body):
 def _is_allowed_user_target(target):
     return (
         target in (
-            "/account", "/logout", "/pair-frame", "/ui-theme", "/ui-lang", "/credits")
+            "/account", "/account/name", "/logout", "/pair-frame", "/ui-theme", "/ui-lang",
+            "/credits")
         or target.startswith("/static/")
         or target == "/favicon.ico"
         or target.startswith("#"))
@@ -338,7 +345,7 @@ def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_a_settings_
     assert gear.text() == ""
     assert gear.select_one("svg use").attrs["href"] == "#icon-settings"
     assert not attic.select(".row__chevron")
-    assert not parse_html(body).select("dialog")
+    assert not _frame_dialogs(parse_html(body))
     for banned in ("Last contact", "Battery", "%"):
         assert banned not in card.text()
 
@@ -351,7 +358,7 @@ def test_the_page_never_shows_another_users_frame_or_internals(fleet_server):
         assert secret not in body
     other_body = _get(server, "/account", cookies["other"])[2]
     assert second not in other_body and seeded.owner_device not in other_body
-    assert "frame-settings" in body and "dlg-" not in body
+    assert "frame-settings" in body and not _frame_dialogs(parse_html(body))
 
 
 def test_an_admin_sees_only_the_frames_they_own_on_the_account_page(fleet_server):
@@ -445,7 +452,7 @@ def test_a_co_manager_gets_the_same_gear_and_the_server_refuses_them_access_chan
         "Frame settings: Attic"]
     assert not attic.select("a[data-modal-open]")
     assert "Shared by owner@example.test" in attic.text()
-    assert not tree.select("dialog")
+    assert not _frame_dialogs(tree)
     form = with_csrf(cookies["other"], {"email": "admin@example.com", "return_to": "/account"})
     status, _headers, _body = http_request(
         server.url("/devices/%s/co-managers/add" % second), method="POST",

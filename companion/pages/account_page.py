@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from companion import build_info, frame_status, i18n, layout, prefs
 from companion.ui import components as ui_components, groups as ui_groups, shell as ui_shell
-from companion.pages import co_managers_card, pair_frame_page
+from companion.pages import account_name_page, co_managers_card, pair_frame_page
 
 ACCOUNT_TITLE = i18n.msg("account.account", "Account")
 ACCOUNT_PURPOSE = i18n.msg(
@@ -55,9 +55,11 @@ ROLE_ADMIN = "admin"
 
 class Identity(NamedTuple):
     """What the page shows about the signed-in person: the email, the
-    role ("user" or "admin")."""
+    role ("user" or "admin") and the stored (first, last) names, None when
+    the person has no account row to keep them in (no Name row then)."""
     email: str
     role: str
+    names: tuple[str, str] | None = None
 
 
 class FrameSummary(NamedTuple):
@@ -199,8 +201,13 @@ def render(identity, ui_theme="auto", frames=(), now=None):
     own `FrameSummary` values). `now` (epoch seconds) dates the last-seen
     words."""
     frames = tuple(frames)
+    name_row = dialog = ""
+    if identity.names is not None:
+        name_row = account_name_page.row_html(*identity.names)
+        dialog = account_name_page.dialog_html(*identity.names)
     identity_html = (
-        _value_row(_EMAIL_TEXT, identity.email)
+        name_row
+        + _value_row(_EMAIL_TEXT, identity.email)
         + _role_row(identity, frames))
     resolved_theme = ui_theme if ui_theme in layout.UI_THEME_CHOICES else "auto"
     preferences_html = (
@@ -229,4 +236,5 @@ def render(identity, ui_theme="auto", frames=(), now=None):
             preferences_html, label=i18n.t(_PREFERENCES_TEXT), label_id="account-preferences")
         + about_html
         + sign_out_html
-        + _build_line_html())
+        + _build_line_html()
+        + dialog)
