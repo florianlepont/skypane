@@ -113,6 +113,20 @@ static void second_profile_frame_size_and_guard_agree(void)
 }
 #endif
 
+/* A screen someone waits in front of skips the spacing once, never a
+ * running blit, and the next draw is spaced again. */
+static void a_waited_for_screen_skips_the_spacing_once(void)
+{
+    uint32_t wait = 99;
+    fp_panel_guard_skip_spacing_once();
+    assert(fp_panel_guard_plan(57, false, 90, &wait) == FP_PANEL_DRAW_NOW);
+    assert(wait == 0);
+    assert(fp_panel_guard_plan(57, false, 90, &wait) == FP_PANEL_DRAW_AFTER_WAIT);
+    fp_panel_guard_skip_spacing_once();
+    assert(fp_panel_guard_plan(57, true, 90, &wait) == FP_PANEL_DRAW_BUSY);
+    assert(fp_panel_guard_plan(57, false, 90, &wait) == FP_PANEL_DRAW_AFTER_WAIT);
+}
+
 int main(void)
 {
     plan_now_when_the_guard_is_clear();
@@ -122,6 +136,7 @@ int main(void)
     awake_time_counts_down_and_saturates();
     only_a_timer_wake_may_claim_the_planned_sleep();
     presses_cannot_walk_the_guard_down();
+    a_waited_for_screen_skips_the_spacing_once();
 #ifdef CONFIG_FP_PANEL_7IN3E
     second_profile_frame_size_and_guard_agree();
 #endif

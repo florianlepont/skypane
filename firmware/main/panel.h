@@ -16,14 +16,6 @@
  * caller must NOT record the hash, so the next wake redraws. */
 esp_err_t fp_panel_draw(const uint8_t *buf);
 
-/* The same blit without waiting out the refresh spacing, for a screen a
- * person is standing in front of waiting for (the Wi-Fi setup screen
- * opened with a key or from the site). The spacing is this project's own
- * margin, not a panel limit (Kconfig FP_MIN_REFRESH_SPACING_S); a blit
- * still never starts over a running one, and the spacing restarts after
- * it. */
-esp_err_t fp_panel_draw_now(const uint8_t *buf);
-
 /* Deep-sleep-safe refresh spacing. esp_timer restarts on every boot, so the
  * retained guard stores a duration, never a cross-boot esp_timer timestamp. */
 void fp_panel_on_boot(void);

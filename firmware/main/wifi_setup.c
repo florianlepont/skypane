@@ -31,6 +31,7 @@
 #include "nvs_schema.h"
 #include "nvs_util.h"
 #include "panel.h"
+#include "panel_guard.h"
 #include "setup_hint.h"
 #include "setup_portal.h"
 #include "setup_prefs.h"
@@ -115,6 +116,12 @@ static bool make_secrets(char suffix[5], char pass[9])
     return ok && fp_setup_ssid_suffix_valid(suffix);
 }
 
+static esp_err_t draw_without_spacing(const uint8_t *buf)
+{
+    fp_panel_guard_skip_spacing_once();
+    return fp_panel_draw(buf);
+}
+
 /* Radio off, panel on, then off again: the two are never powered
  * together. Someone is waiting in front of the frame for this screen, so
  * it skips the refresh spacing. The sentinel hash makes the first healthy poll redraw the
@@ -133,7 +140,7 @@ static bool draw_screen(const char *suffix, const char *pass)
         .window = fp_setup_prefs_window(),
     };
     bool ok = fp_setup_screen_render(buf, &screen, suffix, pass, fp_wake_feed);
-    esp_err_t err = ok ? fp_panel_draw_now(buf) : ESP_ERR_INVALID_ARG;
+    esp_err_t err = ok ? draw_without_spacing(buf) : ESP_ERR_INVALID_ARG;
     wipe(buf, FP_FAULT_SCREEN_BYTES); /* the passphrase is drawn in it */
     heap_caps_free(buf);
     if (err != ESP_OK) {

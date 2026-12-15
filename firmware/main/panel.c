@@ -66,11 +66,11 @@ void fp_panel_before_sleep(uint32_t planned_sleep_s)
     s_planned_sleep_s = planned_sleep_s;
 }
 
-static esp_err_t draw(const uint8_t *buf, bool spaced)
+esp_err_t fp_panel_draw(const uint8_t *buf)
 {
     uint32_t wait_s = 0;
     fp_panel_draw_plan_t plan = fp_panel_guard_plan(
-        spaced ? fp_panel_wait_seconds() : 0, s_drawing,
+        fp_panel_wait_seconds(), s_drawing,
         CONFIG_FP_MAX_GUARD_WAIT_S, &wait_s);
 
     if (plan == FP_PANEL_DRAW_BUSY) {
@@ -111,14 +111,4 @@ static esp_err_t draw(const uint8_t *buf, bool spaced)
         s_guard_boot_us = esp_timer_get_time();
     }
     return err;
-}
-
-esp_err_t fp_panel_draw(const uint8_t *buf)
-{
-    return draw(buf, true);
-}
-
-esp_err_t fp_panel_draw_now(const uint8_t *buf)
-{
-    return draw(buf, false);
 }
