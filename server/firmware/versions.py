@@ -64,8 +64,11 @@ def parse_version(text: object) -> tuple[int, int, int] | None:
 # version named here (bench builds of the same number included).
 # wifi_setup: the frame opens its own access point and setup page, and
 # answers the display response's `wifi_setup` request.
+# setup_panel: the frame draws its setup screens in the language and
+# visible window of the display response's `panel` object.
 CAPABILITIES = {
     "wifi_setup": "fw-v1.2.6",
+    "setup_panel": "fw-v1.2.7",
 }
 
 

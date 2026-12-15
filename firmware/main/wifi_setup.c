@@ -25,6 +25,7 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
+#include "diag_state.h"
 #include "dns_server.h"
 #include "fault_screen.h"
 #include "nvs_schema.h"
@@ -32,6 +33,7 @@
 #include "panel.h"
 #include "setup_hint.h"
 #include "setup_portal.h"
+#include "setup_prefs.h"
 #include "setup_screen.h"
 #include "wake_deadline.h"
 #include "wake_guard.h"
@@ -125,7 +127,12 @@ static bool draw_screen(const char *suffix, const char *pass)
         ESP_LOGW(TAG, "setup screen skipped: no PSRAM");
         return false;
     }
-    bool ok = fp_setup_screen_render(buf, suffix, pass, fp_wake_feed);
+    fp_setup_screen_t screen = {
+        .lang = fp_setup_prefs_lang(),
+        .failed = fp_diag_wifi_refused_pending(),
+        .window = fp_setup_prefs_window(),
+    };
+    bool ok = fp_setup_screen_render(buf, &screen, suffix, pass, fp_wake_feed);
     esp_err_t err = ok ? fp_panel_draw_now(buf) : ESP_ERR_INVALID_ARG;
     wipe(buf, FP_FAULT_SCREEN_BYTES); /* the passphrase is drawn in it */
     heap_caps_free(buf);
@@ -148,7 +155,8 @@ static void draw_hint(void)
         ESP_LOGW(TAG, "setup hint skipped: no PSRAM");
         return;
     }
-    fp_setup_hint_render(buf, fp_wake_feed);
+    fp_setup_window_t window = fp_setup_prefs_window();
+    fp_setup_hint_render(buf, fp_setup_prefs_lang(), &window, fp_wake_feed);
     esp_err_t err = fp_panel_draw(buf);
     heap_caps_free(buf);
     if (err == ESP_OK) {

@@ -85,3 +85,42 @@ def test_a_report_without_setup_keys_changes_nothing(tmp_path):
         assert not os.path.exists(os.path.join(harness.frame_dir, wifi_setup_result.FILE_NAME))
     finally:
         harness.stop()
+
+
+def _panel(harness, version):
+    headers = {**harness.auth_headers(), "X-Fw-Version": version}
+    status, _, body = ota.http_request(
+        harness.base_url() + "/device/v1/display", method="GET", headers=headers)
+    assert status == 200, status
+    return json.loads(body.decode()).get("panel")
+
+
+def test_the_setup_screens_language_goes_only_to_a_firmware_that_draws_it(tmp_path):
+    harness = ota.Harness(str(tmp_path))
+    try:
+        harness.start()
+        assert _panel(harness, CAPABLE) is None
+        panel_version = versions.CAPABILITIES["setup_panel"]
+        assert _panel(harness, panel_version) == {"lang": "fr"}
+        wifi_setup_request.request(harness.frame_dir, "owner@example.test", lang="en")
+        assert _panel(harness, panel_version) == {"lang": "en"}
+        assert _panel(harness, panel_version) == {"lang": "en"}
+    finally:
+        harness.stop()
+
+
+def test_the_window_is_the_frames_drawn_window(tmp_path, monkeypatch):
+    import types
+
+    import byos_calibration
+    import byos_server
+
+    from server import hardware
+    ee04 = hardware.REGISTRY["seeed-ee04-7in3-spectra6"]
+    monkeypatch.setattr(byos_calibration, "drawn_profile", lambda *_a: ee04)
+    ctx = types.SimpleNamespace(state_dir=str(tmp_path), mac="aa:bb:cc:dd:ee:ff")
+    win = ee04.visible_window
+    assert byos_server._panel_prefs(str(tmp_path), ctx, ee04.key) == {
+        "lang": "fr", "window": [win.x, win.y, win.width, win.height]}
+    monkeypatch.setattr(byos_calibration, "drawn_profile", lambda *_a: None)
+    assert byos_server._panel_prefs(str(tmp_path), ctx, None) == {"lang": "fr"}

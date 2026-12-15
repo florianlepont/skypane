@@ -139,7 +139,10 @@ time by `firmware/main/panel_driver.h`.
    next (the server, not the device, decides the wake cadence), the LED
    preference, an optional `firmware` offer and, once, `"wifi_setup": true`
    when someone asked the frame to open its setup page and its firmware can
-   (`server/firmware/versions.py` `CAPABILITIES`). The request carries the
+   (`server/firmware/versions.py` `CAPABILITIES`), and for a firmware that
+   draws them, a `panel` object with the language and visible window of the
+   setup screens the frame draws by itself (kept in NVS by
+   `firmware/main/setup_prefs.c`). The request carries the
    battery reading, the previous wake's timing record (`X-Wake-Stats`), the
    hardware type, and any pending OTA outcome (`X-Ota-Result`). A second,
    separate health header, `X-Diag`, is meant to carry counters and codes only:

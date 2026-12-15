@@ -62,6 +62,14 @@
  * erased after a check-in the server answered with 200. */
 #define FP_NVS_WIFI_REFUSED "wifi_refused"
 
+/* How the frame draws its own setup screens, as the server last said in a
+ * display response (setup_prefs.h): the companion language, a u8 (0
+ * French, 1 English), and the visible window, an 8-byte blob of four
+ * little-endian u16 (x, y, w, h). Absent until the server sends them:
+ * French and the type's default window. */
+#define FP_NVS_PANEL_LANG "panel_lang"
+#define FP_NVS_PANEL_WINDOW "panel_win"
+
 /* The failed-wake ring sent as X-Diag fw: a versioned, CRC-checked blob
  * (diag_ring.c), written on a failed wake and erased after a check-in the
  * server accepted. In NVS, not RTC memory, because it must outlive a power

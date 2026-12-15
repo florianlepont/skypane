@@ -2,8 +2,8 @@
 """The setup hint screen (the one left after a setup window closed with no
 network saved) agrees between the server and the firmware, on both panels:
 
-- the committed `firmware/main/setup_hint_mask*.h` are byte-for-byte what
-  `firmware/tools/gen_fault_screen.py --screen setup-hint` writes now
+- the committed hint masks are byte-for-byte what
+  `firmware/tools/gen_fault_screen.py --setup-all` writes now
   (regenerate in the CI container, python:3.14 with libraqm, never by hand);
 - the flat canvas the mask is cut from holds two colours only;
 - the firmware render, compiled on the host, has white exactly where the
@@ -38,15 +38,16 @@ def _load_gen():
 @pytest.mark.parametrize("panel", sorted(PANELS))
 def test_hint_header_matches_generator_output(panel):
     gen = _load_gen()
-    with open(gen._header_path("setup-hint", panel), encoding="utf-8") as f:
-        assert f.read() == gen.render_header_text("setup-hint", panel), (
-            "regenerate with firmware/tools/gen_fault_screen.py --screen setup-hint "
-            "--panel %s in the CI container" % panel)
+    for screen in ("setup-hint-fr", "setup-hint-en", "setup-icon"):
+        with open(gen._header_path(screen, panel), encoding="utf-8") as f:
+            assert f.read() == gen.render_header_text(screen, panel), (
+                "regenerate with firmware/tools/gen_fault_screen.py --setup-all "
+                "in the CI container (%s, %s)" % (screen, panel))
 
 
 @pytest.mark.parametrize("panel", sorted(PANELS))
 def test_hint_flat_canvas_has_two_colours(panel):
-    canvas = setup_screen.build_setup_hint(PANELS[panel], flat=True)
+    canvas = setup_screen.build_setup_hint(PANELS[panel], flat=True, lang="en")
     used = {idx for _count, idx in canvas.getcolors()}
     assert used == {style.DIMMED_FIELD_IDX, style.DIMMED_INK}
 
@@ -60,7 +61,8 @@ def test_firmware_render_inks_where_the_server_does(tmp_path, panel):
     subprocess.run(
         [cc, "-Wall", "-Wextra", "-Werror", "-std=c11", *defines,
          os.path.join(FW_MAIN, "setup_hint.c"), os.path.join(FW_MAIN, "hold_screen.c"),
-         os.path.join(FW_MAIN, "fault_screen.c"), TEST_C, "-o", str(exe)],
+         os.path.join(FW_MAIN, "fault_screen.c"), os.path.join(FW_MAIN, "setup_masks.c"),
+         os.path.join(FW_MAIN, "setup_window.c"), TEST_C, "-o", str(exe)],
         check=True)
     out = tmp_path / ("hint_" + panel + ".bin")
     subprocess.run([str(exe), "--dump", str(out)], check=True)

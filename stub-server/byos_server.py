@@ -105,7 +105,7 @@ from server import (
     history_db, image_container, state_store, update_settings, wifi_band,
     wifi_setup_request, wifi_setup_result,
 )
-from server.firmware import offer_policy
+from server.firmware import offer_policy, versions
 from server.firmware import registry as firmware_registry
 from server.pairing import code as pairing_code
 from server.pairing import image as pairing_image
@@ -548,6 +548,26 @@ def _wifi_setup_band(root_state_dir, ctx, headers, hardware_type, image, mode):
         return wifi_band.apply(image, profile, kind, result.lang), result
     except (ValueError, OSError):
         return image, None
+
+
+SETUP_PANEL_CAPABILITY = "setup_panel"
+
+
+def _panel_prefs(root_state_dir, ctx, hardware_type):
+    """The display answer's `panel` object: the language and visible
+    window a frame draws its own Wi-Fi setup screens with. The language is
+    the one of whoever asked for the pending or last Change Wi-Fi (French
+    when nobody did); the window is the frame's calibrated one, or its
+    type's, and absent for a type drawn on the whole panel."""
+    pending = wifi_setup_request.read(ctx.state_dir)
+    lang = pending.lang if pending is not None else wifi_setup_request.handed_lang(
+        ctx.state_dir)
+    panel: dict[str, object] = {"lang": lang}
+    profile = byos_calibration.drawn_profile(root_state_dir, ctx.mac, hardware_type)
+    window = profile.visible_window if profile is not None else None
+    if window is not None:
+        panel["window"] = [window.x, window.y, window.width, window.height]
+    return panel
 
 
 def _schedule_rules(registry, entry, battery_low_active, base_url):
@@ -1242,11 +1262,15 @@ class Handler(BaseHTTPRequestHandler):
             # device_config.json (server/device_config.py).
             "led_enabled": read_led_enabled(ctx.state_dir),
         }
+        fw_version = parse_fw_version_header(self.headers.get("X-Fw-Version"))
+        # Only for a firmware that draws its setup screens from it, so older
+        # firmware sees the answer it always did.
+        if versions.has_capability(fw_version, SETUP_PANEL_CAPABILITY):
+            body["panel"] = _panel_prefs(self.args.state_dir, ctx, resolved)
         # The site's "Change Wi-Fi" request, sent once and only to a
         # firmware that can open its setup page; the key is absent
         # otherwise, so older firmware sees the answer it always did.
-        if wifi_setup_request.take(
-                ctx.state_dir, parse_fw_version_header(self.headers.get("X-Fw-Version"))):
+        if wifi_setup_request.take(ctx.state_dir, fw_version):
             body["wifi_setup"] = True
         if banded is not None:
             wifi_setup_result.mark_banded(ctx.state_dir, banded)

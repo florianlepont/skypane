@@ -149,6 +149,11 @@ static int load_wifi_refused(void)
     return err == ESP_OK ? reason : -1;
 }
 
+bool fp_diag_wifi_refused_pending(void)
+{
+    return load_wifi_refused() >= 0;
+}
+
 void fp_diag_snapshot(fp_diag_t *d)
 {
     static fp_diag_ring_t ring; /* the snapshot points into it */

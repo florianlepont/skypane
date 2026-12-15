@@ -47,6 +47,10 @@ void fp_diag_note_panel_fault(esp_err_t err);
  * for the next report (one write, overwrites an older one). */
 void fp_diag_note_wifi_refused(int reason);
 
+/* True while a refusal waits to be reported: the frame has not reached
+ * the server since, so its next setup screen says the password was wrong. */
+bool fp_diag_wifi_refused_pending(void);
+
 /* Fills a snapshot for this wake's X-Diag header. */
 void fp_diag_snapshot(fp_diag_t *d);
 
