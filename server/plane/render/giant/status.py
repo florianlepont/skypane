@@ -70,7 +70,7 @@ _GIANT_MAX_FRACTION = 330 / 1200  # of the canvas width, portrait
 _LANDSCAPE_GIANT_FRACTION = 0.30
 # Cap height reference: lines are placed by the ink top of this letter, so
 # an accent above a capital never pushes its line down.
-_CAP_REFERENCE = "H"
+CAP_REFERENCE = "H"
 
 
 @dataclass(frozen=True)
@@ -109,7 +109,7 @@ def _geometry(size: Size) -> _Geometry:
         body_y=body_y, body_px=body_px, body_step=step)
 
 
-def _ink_box(font: ImageFont.FreeTypeFont, line: str) -> Tuple[int, int, int, int]:
+def ink_box(font: ImageFont.FreeTypeFont, line: str) -> Tuple[int, int, int, int]:
     """Ink bounding box of `line` relative to its draw origin; unlike
     `font.getbbox` it includes the left side bearing."""
     mask, (off_x, off_y) = font.getmask2(line)
@@ -118,11 +118,11 @@ def _ink_box(font: ImageFont.FreeTypeFont, line: str) -> Tuple[int, int, int, in
 
 
 def _ink_width(font: ImageFont.FreeTypeFont, line: str) -> int:
-    box = _ink_box(font, line)
+    box = ink_box(font, line)
     return box[2] - box[0]
 
 
-def _fit_anton(line: str, max_px: int, width: int) -> ImageFont.FreeTypeFont:
+def fit_anton(line: str, max_px: int, width: int) -> ImageFont.FreeTypeFont:
     """Anton at the largest size up to `max_px` whose `line` fits `width`."""
     px = max(1, max_px)
     font = fonts.anton(px)
@@ -153,20 +153,20 @@ def _paint_text(canvas: Image.Image, geom: _Geometry, size: Size, lines: Tuple[s
     """Giant lines and body, flush left at the margin. Portrait stacks the
     lines at one shared size (the largest every line fits); landscape joins
     them on one line across the width. Lines sit on the cap height of
-    `_CAP_REFERENCE`, so accents rise above it instead of moving the line."""
+    `CAP_REFERENCE`, so accents rise above it instead of moving the line."""
     draw = ImageDraw.Draw(canvas)
     width = size[0] - 2 * geom.margin
     if size[0] > size[1]:
         lines = (" ".join(lines),)
-        font = _fit_anton(lines[0], geom.giant_max_px, width)
+        font = fit_anton(lines[0], geom.giant_max_px, width)
         slot = 0.0
     else:
         slot = (geom.giant_bottom - geom.giant_top) / 2
         max_px = min(geom.giant_max_px, round(slot * _LINE_FILL))
-        font = fonts.anton(min(int(_fit_anton(line, max_px, width).size) for line in lines))
-    cap_top = _ink_box(font, _CAP_REFERENCE)[1]
+        font = fonts.anton(min(int(fit_anton(line, max_px, width).size) for line in lines))
+    cap_top = ink_box(font, CAP_REFERENCE)[1]
     for i, line in enumerate(lines):
-        draw.text((geom.margin - _ink_box(font, line)[0], round(geom.giant_top + slot * i) - cap_top),
+        draw.text((geom.margin - ink_box(font, line)[0], round(geom.giant_top + slot * i) - cap_top),
                   line, font=font, fill=ink)
     body_font = fonts.inter_bold(geom.body_px)
     for i, line in enumerate(body):
