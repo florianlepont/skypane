@@ -204,7 +204,7 @@ def test_companion_log_drops_callback_query_values():
     assert "format filter {" in lines
     assert "wrap json" in lines
     assert "request>uri query {" in lines
-    for key in ("code", "state", "error_description", "t", "login_hint"):
+    for key in ("code", "state", "error_description", "t", "c", "login_hint"):
         assert "delete " + key in lines, key
     assert "resp_headers>Location delete" in lines
     assert "format json" not in lines
