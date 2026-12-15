@@ -376,6 +376,7 @@ _ACTION_KEYS = (
     ("POST", Exact(update_settings_page.CANCEL_ROUTE)),
     ("POST", Exact(wifi_change.card.ROUTE)),
     ("POST", Exact(wifi_change.card.CANCEL_ROUTE)),
+    ("POST", Exact(wifi_change.card.ACK_ROUTE)),
 )
 
 # The routes that act on a single device.

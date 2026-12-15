@@ -442,7 +442,7 @@ def text_field_html(field_id, name, label, value="", help_text="", error_html=""
         escape_html(name), escape_html(value), input_attrs, error_html, help_html)
 
 
-PILL_TONES = ("ok", "info", "warn")
+PILL_TONES = ("ok", "info", "warn", "error")
 
 
 def pill_html(text, tone=None, extra_class="", dot_class="", attrs=""):

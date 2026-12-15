@@ -757,6 +757,12 @@ ICON_IDS = ICON_IDS + (
     "icon-settings",
 )
 
+# The Wi-Fi mark of a frame's Wi-Fi rows (the same mark as the frame's own
+# Wi-Fi screens and band).
+ICON_IDS = ICON_IDS + (
+    "icon-wireless",
+)
+
 # The brand mark's geometry on a 32x32 box, shared by the `icon-logo` sprite
 # symbol and the login page's inline copy (login_shell() carries no sprite).
 # Ink is currentColor; the flick carries LOGO_ACCENT_CLASS, which
@@ -969,6 +975,12 @@ ICON_DEFS_HTML = (
     '<circle cx="10" cy="10" r="1.7"/>'
     '<path d="M6.5 6.5a5 5 0 0 0 0 7M13.5 6.5a5 5 0 0 1 0 7'
     'M4.1 4.1a8.3 8.3 0 0 0 0 11.8M15.9 4.1a8.3 8.3 0 0 1 0 11.8"/>'
+    "</symbol>"
+    '<symbol id="icon-wireless" viewBox="0 0 20 20" fill="none" '
+    'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M2.2 7.6a11.4 11.4 0 0 1 15.6 0M4.9 10.6a7.6 7.6 0 0 1 10.2 0'
+    'M7.6 13.6a3.8 3.8 0 0 1 4.8 0"/>'
+    '<circle cx="10" cy="16.4" r="1" fill="currentColor" stroke="none"/>'
     "</symbol>"
     '<symbol id="icon-cloud-upload" viewBox="0 0 20 20" fill="none" '
     'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'

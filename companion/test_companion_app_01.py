@@ -500,13 +500,14 @@ def test_icon_sprite_integrity():
     # the foreign-frame marker's glyphs), then to 62 (icon-spark, the Airlines
     # editor's Suggestion tag), then to 65 (icon-picture-add and icon-picture-edit, the
     # airline editor's icon-only add and change picture buttons), then to 66
-    # (icon-settings, a frame row's Frame settings button).
-    assert len(layout.ICON_IDS) == 66
-    assert len(set(layout.ICON_IDS)) == 66, "expected ICON_IDS to have no duplicates"
+    # (icon-settings, a frame row's Frame settings button), then to 67
+    # (icon-wireless, the Wi-Fi rows' mark).
+    assert len(layout.ICON_IDS) == 67
+    assert len(set(layout.ICON_IDS)) == 67, "expected ICON_IDS to have no duplicates"
     symbol_ids = re.findall(r'<symbol[^>]*id="([^"]+)"', layout.ICON_DEFS_HTML)
     assert sorted(symbol_ids) == sorted(layout.ICON_IDS), (
         "sprite symbol ids %r do not match ICON_IDS %r" % (symbol_ids, layout.ICON_IDS))
-    assert layout.ICON_DEFS_HTML.count("<symbol") == 66
+    assert layout.ICON_DEFS_HTML.count("<symbol") == 67
     assert 'stroke="currentColor"' in layout.ICON_DEFS_HTML
     assert 'fill="#' not in layout.ICON_DEFS_HTML, "a hard-coded hex fill would defeat the per-status tint"
 
@@ -549,7 +550,7 @@ def test_page_shell_emits_sprite_once_no_inline_styles():
     # (icon-more). : 22 -> 23 (icon-gear). : 23 -> 24 (icon-nav-update).
     # 24 -> 26 (icon-warning, icon-chevron-right). 26 -> 34 (the toasts).
     # 34 -> 36 (icon-pencil, icon-plus).
-    assert doc.count("<symbol") == 66
+    assert doc.count("<symbol") == 67
     assert doc.index("icon-defs") < doc.index("dashboard-shell"), (
         "expected the sprite to precede the dashboard-shell div")
     assert ' style="' not in doc, "page_shell() must emit no inline styles"

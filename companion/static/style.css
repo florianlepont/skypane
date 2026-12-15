@@ -1979,6 +1979,12 @@ select.visually-hidden {
   background: color-mix(in srgb, var(--color-status-warn) 18%, var(--color-dominant));
 }
 
+.banner__pill--error {
+  border-color: transparent;
+  color: color-mix(in srgb, var(--color-status-error) 75%, var(--color-text));
+  background: color-mix(in srgb, var(--color-status-error) 16%, var(--color-dominant));
+}
+
 /* [hidden]-vs-author-display collision (recurring in this file): an
  * author display: inline-flex always beats the UA [hidden] rule
  * regardless of source order. display: none, not visibility: hidden

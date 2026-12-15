@@ -3111,6 +3111,39 @@ a.row-action {
   text-align: center;
 }
 
+/* A refused network: its title in the error colour. */
+.wifi-change__refused {
+  color: var(--color-status-error);
+}
+
+/* The Console's Change Wi-Fi row after a setup: a pill after the name, a refused one in
+ * the error colour with its Wi-Fi reason on a line of its own. */
+.wifi-change__pill {
+  display: inline-block;
+  margin-inline-start: var(--space-xs);
+}
+
+.wifi-change-option--refused > .row__main .row__label {
+  color: var(--color-status-error);
+}
+
+.wifi-change__reason {
+  display: block;
+  font-size: var(--font-caption-size);
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
+/* On a phone a refused row retries when tapped; its Got it is the row below. */
+@media screen and (max-width: 959.98px) {
+  .fleet-frame .wifi-change-option--refused .wifi-change__actions {
+    display: contents;
+  }
+
+  .fleet-frame .wifi-change-option--refused form:has(.wifi-change__ack-button) {
+    display: none;
+  }
+}
+
 .group .co-manager__email {
   overflow-wrap: anywhere;
 }

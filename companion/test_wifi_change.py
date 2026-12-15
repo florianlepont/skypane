@@ -14,13 +14,14 @@ import pytest
 import fleet_console_support as fx
 import update_settings_support as uss
 
-from server import fleet_db, history_db, wifi_setup_request
+from server import fleet_db, history_db, wifi_setup_request, wifi_setup_result
 
 PAGE = "/frame-settings"
 ASK = "/wifi-change"
 CANCEL = "/wifi-change/cancel"
 CAPABLE = "fw-v1.3.0"
 SENT = "?flash=wifi_change_requested"
+ACK = "/wifi-change/ack"
 
 
 @pytest.fixture
@@ -168,12 +169,12 @@ def test_the_request_file_holds_no_network_detail(rig):
     rig.post("owner", rig.path(ASK), {"ssid": "Home", "password": "hunter22"})
     with open(os.path.join(rig.frame_dir, wifi_setup_request.FILE_NAME)) as fh:
         stored = json.load(fh)
-    assert set(stored) == {"requested_at", "requested_by"}
+    assert set(stored) == {"requested_at", "requested_by", "lang"}
 
 
 def _console_row(rig):
     _status, _headers, body = rig.get("admin", "/fleet?frame=%s" % rig.device_id, lang="fr")
-    start = body.index('<li class="row fleet-option wifi-change-option"')
+    start = body.index('<li class="row fleet-option wifi-change-option')
     return body[start:body.index("</li>", start)]
 
 
@@ -221,3 +222,81 @@ def test_frame_settings_waits_for_a_frame_on_its_setup_screen(rig):
     assert wifi_setup_request.take(rig.frame_dir, CAPABLE, now=time.time() - 60)
     _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
     assert "En attente du cadre" in body and 'class="wifi-wait"' in body
+
+
+def _refused(rig, reason=15):
+    wifi_setup_result.note_report(rig.frame_dir, {"diag_wifi_refused": reason}, "fr")
+
+
+def _joined(rig):
+    wifi_setup_result.note_report(rig.frame_dir, {"diag_wifi_new": 1}, "fr")
+
+
+def test_a_refused_password_shows_on_the_wifi_row_until_acknowledged(rig):
+    _refused(rig)
+    _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
+    assert "Mot de passe incorrect" in body and "Refusé" in body
+    assert "Le cadre est resté sur l’ancien Wi-Fi." in body
+    assert "Réessayer la configuration" in body and "J’ai compris" in body
+    assert 'action="%s"' % rig.path(ACK) in body
+    _status, _headers, body = rig.get("owner", rig.path(PAGE))
+    assert "Wrong password" in body or "Refused" in body
+
+
+def test_the_acknowledgement_clears_the_alert_and_is_audited(rig):
+    _refused(rig)
+    status, headers, _body = rig.post("owner", rig.path(ACK), {})
+    assert (status, headers["Location"]) == (303, rig.path(PAGE))
+    assert wifi_setup_result.read(rig.frame_dir) is None
+    assert _audit_rows(rig)[-1][:3] == ("device.wifi_change_ack", rig.device_id, "ok")
+    _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
+    assert "Refusé" not in body and "Changer de Wi-Fi" in body
+
+
+def test_a_stranger_cannot_acknowledge(rig):
+    _refused(rig)
+    rig.post("stranger", rig.path(ACK), {})
+    assert wifi_setup_result.read(rig.frame_dir) is not None
+
+
+def test_a_retry_after_a_refusal_asks_again_and_clears_the_result(rig):
+    _refused(rig)
+    rig.post("owner", rig.path(ASK), {})
+    assert _pending(rig) is not None
+    assert wifi_setup_result.read(rig.frame_dir) is None
+
+
+def test_a_joined_network_shows_a_connected_pill(rig):
+    _joined(rig)
+    _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
+    assert "Wi-Fi connecté" in body and "Connecté" in body
+    assert "Le cadre utilise maintenant le nouveau réseau." in body
+    assert 'action="%s"' % rig.path(ACK) not in body
+
+
+def test_the_console_row_shows_the_refusal_its_reason_and_both_actions(rig):
+    _refused(rig)
+    row = _console_row(rig)
+    assert "wifi-change-option--refused" in row
+    assert "four-way-handshake-timeout" in row
+    assert "wifi-change__ack-button" in row
+    assert 'action="%s"' % rig.path(ASK) in row and 'action="%s"' % rig.path(ACK) in row
+    status, headers, _body = rig.post("admin", rig.path(ACK), {"from": "console"})
+    assert (status, headers["Location"]) == (
+        303, "/fleet?frame=%s&tab=settings" % rig.device_id)
+    assert "wifi-change-option--refused" not in _console_row(rig)
+
+
+def test_the_console_row_shows_a_joined_network(rig):
+    _joined(rig)
+    row = _console_row(rig)
+    assert "wifi-change-option--joined" in row and "Connecté" in row
+
+
+def test_an_older_result_than_the_last_handover_is_not_shown(rig):
+    wifi_setup_result.note_report(
+        rig.frame_dir, {"diag_wifi_refused": 15}, "fr", now=time.time() - 300)
+    rig.post("owner", rig.path(ASK), {})
+    assert wifi_setup_request.take(rig.frame_dir, CAPABLE, now=time.time() - 60)
+    _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
+    assert "Refusé" not in body

@@ -39,6 +39,8 @@ VALID_COLUMNS = {
     "diag_wifi_channel": 6,
     "diag_panel_busy": 0,
     "diag_panel_driver": 0,
+    "diag_wifi_refused": None,
+    "diag_wifi_new": None,
 }
 SIM_ENV = {"SKYPANE_SIM_HARDWARE": "1"}
 
