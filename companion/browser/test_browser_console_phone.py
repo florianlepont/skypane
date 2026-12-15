@@ -100,15 +100,12 @@ _SETTING_LAYOUT = """() => [...document.querySelectorAll('.fleet-tile--control:n
   const r = shown(list) ? list.getBoundingClientRect() : null;
   const value = t.querySelector('[data-shown-value]');
   const v = shown(value) ? value.getBoundingClientRect() : null;
-  const hit = document.elementFromPoint(box.right - 40, box.top + box.height / 2);
-  const label = t.querySelector('.fleet-tile__label').getBoundingClientRect();
-  const nameHit = document.elementFromPoint(label.left + 4, label.top + label.height / 2);
+  const hit = document.elementFromPoint(box.left + 8, box.top + box.height / 2);
   return {textWidth: text.width, textTop: text.top, textBottom: text.bottom, boxWidth: box.width,
           boxLeft: box.left, boxRight: box.right, boxTop: box.top, boxH: box.height,
           listShown: shown(list), stepperShown: shown(t.querySelector('.fleet-stepper')),
           listLeft: r && r.left, listRight: r && r.right, listTop: r && r.top, listH: r && r.height,
           listOpacity: list && getComputedStyle(list).opacity, tapOpensList: hit === list,
-          nameOpensTip: !!nameHit && !!nameHit.closest('details.console-tip > summary'),
           value: value && value.textContent, chosen: list && list.options[list.selectedIndex].text,
           valueLeft: v && v.left, valueTop: v && v.top};
 })""" % _VISIBLE
@@ -145,10 +142,8 @@ def test_a_phone_setting_is_one_row_that_opens_its_native_list_from_anywhere(new
         for setting in settings:
             assert setting["listShown"] and not setting["stepperShown"], setting
             assert setting["textWidth"] >= setting["boxWidth"] * 0.5, setting
-            # The list lies, out of sight, over the whole row: a tap beside the name opens it,
-            # while a tap on the name opens the setting's description.
+            # The list lies, out of sight, over the whole row: a tap on the name opens it too.
             assert setting["listOpacity"] == "0" and setting["tapOpensList"], setting
-            assert setting["nameOpensTip"], setting
             assert abs(setting["listLeft"] - setting["boxLeft"]) <= 1, setting
             assert abs(setting["listRight"] - setting["boxRight"]) <= 1, setting
             assert abs(setting["listH"] - setting["boxH"]) <= 1, setting

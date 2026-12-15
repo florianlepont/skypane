@@ -26,7 +26,7 @@
   // button's popover, the phone More sheet and a Console setting's info bubble.
   var MENU_SELECTOR =
     "details.row-menu[open], details.frame-menu[open], details.tab-bar__more[open], " +
-    "details.console-tip[open]";
+    "details.console-tip[open]:not(.console-tip--inline)";
   var HOLD_SELECTOR = "input:not([type=hidden]), select, textarea";
 
   function closestTag(node, tag) {
@@ -788,7 +788,31 @@
 
   // A Console setting's name opens its description bubble on a mouse hover and closes it
   // when the pointer leaves; a click while it shows keeps it open. A tap toggles it.
-  var TIP_SUMMARY = "details.console-tip > summary";
+  var TIP_SUMMARY = "details.console-tip:not(.console-tip--inline) > summary";
+  // Where the stylesheet draws the description as a line under the name (a narrow screen),
+  // every disclosure stays open and out of the menus Escape closes.
+  var TIP_INLINE = "(max-width: 959.98px)";
+  var tipQuery = window.matchMedia ? window.matchMedia(TIP_INLINE) : null;
+
+  function placeTips() {
+    var inline = !!tipQuery && tipQuery.matches;
+    var tips = document.querySelectorAll("details.console-tip");
+    for (var i = 0; i < tips.length; i += 1) {
+      if (inline) {
+        tips[i].classList.add("console-tip--inline");
+        tips[i].setAttribute("open", "");
+      } else if (tips[i].classList.contains("console-tip--inline")) {
+        tips[i].classList.remove("console-tip--inline");
+        tips[i].removeAttribute("open");
+      }
+    }
+  }
+
+  placeTips();
+  document.addEventListener("skypane-regions-swapped", placeTips);
+  if (tipQuery && tipQuery.addEventListener) {
+    tipQuery.addEventListener("change", placeTips);
+  }
 
   function tipSummary(target) {
     return target && target.closest ? target.closest(TIP_SUMMARY) : null;

@@ -666,7 +666,7 @@
   width: 4px;
   height: 10px;
   margin-inline-end: 6px;
-  border-radius: 2px;
+  border-radius: var(--radius-frame-pic);
   background: var(--color-accent);
 }
 
