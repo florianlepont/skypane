@@ -77,7 +77,7 @@ MESSAGES = {
     "components.state_dots": "Pastilles d’état",
     "components.state_dots_quiet": "Pastilles d’état sans signal en direct",
     "components.sample_dot_held": "Au repos",
-    "components.sample_dot_waiting": "En attente d’appairage",
+    "components.sample_dot_waiting": "En attente d’association",
     "components.state_charging": "Pastille de charge",
     "components.state_toasts": "Notifications par ton",
     "components.state_toast_actions": "Notifications avec une action",

@@ -197,10 +197,17 @@ def console_row_html(view, frame_name):
     else:
         control = '<button class="fleet-option__button" disabled aria-label="%s">%s</button>' % (
             aria, _esc(i18n.t(_ROW)))
+    # A state the row reports (a wait, the time the frame is back) stays in view; the
+    # description of the action sits behind the row's "i" button.
+    detail = _console_detail(view)
+    if waiting or view.back_clock:
+        tip, detail_html = "", '<span class="row__detail">%s</span>' % _esc(detail)
+    else:
+        tip, detail_html = console_only.info_tip_html(i18n.t(_ROW), detail), ""
     return (
         '<li class="row fleet-option wifi-change-option"%s>%s<div class="row__main">'
-        '<span class="row__text"><span class="row__label">%s</span>'
-        '<span class="row__detail">%s</span></span></div>%s%s</li>' % (
+        '<span class="row__text"><span class="row__label">%s</span>%s'
+        '%s</span></div>%s%s</li>' % (
             " " + WAIT_ATTR if waiting else "",
-            console_only.row_icon_html("icon-radio"), _esc(i18n.t(_ROW)),
-            _esc(_console_detail(view)), _wait_mark() if waiting else "", control))
+            console_only.row_icon_html("icon-radio"), _esc(i18n.t(_ROW)), tip,
+            detail_html, _wait_mark() if waiting else "", control))

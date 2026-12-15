@@ -112,7 +112,7 @@
     box-shadow: none;
   }
 
-  .dashboard-shell--console .fleet-list .group > .row.fleet-frame-row:nth-child(even) {
+  .dashboard-shell--console .fleet-list .group > .row.fleet-frame-row--zebra {
     background: var(--console-zebra);
   }
 
@@ -221,28 +221,6 @@
     --frame-name-size: 15px;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-blocks {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-blocks > #fleet-section-ids {
-    order: 1;
-    margin-top: var(--console-section-gap);
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-blocks > #fleet-section-state {
-    margin-top: 0;
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-blocks > #fleet-section-diagnostics {
-    order: 2;
-  }
-
-  /* A block that has nothing to report is left out. */
-  .dashboard-shell--console .fleet-frame #fleet-section-diagnostics:has(.diag-row--none) {
-    display: none;
-  }
 
   .dashboard-shell--console :where(
     .fleet-frame .fleet-tiles--rows > li:nth-child(even),
@@ -432,8 +410,8 @@
     margin: 0;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows :is(.fleet-tile--control, .fleet-tile--switch) .fleet-tile__brief {
-    padding-inline-start: calc(14px + var(--space-md));
+  .dashboard-shell--console .console-tip[hidden] {
+    display: inline-block;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:not(.fleet-tile--debug) :is(.fleet-tile__value, .fleet-tile__meta, .fleet-tile__hint),

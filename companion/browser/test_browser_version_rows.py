@@ -80,7 +80,7 @@ def test_every_status_chip_sits_beside_its_version_at_the_same_offset(
         rows = page.evaluate(_ROWS)
         chips = [row for row in rows if row["chip"]]
         assert {row["chip"] for row in chips} >= (
-            {"Newest", "Running"} if lang == "en" else {"Plus récente", "En cours"}), rows
+            {"Newest", "Running"} if lang == "en" else {"Plus récente", "Sur le cadre"}), rows
         assert len({round(row["chipWidth"]) for row in chips}) == 2, "chips must differ in width"
         for row in chips:
             assert row["gap"] == pytest.approx(chips[0]["gap"], abs=0.5), rows

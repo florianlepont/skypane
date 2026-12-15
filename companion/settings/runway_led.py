@@ -46,17 +46,18 @@ def led_group(current_led_enabled, errors=None, submitted=None, next_wake_clock=
         '<div class="fleet-tile fleet-tile--wide fleet-tile--switch" data-state="off" %s="%s" %s>'
         '<span class="fleet-tile__text">'
         '<span class="fleet-tile__head"><span class="fleet-tile__icon">%s</span>'
-        '<span class="fleet-tile__label" id="%s">%s</span></span>'
-        '<span class="fleet-tile__meta" id="%s">%s</span>%s%s</span>'
+        '<span class="fleet-tile__label" id="%s">%s</span>%s</span>'
+        '<span class="fleet-tile__meta" id="%s">%s</span>%s</span>'
         '<span class="fleet-tile__switch">%s%s</span>'
         "</div>"
     ) % (
         DIRTY_SECTION_ATTR, escape_html(i18n.t(LED_SECTION_HEADING)),
         layout.QUICK_SWITCH_REGION_ATTR, icon_html("icon-bolt", 20),
         escape_html(QUICK_LED_LABEL_ID), escape_html(i18n.t(LED_SECTION_HEADING)),
+        console_only.info_tip_html(
+            i18n.t(LED_SECTION_HEADING), i18n.t(console_only.BRIEF_LED)),
         escape_html(LED_SECTION_CAPTION_ID),
-        escape_html(i18n.t(LED_SECTION_CAPTION)),
-        console_only.brief_html(console_only.BRIEF_LED), error_html,
+        escape_html(i18n.t(LED_SECTION_CAPTION)), error_html,
         layout.quick_switch_state_html(
             QUICK_LED_STATE_ID,
             i18n.t(layout.QUICK_ACTION_ON_TEXT), i18n.t(layout.QUICK_ACTION_OFF_TEXT), is_on),

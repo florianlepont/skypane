@@ -98,6 +98,8 @@ class World:
         self.server = rig.server
         self.state_dir = rig.state_dir
         self.seed = fx.seed_fleet(self.state_dir)
+        # The owned frame checked in: a never-connected frame shows only that.
+        fx.check_in_now(self.state_dir, self.seed.owned_id)
         fx.issue_code(self.state_dir, self.seed.pending_id)
         self.base = self.server.base_url()
 

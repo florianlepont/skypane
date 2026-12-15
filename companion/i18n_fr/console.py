@@ -13,6 +13,7 @@ MESSAGES = {
         "Quand le cadre se connecte au serveur pour récupérer l’image",
     "console.brief_image_refresh": "Redessin de l’image",
     "console.brief_led": "S’allume à chaque vérification",
+    "console.info_tip": "À propos : %s",
     "console.brief_updates_off":
         "Désactivé\u00a0: la mise à jour reste proposée sur cette page.",
     "console.helper_rename": "Ce nom apparaît dans votre liste de cadres.",

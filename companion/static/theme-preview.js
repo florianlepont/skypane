@@ -592,6 +592,94 @@
     });
   }
 
+  // --- A new special look, one step at a time -------------------------------
+
+  // The form holds two steps: what the look applies to, then the look. Next shows
+  // the look once the key is valid; the back link then returns to the first step
+  // and names what the look applies to ("Flight AFR1234").
+  var stepsForm = document.querySelector("[data-special-steps]");
+
+  function wireSteps(form) {
+    var who = form.querySelector('[data-special-step="who"]');
+    var lookStep = form.querySelector('[data-special-step="look"]');
+    var next = form.querySelector("[data-special-next]");
+    var key = form.querySelector('input[name="rule_key"]');
+    var back = document.querySelector("a.form-back");
+    var backLabel = back ? back.querySelector("span") : null;
+    var backText = backLabel ? backLabel.textContent : "";
+    if (!who || !lookStep || !next || !key) {
+      return;
+    }
+
+    function summary() {
+      var kind = form.querySelector('input[name="rule_kind"]:checked');
+      var label = kind ? form.querySelector('label[for="' + kind.id + '"]') : null;
+      return (label ? label.textContent + " " : "") + key.value.trim().toUpperCase();
+    }
+
+    function showStep(name) {
+      who.hidden = name !== "who";
+      lookStep.hidden = name !== "look";
+      form.setAttribute("data-step", name);
+      if (backLabel) {
+        backLabel.textContent = name === "look" ? summary() : backText;
+      }
+    }
+
+    next.hidden = false;
+    next.addEventListener("click", function () {
+      if (!key.reportValidity()) {
+        return;
+      }
+      showStep("look");
+      window.scrollTo(0, 0);
+    });
+    if (back) {
+      back.addEventListener("click", function (evt) {
+        if (form.getAttribute("data-step") === "look") {
+          evt.preventDefault();
+          showStep("who");
+          key.focus();
+        }
+      });
+    }
+    // A page redrawn with a refused look opens on the look; any other opens on the first step.
+    showStep(lookStep.querySelector('.field-error, [aria-invalid="true"]') ? "look" : "who");
+  }
+
+  if (stepsForm) {
+    wireSteps(stepsForm);
+  }
+
+  // --- The look cards, one pattern at a time --------------------------------
+
+  // The pattern row is a native select; only the cards of the chosen pattern show.
+  var styleRow = document.querySelector("[data-look-style-row]");
+
+  function wireStyles(row) {
+    var select = row.querySelector("[data-look-style-select]");
+    var grid = document.querySelector("[data-look-styles]");
+    if (!select || !grid) {
+      return;
+    }
+    var cards = grid.querySelectorAll("[data-look-style]");
+
+    function showStyle() {
+      for (var i = 0; i < cards.length; i++) {
+        cards[i].hidden = cards[i].getAttribute("data-look-style") !== select.value;
+      }
+    }
+
+    row.hidden = false;
+    grid.setAttribute("data-look-styled", "");
+    select.addEventListener("change", showStyle);
+    showStyle();
+  }
+
+  if (styleRow) {
+    wireStyles(styleRow);
+  }
+
   // --- Shared wiring ------------------------------------------------------
 
   scrim.addEventListener("click", function () {

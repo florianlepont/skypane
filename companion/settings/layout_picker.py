@@ -67,18 +67,19 @@ PAIRING_NAMES = {
 
 def _radio_card_html(
         field, value, checked, saved, name, preview_src, alt, form_id=SETTINGS_FORM_ID,
-        extra_class=""):
+        extra_class="", name_html=None, attrs=""):
     """One radio card: the small picture, the name and, on the selected one,
     a check. `saved` marks the value stored now, which keeps a quiet marker
     once another card is picked. `form_id` associates the radio with a form it
     is not nested in; `None` leaves it to its enclosing form. `extra_class` adds
-    one modifier class to the card."""
+    one modifier class to the card; `name_html` replaces the escaped name with
+    ready markup, and `attrs` adds attributes to the card."""
     badge = (
         ' %s="%s"' % (CURRENT_BADGE_ATTR, escape_html(i18n.t(CURRENT_BADGE_LABEL)))
         if saved else "")
     width, height = theme_preview.current_frame_preview_pixel_size(theme_preview.FRAME_PREVIEW_SIZE_SMALL)
     return (
-        '<label class="runway-card look-pick__card%s%s"%s>'
+        '<label class="runway-card look-pick__card%s%s"%s%s>'
         '<input type="radio" name="%s" value="%s" class="visually-hidden"%s%s>'
         '<img class="look-pick__preview" src="%s" width="%d" height="%d" alt="%s" '
         'loading="lazy" decoding="async" fetchpriority="low"%s>'
@@ -86,13 +87,13 @@ def _radio_card_html(
         '<span class="runway-card__check">%s<span class="visually-hidden">%s</span></span>'
         "</label>"
     ) % (
-        " runway-card--selected" if saved else "", extra_class, badge,
+        " runway-card--selected" if saved else "", extra_class, badge, attrs,
         escape_html(field), escape_html(value),
         ' form="%s"' % escape_html(form_id) if form_id else "",
         " checked" if checked else "",
         escape_html(preview_src), width, height, escape_html(alt),
         device_scope.current_frame_shape_attr(),
-        escape_html(name), layout.icon_html("icon-check"),
+        name_html if name_html is not None else escape_html(name), layout.icon_html("icon-check"),
         escape_html(i18n.t(SELECTED_LABEL)))
 
 
@@ -307,8 +308,13 @@ def theme_group_html(field, chosen_theme_id, saved_theme_id, usage, state, form_
     """One look card per theme the hardware can show, as a radio group posting
     `field`, for a frame on the classic layout where a look is a theme rather
     than a pairing. The same cards as the pairing group; a theme the hardware
-    cannot show selects no card."""
+    cannot show selects no card.
+
+    Each card names its colour, its pattern ("stripe on soft") following in a span a script
+    hides once it shows one pattern at a time: the pattern row above the cards (hidden until
+    then) is a native select, and only that pattern's cards show, in three columns."""
     usage_label = i18n.t(USAGE_LABELS[usage])
+    offered = look.offered_theme_ids()
     cards = "".join(
         _radio_card_html(
             field, theme_id, theme_id == chosen_theme_id, theme_id == saved_theme_id,
@@ -316,12 +322,13 @@ def theme_group_html(field, chosen_theme_id, saved_theme_id, usage, state, form_
             theme_preview.frame_preview_src(
                 theme_id, state, theme_preview.FRAME_PREVIEW_SIZE_SMALL),
             i18n.t(LOOK_PREVIEW_ALT_TEMPLATE) % (usage_label, look.look_sentence(theme_id)),
-            form_id)
-        for theme_id in look.offered_theme_ids())
+            form_id, name_html=look.style_name_html(theme_id),
+            attrs=' data-look-style="%s"' % look.style_slug(theme_id))
+        for theme_id in sorted(offered, key=look.style_order(offered)))
     return (
-        '<div class="look-pairings"><div class="look-pick__grid" role="radiogroup" '
-        'aria-label="%s">%s</div>%s</div>'
-    ) % (escape_html(usage_label), cards,
+        '<div class="look-pairings">%s<div class="look-pick__grid" role="radiogroup" '
+        'aria-label="%s" data-look-styles>%s</div>%s</div>'
+    ) % (look.style_select_html(offered, chosen_theme_id), escape_html(usage_label), cards,
          _field_error_html(errors, field, field.replace("_", "-")))
 
 

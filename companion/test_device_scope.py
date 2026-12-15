@@ -239,6 +239,26 @@ class TestDeviceStatus:
         self._write_battery(device, self.NOW - 7300)
         assert device_scope.device_status(device, self.NOW) == "offline"
 
+    def test_a_frame_asleep_for_its_quiet_hours_is_not_offline(self, fleet):
+        """a frame that checked in just before its quiet hours sleeps until they end: it is
+        online all night, and offline only once it misses its wake after them"""
+        from datetime import datetime as _dt
+        from zoneinfo import ZoneInfo
+        device = self._device(fleet)
+        with open(os.path.join(device.state_dir, "device_config.json"), "w") as fh:
+            json.dump({"wake_interval_s": 300, "quiet_hours_enabled": True,
+                       "quiet_hours_start": "23:00", "quiet_hours_end": "06:00",
+                       "timezone": "Europe/Paris"}, fh)
+        paris = ZoneInfo("Europe/Paris")
+        last = _dt(2027, 1, 14, 22, 59, tzinfo=paris).timestamp()
+        self._write_battery(device, last)
+        night = _dt(2027, 1, 14, 23, 31, tzinfo=paris).timestamp()
+        assert device_scope.device_status(device, night) == "online"
+        dawn = _dt(2027, 1, 15, 6, 4, tzinfo=paris).timestamp()
+        assert device_scope.device_status(device, dawn) == "online"
+        late = _dt(2027, 1, 15, 6, 30, tzinfo=paris).timestamp()
+        assert device_scope.device_status(device, late) == "offline"
+
     def test_threshold_follows_the_devices_own_wake_interval(self, fleet):
         device = self._device(fleet)
         with open(os.path.join(device.state_dir, "device_config.json"), "w") as fh:

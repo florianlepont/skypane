@@ -4,6 +4,8 @@ blocks are glass groups under a section label with nothing nested, the Users tab
 Airline editor keep header and row geometry, the unidentified rows sit in their own labelled card above the table, the
 Audit log phone list is one glass group, and none of them overflows at 360px in either
 language and theme."""
+from datetime import datetime, timezone
+
 import pytest
 
 import fleet_console_support as fx
@@ -18,7 +20,10 @@ pytestmark = pytest.mark.browser
 
 def _seed(state_dir):
     seed_state_dir(state_dir)
-    fx.seed_fleet(state_dir)
+    seed = fx.seed_fleet(state_dir)
+    # A frame that never checked in shows only that: give the owned frame a check-in.
+    fx.make_live_online(
+        state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"), seed.owned_id)
 
 
 @pytest.fixture(scope="module")
@@ -89,7 +94,7 @@ def test_fleet_blocks_are_flat_glass_groups(new_context, server, viewport, lang,
     try:
         assert not _assert_no_page_overflow(page, "fleet", viewport["width"])
         out = page.evaluate(_FLEET)
-        # Identity, State (the tiles), Settings, Access, Frame and Diagnostics.
+        # State (the tiles), Settings, Access, Tools, Identity and Diagnostics.
         assert out["count"] == 6 and out["bad"] == [], out
     finally:
         context.close()

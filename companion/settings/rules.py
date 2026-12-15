@@ -44,6 +44,7 @@ NEW_SPECIAL_LOOK_HEADING = i18n.msg("look.new_special_look", "New special look")
 EDIT_SPECIAL_LOOK_HEADING = i18n.msg("look.edit_special_look", "Edit special look")
 ADD_SPECIAL_LOOK_LABEL = NEW_SPECIAL_LOOK_HEADING
 RULE_CREATE_BUTTON_TEXT = i18n.msg("look.create_look", "Create look")
+RULE_NEXT_BUTTON_TEXT = i18n.msg("look.next", "Next")
 RULE_EDIT_BUTTON_TEXT = i18n.msg("rules.edit", "Edit")
 RULE_EDIT_ARIA = i18n.msg("rules.edit_rule_aria", "Edit the special look for %s")
 SPECIAL_LOOKS_EMPTY_HEADING = i18n.msg(
@@ -199,6 +200,10 @@ def rule_form_html(ctx, edit=None, errors=None, submitted=None):
     edited, or None for a new one. The cards are native radios, so the form
     saves with scripts blocked.
 
+    A new look is two steps on one form: what it applies to, with a Next button, then the
+    look, with the form's own Save button. A script shows one step at a time; without one,
+    both show and the Next button stays hidden. An edited look keeps the page's floating bar.
+
     Validation errors render under each field, keeping the typed value.
     Returns (form markup, title, submit label).
     """
@@ -213,25 +218,34 @@ def rule_form_html(ctx, edit=None, errors=None, submitted=None):
         selected_theme_id = _submitted_or_current(
             submitted, "rule_theme_id", device_config.THEME_IDS[0])
         title, submit_text = NEW_SPECIAL_LOOK_HEADING, RULE_CREATE_BUTTON_TEXT
-        who_html = '<div class="form-page__section">%s%s%s</div>' % (
+        who_html = (
+            '<div class="form-page__section" data-special-step="who">%s%s%s'
+            '<button type="button" class="btn btn--primary form-page__submit" '
+            'data-special-next hidden>%s</button></div>') % (
             _rule_kind_segment_html(selected_kind, errors),
             _rule_value_field_html(submitted_value, errors),
-            _rule_suggestion_chips_html(ctx.state_dir))
+            _rule_suggestion_chips_html(ctx.state_dir),
+            escape_html(i18n.t(RULE_NEXT_BUTTON_TEXT)))
     layout_id = layout_picker.frame_layout_id(ctx.device_config)
     look_html = _rule_look_picker_html(
         layout_id, selected_theme_id, edit[2] if edit is not None else None, errors)
+    steps = edit is None
+    save_html = (
+        '<button type="submit" class="btn btn--primary form-page__submit">%s</button>'
+        % escape_html(i18n.t(LOOK_SAVE_LABEL))) if steps else ""
     form_html = (
         '<form method="post" action="%s" id="%s" class="form-page form-page--single rule-add-form" '
-        'data-special-form>'
+        'data-special-form%s>'
         '%s<div class="form-page__card">%s'
-        '<div class="form-page__section">'
-        '<p class="look-axis__label" id="%s">%s</p>%s</div></div>'
+        '<div class="form-page__section"%s>'
+        '<p class="look-axis__label" id="%s">%s</p>%s%s</div></div>'
         "</form>"
     ) % (
         escape_html(device_scope.scoped(RULES_ADD_ROUTE, "POST")), RULE_FORM_ID,
-        csrf_field(), who_html,
+        " data-special-steps data-leave-guard" if steps else "",
+        csrf_field(), who_html, ' data-special-step="look"' if steps else "",
         escape_html(RULE_THEME_HEADING_ID), escape_html(i18n.t(RULE_LOOK_LABEL)),
-        look_html,
+        look_html, save_html,
     )
     return form_html, i18n.t(title), i18n.t(submit_text)
 

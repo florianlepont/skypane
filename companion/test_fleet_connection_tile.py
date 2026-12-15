@@ -64,8 +64,7 @@ def test_the_connection_tile_is_not_a_link_and_has_no_details_mark(make_app_serv
 
 def test_no_check_in_is_said_once_in_the_verdict(make_app_server):
     tile = _connection_tile(make_app_server, _seed_without_check_in, "en")
-    assert tile.select_one(".fleet-tile__value").text().strip() == (
-        "No check-in yet")
+    assert tile.select_one(".fleet-tile__value").text().strip() == "Never"
     assert tile.select_one(".fleet-tile__meta").text().strip() == ""
     assert _LAST_CHECK_IN["en"] not in tile.text()
 

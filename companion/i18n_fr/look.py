@@ -59,6 +59,7 @@ MESSAGES = {
     "look.style_stripe_on_full": "Bande sur fond plein",
     "look.style_soft_stripe_on_soft": "Bande claire sur fond clair",
     "look.plain_paper": "Papier uni",
+    "look.style": "Motif",
     "look.not_available": "%s : indisponible",
     "look.colour_and_style": "%s : couleur et style",
     "look.colour_and_style_stripes": "%s : couleur et style, bandes sur un fond",
@@ -83,6 +84,7 @@ MESSAGES = {
     "look.new_special_look": "Nouvelle allure spéciale",
     "look.edit_special_look": "Modifier l’allure spéciale",
     "look.create_look": "Créer l’allure",
+    "look.next": "Suivant",
     "look.look": "Allure",
 
     # --- Layout card and pairing picker (companion/settings/layout_picker.py)

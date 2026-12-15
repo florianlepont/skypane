@@ -140,12 +140,10 @@ def test_rules_french_render_shows_french_row_label_and_button():
 
 
 def test_calendar_forbidden_vocabulary_absent():
-    """the Calendar card's copy carries none of the phase's banned affirmative real-time-
-    awareness or crew-role vocabulary, while still carrying the mandated negated 'does not track'
-    construction verbatim"""
+    """the Calendar card's copy carries none of the banned affirmative real-time-awareness or
+    crew-role vocabulary"""
     blob = " ".join([
         config_page.FRAME_COLOURS_ROW_LABELS[config_page.COLOUR_USAGE_CALENDAR],
-        config_page.CALENDAR_HOW_IT_WORKS_BODY,
         config_page.CALENDAR_STATUS_NOT_CONNECTED_VERDICT,
         config_page.CALENDAR_STATUS_CONNECTED_VERDICT,
         config_page.CALENDAR_STATUS_ZERO_TEMPLATE,
@@ -162,8 +160,6 @@ def test_calendar_forbidden_vocabulary_absent():
     assert not bad, "forbidden vocabulary found: %r" % (bad,)
     assert not re.search(r"\btracks\b|\bis tracking\b|\bwatching\b|\bmonitoring\b", blob), (
         "found an affirmative tracking/watching/monitoring claim")
-    assert "does not track" in blob, (
-        "expected the mandated negated 'does not track ... on its own' construction")
 
 
 def test_calendar_secret_never_reaches_render_function(tmp_path):

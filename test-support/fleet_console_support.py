@@ -75,6 +75,14 @@ def seed_fleet(state_dir):
     return seed
 
 
+def check_in_now(state_dir, device_id):
+    """Give `device_id` a check-in now: a frame that never checked in shows only that on its
+    Console page (no State rows beyond Last contact, no Delete history)."""
+    import datetime
+    make_live_online(state_dir, datetime.datetime.now(
+        datetime.timezone.utc).isoformat(timespec="seconds"), device_id)
+
+
 def make_live_online(state_dir, moment_iso, device_id=None):
     """Give the administrator's frame (`device_id`, default the "Orly frame" row)
     a check-in at `moment_iso` and no quiet hours, so the Fleet list reads it as

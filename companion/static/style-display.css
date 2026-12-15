@@ -829,9 +829,21 @@ a.special-row__edit:hover {
   margin: 0;
 }
 
+/* A form page's own submit button: the full width of its card, under its field. */
+.form-page__submit {
+  width: 100%;
+  margin-top: var(--space-sm);
+}
+
 .form-page__section + .form-page__section {
   padding-top: var(--space-lg);
   border-top: 1px solid var(--color-border);
+}
+
+/* A step form hides its earlier sections: the first one showing has no rule above it. */
+.form-page__section[hidden] + .form-page__section {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .form-page__label {
@@ -1132,6 +1144,84 @@ button.rule-suggestion-chip {
   object-fit: contain;
   border-radius: var(--radius-control);
   background: var(--picture-placeholder);
+  /* A hairline edge, so a white tile reads on a white card in the light theme too. */
+  outline: 1px solid var(--color-border);
+  outline-offset: -1px;
+}
+
+/* The pattern row over the theme cards: the name, then the chosen pattern as a native select
+ * drawn as a value and a chevron; the select covers the row, so the whole row opens it. */
+.look-style-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 44px;
+  margin-top: var(--space-sm);
+}
+
+.look-style-row[hidden],
+.look-pick__card[hidden],
+.form-page__section[hidden],
+.form-page__submit[hidden] {
+  display: none;
+}
+
+.look-style-row__label {
+  font-weight: var(--weight-semibold);
+}
+
+.look-style-row__select {
+  min-height: 44px;
+  padding: 0 22px 0 var(--space-sm);
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  font: inherit;
+  text-align: end;
+  text-align-last: end;
+  appearance: none;
+  cursor: pointer;
+}
+
+.look-style-row::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* One pattern at a time: three cards to a row, each named by its colour alone (the pattern
+ * stays for a screen reader). */
+.look-pick__grid[data-look-styled] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.look-pick__grid[data-look-styled] .look-pick__style {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.form-page__section:has(> .look-pairings > .look-style-row:not([hidden])) > .look-axis__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The light-yellow tile gets a 3px darker edge on screen only, so its shape

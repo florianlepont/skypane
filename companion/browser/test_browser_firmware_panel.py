@@ -131,7 +131,7 @@ def test_the_card_names_the_state_the_version_and_the_hardware(
     naming the running version under the card."""
     labels = {
         "en": ("Update available", "The frame is up to date", "Running", "On the frame"),
-        "fr": ("Mise à jour disponible", "Le cadre est à jour", "En cours", "Sur le cadre"),
+        "fr": ("Mise à jour disponible", "Le cadre est à jour", "Sur le cadre", "Sur le cadre"),
     }[lang]
     for scenario, headline, version_text in (
             ("update", labels[0], "fw-v1.0.4"), ("current", labels[1], "fw-v1.0.4")):
@@ -154,7 +154,10 @@ def test_the_card_names_the_state_the_version_and_the_hardware(
             minimum = 13 if page.locator(".dashboard-shell--console").count() else 17
             assert style[0] >= minimum, "version too small at %s: %r" % (where, style)
             assert "mono" in style[1].lower(), "version not monospace at %s" % where
-            assert labels[3] not in block.inner_text(), where
+            # No footer naming the running version (where the chip uses the same words, as in
+            # French, the footer element itself is checked).
+            if labels[2] != labels[3]:
+                assert labels[3] not in block.inner_text(), where
             assert block.locator(".update-sum").count() == 0, where
             running = block.locator("li.update-item--running .banner__pill")
             assert running.count() == 1 and running.inner_text().strip() == labels[2], where
@@ -250,7 +253,7 @@ def test_history_is_a_flat_list_with_status_chips_and_a_quiet_revert(
     older version."""
     words = {
         "en": ("Versions", "Newest", "Running", "Revert", "Notes (4)", "Installed"),
-        "fr": ("Versions", "Plus récente", "En cours", "Revenir", "Notes (4)", "Installée"),
+        "fr": ("Versions", "Plus récente", "Sur le cadre", "Revenir", "Notes (4)", "Installée"),
     }[lang]
     context, page = open_panel(new_context, servers["update"], width, lang, theme)
     try:

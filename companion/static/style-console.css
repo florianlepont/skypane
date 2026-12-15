@@ -668,6 +668,11 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     margin-bottom: 0;
   }
 
+  /* A Diagnostics block with nothing to report is left out, on a phone and a computer. */
+  .dashboard-shell--console .fleet-frame #fleet-section-diagnostics:has(.diag-row--none) {
+    display: none;
+  }
+
   /* A section of rows is a run of rows on the page colour: the group loses its frame and
    * radius, and its rows carry no rule of their own (a row is told apart by its height and its
    * hover tint). The one separator of a section is the rule above its heading, below. */
@@ -789,6 +794,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__head {
     flex: 0 0 var(--console-key-w);
+    align-items: center;
     gap: var(--space-sm);
   }
 
@@ -805,7 +811,17 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     height: 14px;
   }
 
+  /* A State tile that is fine says so with a green icon alone. */
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile[data-state="ok"] .fleet-tile__icon {
+    color: var(--color-status-ok);
+  }
+
+  .dashboard-shell--console .console-tip[hidden] {
+    display: inline-block;
+  }
+
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__label {
+    margin: 0;
     font-size: var(--font-label-size);
   }
 

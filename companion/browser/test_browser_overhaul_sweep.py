@@ -205,6 +205,9 @@ def _seed(state_dir):
     finally:
         conn.close()
     device_dirs.provision_device_dir(state_dir, attic_id, 2, 2)
+    # A frame that never checked in has no history to delete: give the owned frame a check-in.
+    fx.make_live_online(
+        state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"), seed.owned_id)
     # The frame a plain page path stands for (the first by name) holds the fixture data.
     seed_state_dir(state_dir)
     shown = frame_dir(state_dir)

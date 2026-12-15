@@ -187,7 +187,7 @@ def test_the_block_has_nothing_to_click_type_or_focus(new_context, reported):
 @pytest.mark.parametrize("lang,sentence", (
     ("en", "Not reported by this firmware"), ("fr", "Non communiqué par ce firmware")))
 @pytest.mark.parametrize("viewport", [v[1] for v in VIEWPORTS], ids=[v[0] for v in VIEWPORTS])
-def test_a_frame_that_never_reported_says_so_in_a_row_that_fits(
+def test_a_frame_that_never_reported_has_no_diagnostics_block_in_view(
         new_context, silent, viewport, lang, sentence):
     context, page = _open(new_context, silent, viewport, lang)
     try:
@@ -195,11 +195,8 @@ def test_a_frame_that_never_reported_says_so_in_a_row_that_fits(
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         assert page.locator(BLOCK + " li.row").count() == 1
         assert sentence in page.locator(BLOCK).text_content()
-        if viewport["width"] < 960:
-            # A phone leaves out a block that has nothing to report.
-            assert not page.locator(BLOCK).is_visible()
-        else:
-            _assert_rows_fit(page, where)
+        # The page leaves out a block that has nothing to report, at every width.
+        assert not page.locator(BLOCK).is_visible()
     finally:
         context.close()
 

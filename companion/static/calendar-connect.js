@@ -9,7 +9,8 @@
  *
  * The server reads the pasted link before saving it, which can take up to
  * ten seconds: while the form posts, the submit button says so. The label
- * is rendered by the server (already translated) on the button.
+ * is rendered by the server (already translated) on the button. The form's
+ * own button stays visible and is disabled while the link field is empty.
  */
 (function () {
   "use strict";
@@ -19,6 +20,19 @@
     return;
   }
   var buttons = document.querySelectorAll('button[type="submit"][data-pending-label]');
+  var field = form.querySelector('input[name="calendar_url"]');
+  var submit = form.querySelector("[data-calendar-submit]");
+
+  function syncSubmit() {
+    if (submit && field) {
+      submit.disabled = !field.value.trim();
+    }
+  }
+
+  if (field) {
+    field.addEventListener("input", syncSubmit);
+  }
+  syncSubmit();
 
   form.addEventListener("submit", function () {
     for (var i = 0; i < buttons.length; i += 1) {

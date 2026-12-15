@@ -94,14 +94,16 @@ def test_the_state_section_is_four_tiles_two_with_a_details_link(fleet, lang):
     assert "health-row" not in page
 
 
-def test_a_frame_that_never_checked_in_still_has_its_four_tiles(fleet):
+def test_a_frame_that_never_checked_in_shows_only_that_it_never_did(fleet):
+    """Its battery, flight data and software tiles would be empty, so only Last contact shows,
+    and it says Never; the Change Wi-Fi and Delete history rows are left out too."""
     server, seed, cookie = fleet
     page = _page(server, cookie, "/fleet?frame=" + seed.owned_id)
     tiles = _tiles(page)
-    assert [t[0] for t in tiles] == LABELS["en"]
-    assert tiles[0][1] == "No check-in yet"
+    assert [t[0] for t in tiles] == LABELS["en"][:1]
+    assert tiles[0][1] == "Never"
     assert "fleet-tile__spark" not in page
-    assert [t[3] for t in tiles][1] == "/fleet?frame=%s&view=battery" % seed.owned_id
+    assert "dlg-delete-history" not in page and "fleet-wifi-list" not in page
 
 
 def test_a_battery_tile_without_readings_says_so_and_draws_nothing(fleet):

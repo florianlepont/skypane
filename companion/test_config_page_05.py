@@ -109,7 +109,7 @@ _FLOOR_CTX = {
 # Minimums pinned a little below the observed figures - re-derived by RUNNING this exact
 # fixture through this exact selector.
 _FLOOR_MIN_MEASURED = {"display": 1, "calendar connection": 1, "device": 2}
-_FLOOR_EXPECTED_SKIPS = {"display": 0, "calendar connection": 1, "device": 0}
+_FLOOR_EXPECTED_SKIPS = {"display": 0, "calendar connection": 0, "device": 0}
 
 
 def _measured_section_captions(rendered):

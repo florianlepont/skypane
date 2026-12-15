@@ -4,6 +4,8 @@ navigation, the page title and the heading, in English and French, in both theme
 1280 px. Fleet/Flotte, Admin, Activity/Activite (the audit page), Software/Logiciel (a frame's
 firmware tile) and Last contact/Dernier contact (its connection tile); the older words no
 longer label any of them. Nothing overflows sideways."""
+from datetime import datetime, timezone
+
 import pytest
 
 import fleet_console_support as fx
@@ -33,6 +35,9 @@ _SEEDED = {}
 
 def _seed(state_dir):
     _SEEDED["live"] = fx.seed_fleet(state_dir).live_id
+    # A frame that never checked in shows only Last contact: give the live frame a check-in.
+    fx.make_live_online(
+        state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"), _SEEDED["live"])
 
 
 @pytest.fixture(scope="module")

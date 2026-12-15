@@ -28,7 +28,7 @@ PHONE = {"width": 390, "height": 844}
 HEADINGS = {
     "en": ["Identity", "State", "Settings", "Access", "Tools", "Diagnostics"],
     "fr": ["Identité", "État", "Réglages", "Accès", "Outils", "Diagnostic"]}
-# A phone reads the state and settings first and the frame's identity last; a Diagnostics block
+# Every width reads the state and settings first and the frame's identity last; a Diagnostics block
 # with nothing reported is not shown.
 PHONE_HEADINGS = {lang: names[1:5] + names[:1] for lang, names in HEADINGS.items()}
 # The anchors of a phone name every section but the Identity and Frame ones.
@@ -60,6 +60,9 @@ def _frame_dir(server, device_id):
 def _open(new_context, server, viewport=DESKTOP_1280, lang="en", theme="light",
           query="", releases=False, owns=COLUMN + " #fleet-section-state > h2.section-label", **args):
     seed = fx.seed_fleet(server.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(server.state_dir, seed.owned_id)
+    fx.check_in_now(server.state_dir, seed.live_id)
     device_config.save_device_config(_frame_dir(server, seed.live_id), wake_interval_s=600)
     if releases:
         seed_two_releases(server.state_dir)
@@ -88,7 +91,7 @@ def test_the_sections_are_one_content_wide_column_present_once_and_in_order(
     try:
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         sections = page.evaluate(_SECTIONS)
-        assert [s["title"] for s in sections] == HEADINGS[lang], where
+        assert [s["title"] for s in sections] == PHONE_HEADINGS[lang], where
         for upper, lower in zip(sections, sections[1:]):
             assert abs(lower["x"] - upper["x"]) < 1 and lower["y"] > upper["y"], (where, sections)
             assert abs(lower["w"] - upper["w"]) < 1, (where, sections)
@@ -166,8 +169,8 @@ def test_the_version_history_and_summary_are_in_french(new_context, app_server_i
         assert page.locator(".update-cta h2").text_content().strip() == "Mise à jour disponible"
         chips = page.locator(".update-item .banner__pill").all_inner_texts()
         # Both releases share one publication time: the one that sorts first is the newest.
-        assert "En cours" in [chip.strip() for chip in chips]
-        assert set(chip.strip() for chip in chips) <= {"En cours", "Plus récente"}
+        assert "Sur le cadre" in [chip.strip() for chip in chips]
+        assert set(chip.strip() for chip in chips) <= {"Sur le cadre", "Plus récente"}
         assert page.locator(".update-cta form button").inner_text() == "Installer fw-v1.1.0"
     finally:
         context.close()
@@ -200,6 +203,8 @@ def test_the_frame_options_open_one_confirmation_each_and_ask_before_acting(
     server = app_server_in_process
     context = None
     seed = fx.seed_fleet(server.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(server.state_dir, seed.owned_id)
     context = new_context(viewport=DESKTOP_1280)
     page = context.new_page()
     try:

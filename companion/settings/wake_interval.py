@@ -475,10 +475,10 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         '%s="%s" data-minutes-control data-minutes-default="%s" data-minutes-text="%s">'
         '<span class="fleet-tile__text">'
         '<span class="fleet-tile__head"><span class="fleet-tile__icon">%s</span>'
-        '<span class="fleet-tile__label">%s</span></span>'
+        '<span class="fleet-tile__label">%s</span>%s</span>'
         '<span class="fleet-tile__value"><span data-minutes-readout>%s</span>'
         '<span class="banner__pill fleet-default"%s data-minutes-tag>%s</span></span>'
-        '<span class="fleet-tile__meta" id="%s">%s</span>%s</span>'
+        '<span class="fleet-tile__meta" id="%s">%s</span></span>'
         '<span class="fleet-tile__ui">%s%s'
         '<input type="hidden" name="%s" value="%s" data-minutes-seconds>'
         '<span class="fleet-tile__hint" id="wake-interval-hint">%s%s</span>%s</span>'
@@ -488,11 +488,12 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         default_minutes if default_minutes is not None else "",
         escape_html(i18n.t(WAKE_INTERVAL_MINUTES_TEXT)),
         icon_html("icon-refresh", 20), heading,
+        console_only.info_tip_html(
+            i18n.t(WAKE_INTERVAL_SECTION_HEADING), i18n.t(console_only.BRIEF_WAKE_INTERVAL)),
         escape_html(shown),
         "" if is_default else " hidden", escape_html(i18n.t(WAKE_INTERVAL_DEFAULT_TAG)),
         escape_html(WAKE_INTERVAL_SECTION_CAPTION_ID),
         escape_html(i18n.t(WAKE_INTERVAL_SECTION_CAPTION)),
-        console_only.brief_html(console_only.BRIEF_WAKE_INTERVAL),
         _wake_stepper_html(minutes_value, field_hint, error_attrs), _wake_menu_html(minutes),
         escape_html(WAKE_INTERVAL_FIELD_NAME), escape_html(seconds_value),
         escape_html(i18n.t(WAKE_INTERVAL_HINT)), escape_html(default_hint), error_html,
