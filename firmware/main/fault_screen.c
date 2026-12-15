@@ -4,7 +4,7 @@
  * standalone, firmware/tests/test_fault_screen.c) — see fault_screen.h
  * for the design rationale. The actual dither-and-mask-stamp rendering
  * lives in hold_screen.c, shared with updating_screen.c; this file is
- * now just the NO CONNECTION mask plus the show/suppress gate. */
+ * just the NO CONNECTION mask plus the show/suppress gate. */
 #include "fault_screen.h"
 
 #include <string.h>
@@ -32,7 +32,8 @@ static const fp_hold_mask_t kFaultMask = {
 
 void fp_fault_screen_render(uint8_t *buf, fp_fault_screen_tick_fn tick)
 {
-    fp_hold_screen_render(buf, &kFaultMask, tick);
+    /* NO CONNECTION asks the owner to act: white ink on solid red. */
+    fp_hold_screen_render_solid(buf, &kFaultMask, FP_HOLD_FIELD_RED, tick);
 }
 
 bool fp_fault_screen_should_draw(const char *step, uint8_t next_backoff_n, bool already_shown)

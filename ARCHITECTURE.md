@@ -817,10 +817,11 @@ its 2nd consecutive failure of an allow-listed comm/data step (`wifi`,
 `http`, `status`, `json`, `secret`, `config`, `download`, `verify` — never
 `blit`/`reset`/`deadline`, which would risk looping or overrunning the wake
 budget, nor `auth`/`enrol`, which a server answer rather than a lost
-connection causes), and, if it returns true, renders and blits the screen via a pure on-device integer
-Floyd-Steinberg dither of the same dark field the other three hold
-screens use, stamped with a small pre-baked ink mask
-(`firmware/main/fault_screen_mask.h`). It is drawn once per outage — a
+connection causes), and, if it returns true, renders and blits the screen:
+white ink from a pre-baked mask (`firmware/main/fault_screen_mask.h`) on a
+solid red field, the colour of every screen that asks the owner to act
+(`fp_hold_screen_render_solid`, `firmware/main/hold_screen.c`; the UPDATING
+screen keeps the on-device integer Floyd-Steinberg dither of the dark field). It is drawn once per outage — a
 sentinel reusing `FP_NVS_IMAGE_HASH` (deliberately never shaped like a
 real `sha256:<hex>` server hash) suppresses every subsequent failing
 wake's redraw and guarantees the first healthy poll after recovery
@@ -891,7 +892,7 @@ pending row, creates the device, provisions its directory and writes the
 audit row. Codes are stored only as salted hashes (`server/pairing/code.py`),
 and wrong, expired and used codes give the same refusal. In-memory
 failure-count lockouts bound guessing (`companion/throttle.py`). A
-retired frame shows a FRAME RETIRED screen. Registration by MAC or enrolment
+retired frame shows a CADRE RETIRÉ screen. Registration by MAC or enrolment
 secret stays under the administrator-only Fleet routes
 (`companion/console/pairing.py`), and the browser-driven Prepare a frame flow
 below registers a new pending frame the same way.

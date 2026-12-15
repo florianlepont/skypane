@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "../main/fault_screen.h"
+#include "../main/hold_screen.h"
 #if defined(CONFIG_FP_PANEL_7IN3E) && CONFIG_FP_PANEL_7IN3E
 #include "../main/fault_screen_mask_800x480.h"
 #else
@@ -32,7 +33,7 @@ static uint8_t *alloc_buf(void)
     return buf;
 }
 
-static void every_nibble_is_black_or_white(void)
+static void every_nibble_is_red_or_white(void)
 {
     uint8_t *buf = alloc_buf();
     memset(buf, 0xAA, FP_FAULT_SCREEN_BYTES);
@@ -41,8 +42,8 @@ static void every_nibble_is_black_or_white(void)
     for (size_t i = 0; i < FP_FAULT_SCREEN_BYTES; i++) {
         uint8_t hi = (uint8_t)(buf[i] >> 4);
         uint8_t lo = (uint8_t)(buf[i] & 0x0F);
-        assert(hi == 0x0 || hi == 0x1);
-        assert(lo == 0x0 || lo == 0x1);
+        assert(hi == FP_HOLD_FIELD_RED || hi == 0x1);
+        assert(lo == FP_HOLD_FIELD_RED || lo == 0x1);
     }
     free(buf);
 }
@@ -84,37 +85,22 @@ static void masked_pixels_are_always_white(void)
     free(buf);
 }
 
-static void dither_field_is_roughly_forty_percent_white_and_black_dominant(void)
+static void field_outside_the_mask_is_solid_red(void)
 {
     uint8_t *buf = alloc_buf();
     fp_fault_screen_render(buf, NULL);
 
-    /* Every row from five below the mask bbox to the bottom edge, all
-     * columns (the mask ends at row 1395 on the 1200x1600 panel and at row
-     * 451 on the 800x480 panel), so this region is pure dithered field. */
-    long white = 0;
-    long total = 0;
-    for (int row = FP_FAULT_MASK_Y + FP_FAULT_MASK_H + 5; row < FP_FAULT_SCREEN_HEIGHT; row++) {
-        for (int col = 0; col < FP_FAULT_SCREEN_WIDTH; col++) {
-            if (nibble_at(buf, row, col)) {
-                white++;
-            }
-            total++;
-        }
-    }
-    double frac = (double)white / (double)total;
-    assert(frac >= 0.37 && frac <= 0.43);
-
-    long whole_white = 0;
-    long whole_total = (long)FP_FAULT_SCREEN_WIDTH * FP_FAULT_SCREEN_HEIGHT;
+    int row_bytes = FP_FAULT_SCREEN_WIDTH / 2;
     for (int row = 0; row < FP_FAULT_SCREEN_HEIGHT; row++) {
         for (int col = 0; col < FP_FAULT_SCREEN_WIDTH; col++) {
-            if (nibble_at(buf, row, col)) {
-                whole_white++;
+            if (mask_bit_set(col, row)) {
+                continue;
             }
+            uint8_t byte = buf[(size_t)row * row_bytes + col / 2];
+            uint8_t nibble = (col & 1) == 0 ? (uint8_t)(byte >> 4) : (uint8_t)(byte & 0x0F);
+            assert(nibble == FP_HOLD_FIELD_RED);
         }
     }
-    assert(whole_white < whole_total - whole_white); /* black is dominant */
     free(buf);
 }
 
@@ -205,11 +191,11 @@ static uint64_t fnv1a64(const uint8_t *buf, size_t len)
  * case and investigate the renderer in the latter. The 800x480 value is
  * the FNV-1a 64 of the generator's firmware_equivalent_image("no-connection",
  * "800x480") packed two pixels per byte, left pixel in the high nibble
- * (Black 0x0, White 0x1). */
+ * (White 0x1 ink, Red 0x3 field). */
 #if defined(CONFIG_FP_PANEL_7IN3E) && CONFIG_FP_PANEL_7IN3E
-#define FP_FAULT_SCREEN_GOLDEN_DIGEST 0x84464bd56530b5d5ULL
+#define FP_FAULT_SCREEN_GOLDEN_DIGEST 0xe9b26c5d7fef395dULL
 #else
-#define FP_FAULT_SCREEN_GOLDEN_DIGEST 0x507fb0b85c6e7b20ULL
+#define FP_FAULT_SCREEN_GOLDEN_DIGEST 0x841329f6a2802fb3ULL
 #endif
 
 static void screen_geometry_follows_the_selected_panel(void)
@@ -235,9 +221,9 @@ static void render_output_matches_golden_digest(void)
 int main(void)
 {
     screen_geometry_follows_the_selected_panel();
-    every_nibble_is_black_or_white();
+    every_nibble_is_red_or_white();
     masked_pixels_are_always_white();
-    dither_field_is_roughly_forty_percent_white_and_black_dominant();
+    field_outside_the_mask_is_solid_red();
     render_is_deterministic_and_fully_overwrites();
     tick_is_invoked_and_null_tick_is_accepted();
     should_draw_matches_the_spec_table();

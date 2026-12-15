@@ -6,7 +6,6 @@ import pytest
 
 from server import panel_format as pf
 from server.plane.render.giant import icons, status
-from server.plane.render.giant.palette_check import assert_giant_palette
 
 PORTRAIT = (1200, 1600)
 LANDSCAPE = (800, 480)
@@ -23,12 +22,23 @@ def _ink_columns(canvas, ink, box):
     return None
 
 
+def _field(kind):
+    if kind == "watching":
+        return pf.IDX_WHITE
+    return pf.IDX_RED if kind in status.RED_KINDS else pf.IDX_BLACK
+
+
+def _ink(kind):
+    return pf.IDX_BLACK if kind == "watching" else pf.IDX_WHITE
+
+
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("kind", status.KINDS)
 def test_every_kind_renders_with_legal_palette(kind, size):
     canvas = status.build_status(kind, size, quiet_hours_until="07:00")
     assert canvas.size == size and canvas.mode == "P"
-    assert_giant_palette(canvas, pf.IDX_WHITE if kind == "watching" else pf.IDX_BLACK)
+    colors = {value for _count, value in canvas.getcolors()}
+    assert colors == {_field(kind), _ink(kind)}
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -38,19 +48,19 @@ def test_watching_is_black_on_white_only(size):
 
 
 @pytest.mark.parametrize("size", SIZES)
-@pytest.mark.parametrize("kind", [k for k in status.KINDS if k != "watching"])
-def test_dark_screens_use_only_black_and_white(kind, size):
-    colors = {value for _count, value in status.build_status(kind, size).getcolors()}
-    assert colors == {pf.IDX_WHITE, pf.IDX_BLACK}
+@pytest.mark.parametrize("kind", status.RED_KINDS)
+def test_screens_asking_to_act_are_solid_red_with_white_ink(kind, size):
+    canvas = status.build_status(kind, size)
+    assert {value for _count, value in canvas.getcolors()} == {pf.IDX_RED, pf.IDX_WHITE}
+    assert canvas.getpixel((size[0] - 2, size[1] // 2)) == pf.IDX_RED
+    assert canvas.tobytes() == status.build_status(kind, size, flat=True).tobytes()
 
 
 @pytest.mark.parametrize("size", SIZES)
-@pytest.mark.parametrize("kind", ["no_connection", "updating"])
-def test_flat_variants_have_exactly_two_colours(kind, size):
-    colors = {value for _count, value in status.build_status(kind, size, flat=True).getcolors()}
-    assert colors == {pf.IDX_WHITE, pf.IDX_BLACK}
-    dithered = status.build_status(kind, size)
-    assert dithered.tobytes() != status.build_status(kind, size, flat=True).tobytes()
+def test_updating_flat_variant_has_exactly_two_colours(size):
+    flat = status.build_status("updating", size, flat=True)
+    assert {value for _count, value in flat.getcolors()} == {pf.IDX_WHITE, pf.IDX_BLACK}
+    assert status.build_status("updating", size).tobytes() != flat.tobytes()
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -76,8 +86,8 @@ def test_text_is_flush_left_at_the_margin(size):
 def test_portrait_margin_is_110_and_landscape_margin_is_33():
     assert status._geometry(PORTRAIT).margin == 110
     assert status._geometry(LANDSCAPE).margin == 33
-    assert status._geometry(LANDSCAPE).icon_h == 60
-    assert status._geometry(PORTRAIT).icon_h == 120
+    assert status._geometry(LANDSCAPE).icon_h == 115
+    assert status._geometry(PORTRAIT).icon_h == 240
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -99,12 +109,33 @@ def test_quiet_hours_body_needs_a_time():
     without = status.build_status("quiet_hours", PORTRAIT)
     assert with_time.tobytes() != without.tobytes()
     assert status._body_lines("quiet_hours", "3", None) == ()
-    assert status._body_lines("quiet_hours", "3", "07:00") == ("Back at 07:00",)
+    assert status._body_lines("quiet_hours", "3", "07:00") == ("Retour à 07:00",)
 
 
-def test_watching_headline_follows_the_runway():
-    assert status._headline("watching", "3") == (("RUNWAY", "3"), "WATCHING")
-    assert status._headline("watching", "06-24")[0] == ("RUNWAY", "06/24")
+def test_watching_screen_names_no_runway():
+    from server import display_labels
+    one = status.build_status("watching", PORTRAIT, runway_id="3")
+    assert one.tobytes() == status.build_status("watching", PORTRAIT, runway_id="06-24").tobytes()
+    assert status._body_lines("watching", "3", None) == ("Le prochain avion s'affichera ici.",)
+    assert status._body_lines("watching", display_labels.NO_LOCATION_DISPLAY_ID, None) == (
+        "Choisissez un lieu dans l'app SkyPane.",)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_an_accent_does_not_move_a_giant_line(size):
+    # "MISE / À JOUR" and "HORS / LIGNE": the second line's cap top sits at the
+    # same height whether or not it starts with an accented capital, so the
+    # gap between the lines never widens.
+    geom = status._geometry(size)
+    tops = []
+    for kind in ("updating", "no_connection"):
+        canvas = status.build_status(kind, size, flat=True)
+        x0 = geom.margin + round(size[0] * 0.03)
+        column = [canvas.getpixel((x, y)) == pf.IDX_WHITE
+                  for y in range(geom.giant_top - 40, geom.giant_bottom)
+                  for x in (x0,)]
+        tops.append(column.index(True))
+    assert abs(tops[0] - tops[1]) <= 2
 
 
 def test_status_marks_change_the_picture():
@@ -123,7 +154,7 @@ def test_unknown_kind_is_refused():
 def test_icons_are_binary_clean_masks_of_the_requested_height(kind):
     mask = icons.icon_mask(kind, 120)
     assert {v for _c, v in mask.getcolors()} == {0, 255}
-    assert 118 <= mask.height <= 124
+    assert 112 <= mask.height <= 124
     assert mask.getbbox() == (0, 0, mask.width, mask.height)
 
 
@@ -206,11 +237,10 @@ def test_retired_image_is_the_calm_screen():
     legacy = hardware.get_profile(hardware.LEGACY_KEY)
     packed = pairing_image.render_retired_image(legacy)
     assert packed == pairing_image._pack(status.build_retired(PORTRAIT))
-    assert status.build_retired(PORTRAIT).tobytes() != status.build_status("retired", PORTRAIT).tobytes()
+    assert status.build_retired(PORTRAIT).tobytes() == status.build_status("retired", PORTRAIT).tobytes()
 
 
-def test_retired_body_has_the_approved_reset_line():
-    assert status.RETIRED_RESET_BODY_LINES == (
-        "This frame was removed from SkyPane.", "Press Reset to set it up again.")
-    assert status.RETIRED_BODY_LINES == (
-        "This frame was removed from SkyPane.", "Ask an administrator to set it up again.")
+def test_retired_body_sends_the_owner_to_the_console():
+    # The frame's Reset key only restarts it; re-activation happens in the
+    # Console, so the screen says that and nothing about Reset.
+    assert status.RETIRED_BODY_LINES == ("Réactivez-le dans la console.",)

@@ -28,11 +28,11 @@ LEGAL_NIBBLES = {
 }
 # sha256 of the retired screen for the legacy profile; changes only when the
 # retired layout, copy or fonts change on purpose.
-RETIRED_GOLDEN_SHA256 = "2edb16d8b4c9cd8f4d5faceed39a561027915f317bccce41ce00c5d8f9fa86e2"
+RETIRED_GOLDEN_SHA256 = "8a8037d2406a0e7ba77e236e9e145989b430cbc34202f146850556eb5a2da933"
 # Same, for the simulated landscape profile.
-RETIRED_LANDSCAPE_GOLDEN_SHA256 = "c7f0783acbb85e76b3f48150bd7a22816edfe188bcddae563941b5c9861451e0"
+RETIRED_LANDSCAPE_GOLDEN_SHA256 = "e7c2822118d19631b3647dc2f7737fc8924b81d5bcae9f29822b3de6985ca8e0"
 # sha256 of the pairing screen for FAKE_CODE on the legacy profile.
-PAIRING_GOLDEN_SHA256 = "aeee7b8f620102c9441569ccebf3650f0a45fd5bc74e4c29c1307372884df4ea"
+PAIRING_GOLDEN_SHA256 = "6a06863172c388635d2f047af18c91cdcccd3f69bca0e587a4833932530985fc"
 
 
 @pytest.fixture()
@@ -103,12 +103,12 @@ def test_retired_has_no_code_and_no_code_argument(
         "profile"
     ]
     retired = pairing_image.render_retired_image(legacy)
-    assert _nibbles(retired) == {panel_format.WHITE, panel_format.BLACK}
-    # Dithered field: black and white both appear in every sampled block.
+    assert _nibbles(retired) == {panel_format.WHITE, panel_format.RED}
+    # Solid red field: the owner has to act in the Console.
     block = {
-        _pixel(retired, legacy, x, y) for x in range(100, 108) for y in range(100, 108)
+        _pixel(retired, legacy, x, y) for x in range(100, 108) for y in range(1500, 1508)
     }
-    assert block == {panel_format.WHITE, panel_format.BLACK}
+    assert block == {panel_format.RED}
     # The retired screen does not depend on any code.
     assert retired == pairing_image.render_retired_image(legacy)
 
@@ -189,12 +189,17 @@ def test_pairing_code_is_the_widest_giant_line_and_stays_in_the_margins(
     canvas = status.build_pairing(size, code, flat=True)
     bands = _white_bands(canvas)
     margin = status._geometry(size).margin
-    # Glyph, label, lead word, code, then the two instruction lines.
-    assert len(bands) >= 6
     widths = [right - left + 1 for _, _, left, right in bands]
-    lead_band, code_band = bands[2], bands[3]
-    assert code_band[3] - code_band[2] + 1 > widths[2]
-    assert code_band[1] - code_band[0] >= 0.4 * (lead_band[1] - lead_band[0])
+    if size[0] < size[1]:
+        # Glyph, lead word, code, then the two instruction lines.
+        assert len(bands) >= 5
+        lead_band, code_band = bands[1], bands[2]
+        assert code_band[3] - code_band[2] + 1 > widths[1]
+        assert code_band[1] - code_band[0] >= 0.4 * (lead_band[1] - lead_band[0])
+    else:
+        # Glyph, then lead word and code on one giant line across the width.
+        assert len(bands) >= 4
+        assert widths[1] >= 0.6 * (size[0] - 2 * margin)
     assert min(left for _, _, left, _ in bands) >= margin - 3
     assert max(right for _, _, _, right in bands) <= size[0] - margin
 

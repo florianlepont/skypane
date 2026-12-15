@@ -61,10 +61,15 @@ Two assumed defaults, both adjustable only in `server/pairing/pairings.py`:
 
 Hold states (watching, quiet hours, display off, battery empty, no
 connection, firmware update, retired) are drawn by
-`server/plane/render/giant/status.py` in a calm style in portrait and
-landscape. They ignore the theme and the pairing: the watching screen is black
-on white, the other six are white on a dark dithered field. `battery_empty`
-depends on the canvas size alone, so its bytes stay constant for a whole parked
+`server/plane/render/giant/status.py` in portrait and landscape, in French: a
+large icon top-left, the giant title (two stacked lines in portrait, one line
+across the width in landscape) and one short line at the bottom, with no label
+above the title. They ignore the theme and the pairing: the watching screen
+("EN ATTENTE", with a radar mark and no runway name, so it fits any location)
+is black on white; the screens that ask the owner to act (no connection,
+battery empty, retired) are white on solid red; quiet hours, display off and
+firmware update are white on the dark dithered field. `battery_empty` depends
+on the canvas size alone, so its bytes stay constant for a whole parked
 episode.
 
 ## Splitting rule
@@ -113,7 +118,9 @@ Only do this when the change to the giant output is intended.
 ## Firmware masks
 
 The NO CONNECTION and UPDATING hold screens are stamped by the firmware from
-committed 1-bpp ink masks cut from the flat (two-colour) status canvases.
+committed 1-bpp ink masks cut from the flat (two-colour) status canvases:
+UPDATING on the firmware's own dithered dark field, NO CONNECTION on a solid
+red field (`fp_hold_screen_render_solid`).
 Regenerate them with `firmware/tools/gen_fault_screen.py` (and
 `--screen updating`); the drift tests `server/test_fault_screen_mask.py` and
 `server/test_updating_screen_mask.py` prove the headers match the renderer.

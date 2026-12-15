@@ -2,12 +2,14 @@
 """The calm status screens: watching, quiet hours, display off, battery empty,
 no connection, updating and retired.
 
-One composition for all of them, in portrait and landscape: the production
-glyph top-left, a small label under it, two giant Anton lines flush left (whole
-words, each line sized to the width), and small body text bottom-left. The
-watching screen is white with black ink; the others are the dithered dark field
-with white ink. Colour themes never apply here. Geometry is derived from the
-canvas size, so any size of either orientation renders.
+One composition for all of them, in portrait and landscape: a large glyph
+top-left, the giant Anton title flush left (two stacked lines on a portrait
+panel, one line across a landscape panel), and one small body line
+bottom-left, all in French. The watching screen is white with black ink; the
+kinds that ask the owner to act (`RED_KINDS`) are a solid red field; the
+others are the dithered dark field. Both carry white ink. Colour themes never
+apply here. Geometry is derived from the canvas size, so any size of either
+orientation renders.
 
 Must not import `layout.py`: `layout.build_canvas` dispatches into this module.
 """
@@ -17,7 +19,7 @@ from typing import Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-from server import device_config
+from server import device_config, display_labels
 from server import panel_format as pf
 from server.plane import dither
 from server.plane.render import glyphs, landscape_card, landscape_common, style
@@ -28,55 +30,47 @@ Size = Tuple[int, int]
 KINDS = ("watching", "quiet_hours", "display_off", "battery_empty",
          "no_connection", "updating", "retired")
 
-RETIRED_BODY_LINES = (
-    "This frame was removed from SkyPane.",
-    "Ask an administrator to set it up again.",
-)
-
-_LABELS = {
-    "watching": "WATCHING",
-    "quiet_hours": "SLEEPING",
-    "display_off": "SWITCHED OFF",
-    "battery_empty": "CHARGE ME",
-    "no_connection": "OFFLINE",
-    "updating": "INSTALLING",
-    "retired": "",
-}
+# Giant lines by kind: stacked on a portrait panel, joined on one line on a
+# landscape panel. French, like the frame's own Wi-Fi screens.
 _LINES = {
-    "quiet_hours": ("QUIET", "HOURS"),
-    "display_off": ("DISPLAY", "OFF"),
-    "battery_empty": ("BATTERY", "EMPTY"),
-    "no_connection": ("NO", "CONNECTION"),
-    "updating": ("FIRMWARE", "UPDATE"),
-    "retired": ("FRAME", "RETIRED"),
+    "watching": ("EN", "ATTENTE"),
+    "quiet_hours": ("HEURES", "CALMES"),
+    "display_off": ("ÉCRAN", "ÉTEINT"),
+    "battery_empty": ("BATTERIE", "VIDE"),
+    "no_connection": ("HORS", "LIGNE"),
+    "updating": ("MISE", "À JOUR"),
+    "retired": ("CADRE", "RETIRÉ"),
 }
-# Retired frame screen of `build_retired`: the first line is the legacy one,
-# the second names the action on the frame itself. English only, same text for
-# every hardware type.
-RETIRED_RESET_BODY_LINES = (
-    RETIRED_BODY_LINES[0],
-    "Press Reset to set it up again.",
-)
-PAIRING_LEAD = "PAIR"
-PAIRING_LABEL = "PAIRING CODE"
+WATCHING_BODY_LINES = ("Le prochain avion s'affichera ici.",)
+NO_LOCATION_BODY_LINES = ("Choisissez un lieu dans l'app SkyPane.",)
+QUIET_HOURS_BODY_TEMPLATE = "Retour à %s"
+RETIRED_BODY_LINES = ("Réactivez-le dans la console.",)
+PAIRING_LEAD = "CODE"
 PAIRING_BODY_LINES = (
-    "Enter this code on the SkyPane companion page.",
-    "It changes about every 30 minutes.",
+    "Saisissez ce code dans l'app SkyPane.",
+    "Il change toutes les 30 minutes environ.",
 )
 _BODIES = {
-    "display_off": style.DISPLAY_OFF_BODY_LINES,
-    "battery_empty": style.BATTERY_EMPTY_BODY_LINES,
-    "no_connection": style.NO_CONNECTION_BODY_LINES,
-    "updating": style.UPDATING_BODY_LINES,
+    "display_off": ("Rallumez-le depuis l'app SkyPane.",),
+    "battery_empty": ("Branchez le câble USB-C.",),
+    "no_connection": ("Nouvel essai automatique.",),
+    "updating": ("Le cadre redémarre tout seul.",),
     "retired": RETIRED_BODY_LINES,
 }
+# Kinds that ask the owner to act: a solid red field, white ink, never
+# dithered (so the flat and dithered canvases are the same).
+RED_KINDS = ("no_connection", "battery_empty", "retired")
 # Kinds that show the battery-low glyph and source-fault badge, as before.
 _MARKED = ("watching", "quiet_hours", "display_off")
 
 # Share of a giant line's slot its font may fill, leaving a gap between lines.
 _LINE_FILL = 0.8
 _GIANT_MAX_FRACTION = 330 / 1200  # of the canvas width, portrait
-_LABEL_ICON_GAP_LANDSCAPE = 12
+# A landscape title is one line, at most this share of the canvas height.
+_LANDSCAPE_GIANT_FRACTION = 0.30
+# Cap height reference: lines are placed by the ink top of this letter, so
+# an accent above a capital never pushes its line down.
+_CAP_REFERENCE = "H"
 
 
 @dataclass(frozen=True)
@@ -84,8 +78,6 @@ class _Geometry:
     margin: int
     icon_top: int
     icon_h: int
-    label_y: int
-    label_px: int
     giant_top: int
     giant_bottom: int
     giant_max_px: int
@@ -96,26 +88,24 @@ class _Geometry:
 
 def _geometry(size: Size) -> _Geometry:
     """Portrait scales the 1200-wide design by width; landscape is designed
-    from the short side: 6.9% margin, 12.5% icon."""
+    from the short side: 6.9% margin, an icon 24% of the height. The icon is
+    large so a screen reads from across the room."""
     w, h = size
     if w < h:
         k = w / 1200
         return _Geometry(
-            margin=round(110 * k), icon_top=round(120 * k), icon_h=round(120 * k),
-            label_y=round(262 * k), label_px=round(52 * k),
-            giant_top=round(380 * k), giant_bottom=round(1180 * k),
+            margin=round(110 * k), icon_top=round(110 * k), icon_h=round(240 * k),
+            giant_top=round(430 * k), giant_bottom=round(1180 * k),
             giant_max_px=round(w * _GIANT_MAX_FRACTION),
             body_y=round(1290 * k), body_px=round(40 * k), body_step=round(58 * k))
     margin = round(h * 0.069)
-    icon_h = round(h * 0.125)
-    label_y = margin + icon_h + round(h * _LABEL_ICON_GAP_LANDSCAPE / 480)
     body_px = round(h * 20 / 480)
     step = round(h * 28 / 480)
     body_y = h - margin - step - body_px
     return _Geometry(
-        margin=margin, icon_top=margin, icon_h=icon_h, label_y=label_y,
-        label_px=round(h * 22 / 480), giant_top=round(h * 150 / 480),
-        giant_bottom=body_y - round(h * 20 / 480), giant_max_px=round(h * 0.25),
+        margin=margin, icon_top=margin, icon_h=round(h * 0.24),
+        giant_top=round(h * 189 / 480), giant_bottom=body_y - round(h * 20 / 480),
+        giant_max_px=round(h * _LANDSCAPE_GIANT_FRACTION),
         body_y=body_y, body_px=body_px, body_step=step)
 
 
@@ -146,46 +136,38 @@ def _fit_anton(line: str, max_px: int, width: int) -> ImageFont.FreeTypeFont:
     return font
 
 
-def _headline(kind: str, runway_id: str) -> Tuple[Tuple[str, ...], str]:
-    """Giant lines and label of the watching screen: the empty heading minus
-    its leading word ("Watching Runway 3" -> RUNWAY / 3). A heading without
-    that word is split before its last word."""
-    words = style.empty_heading_text(runway_id).upper().split()
-    if words[0] == "WATCHING" and len(words) > 1:
-        words = words[1:]
-        cut = 1
-    else:
-        cut = max(1, len(words) - 1)
-    first, rest = " ".join(words[:cut]), " ".join(words[cut:])
-    return ((first, rest) if rest else (first,)), _LABELS[kind]
-
-
 def _body_lines(kind: str, runway_id: str, quiet_hours_until: Optional[str]) -> Tuple[str, ...]:
     if kind == "watching":
-        return tuple(style.empty_body_lines(runway_id))
+        if runway_id == display_labels.NO_LOCATION_DISPLAY_ID:
+            return NO_LOCATION_BODY_LINES
+        return WATCHING_BODY_LINES
     if kind == "quiet_hours":
         if isinstance(quiet_hours_until, str) and quiet_hours_until:
-            return (style.QUIET_HOURS_BODY_TEMPLATE % quiet_hours_until,)
+            return (QUIET_HOURS_BODY_TEMPLATE % quiet_hours_until,)
         return ()
     return tuple(_BODIES[kind])
 
 
 def _paint_text(canvas: Image.Image, geom: _Geometry, size: Size, lines: Tuple[str, ...],
-                label: str, body: Tuple[str, ...], ink: int) -> None:
-    """Giant lines, label and body, each flush left at the margin."""
+                body: Tuple[str, ...], ink: int) -> None:
+    """Giant lines and body, flush left at the margin. Portrait stacks the
+    lines at one shared size (the largest every line fits); landscape joins
+    them on one line across the width. Lines sit on the cap height of
+    `_CAP_REFERENCE`, so accents rise above it instead of moving the line."""
     draw = ImageDraw.Draw(canvas)
     width = size[0] - 2 * geom.margin
-    slot = (geom.giant_bottom - geom.giant_top) / 2
-    max_px = min(geom.giant_max_px, round(slot * _LINE_FILL))
+    if size[0] > size[1]:
+        lines = (" ".join(lines),)
+        font = _fit_anton(lines[0], geom.giant_max_px, width)
+        slot = 0.0
+    else:
+        slot = (geom.giant_bottom - geom.giant_top) / 2
+        max_px = min(geom.giant_max_px, round(slot * _LINE_FILL))
+        font = fonts.anton(min(int(_fit_anton(line, max_px, width).size) for line in lines))
+    cap_top = _ink_box(font, _CAP_REFERENCE)[1]
     for i, line in enumerate(lines):
-        font = _fit_anton(line, max_px, width)
-        left, top, _right, _bottom = _ink_box(font, line)
-        draw.text((geom.margin - left, round(geom.giant_top + slot * i) - top),
+        draw.text((geom.margin - _ink_box(font, line)[0], round(geom.giant_top + slot * i) - cap_top),
                   line, font=font, fill=ink)
-    if label:
-        label_font = fonts.inter_bold(geom.label_px)
-        draw.text((geom.margin - _ink_box(label_font, label)[0], geom.label_y),
-                  label, font=label_font, fill=ink)
     body_font = fonts.inter_bold(geom.body_px)
     for i, line in enumerate(body):
         draw.text((geom.margin, geom.body_y + i * geom.body_step), line, font=body_font, fill=ink)
@@ -225,20 +207,27 @@ def build_status(kind: str, size: Size, *, quiet_hours_until: Optional[str] = No
     every other argument: its bytes depend on `size` and `flat` alone.
     """
     return _build(kind, size, quiet_hours_until, source_fault, battery_low,
-                  runway_id, flat, None)
+                  runway_id, flat)
 
 
 def build_retired(size: Size) -> Image.Image:
-    """The retired frame screen of `size`: the calm "retired" composition with
-    the reset instruction as its second body line. `build_status("retired")`
-    keeps the legacy body for the giant render."""
-    return _build("retired", size, None, False, False,
-                  device_config.DEFAULT_RUNWAY_ID, False, RETIRED_RESET_BODY_LINES)
+    """The retired frame screen of `size`, the "retired" status kind."""
+    return _build("retired", size, None, False, False, device_config.DEFAULT_RUNWAY_ID, False)
+
+
+def _field(kind: str, size: Size, flat: bool) -> Image.Image:
+    if kind == "watching":
+        return pf.new_canvas(pf.IDX_WHITE, size)
+    if kind in RED_KINDS:
+        return pf.new_canvas(pf.IDX_RED, size)
+    if flat:
+        return pf.new_canvas(style.DIMMED_FIELD_IDX, size)
+    field: Image.Image = dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
+    return field
 
 
 def _build(kind: str, size: Size, quiet_hours_until: Optional[str], source_fault: bool,
-           battery_low: bool, runway_id: str, flat: bool,
-           body_override: Optional[Tuple[str, ...]]) -> Image.Image:
+           battery_low: bool, runway_id: str, flat: bool) -> Image.Image:
     if kind not in KINDS:
         raise ValueError("unknown status kind: %r" % (kind,))
     size = (int(size[0]), int(size[1]))
@@ -246,24 +235,12 @@ def _build(kind: str, size: Size, quiet_hours_until: Optional[str], source_fault
         source_fault = battery_low = False
         quiet_hours_until = None
         runway_id = device_config.DEFAULT_RUNWAY_ID
-    watching = kind == "watching"
-    ink = style.EMPTY_INK if watching else style.DIMMED_INK
-    if watching:
-        canvas = pf.new_canvas(pf.IDX_WHITE, size)
-    elif flat:
-        canvas = pf.new_canvas(style.DIMMED_FIELD_IDX, size)
-    else:
-        canvas = dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
+    ink = style.EMPTY_INK if kind == "watching" else style.DIMMED_INK
+    canvas = _field(kind, size, flat)
     geom = _geometry(size)
-    if watching:
-        lines, label = _headline(kind, runway_id)
-    else:
-        lines, label = _LINES[kind], _LABELS[kind]
-    mask = icons.icon_mask(kind, geom.icon_h)
-    canvas.paste(ink, (geom.margin, geom.icon_top), mask)
-    body = body_override if body_override is not None \
-        else _body_lines(kind, runway_id, quiet_hours_until)
-    _paint_text(canvas, geom, size, lines, label, body, ink)
+    canvas.paste(ink, (geom.margin, geom.icon_top), icons.icon_mask(kind, geom.icon_h))
+    _paint_text(canvas, geom, size, _LINES[kind],
+                _body_lines(kind, runway_id, quiet_hours_until), ink)
     if kind in _MARKED:
         _paint_marks(canvas, size, ink, source_fault, battery_low)
     return canvas
@@ -272,8 +249,8 @@ def _build(kind: str, size: Size, quiet_hours_until: Optional[str], source_fault
 def build_pairing(size: Size, code: str, *, flat: bool = False) -> Image.Image:
     """"P"-mode pairing canvas of `size` showing `code` (already in its
     XXXX-XXXX display form), in the calm status composition: the link glyph,
-    a small label, a giant lead word, the code as the second giant line (sized
-    to the width like every giant line) and the instructions bottom-left.
+    a giant lead word, the code as the second giant line and the
+    instructions bottom-left.
 
     `flat` gives the two-colour canvas of `build_status`. Not a status kind:
     `build_status` still refuses "pairing", and the portrait pairing screen
@@ -286,7 +263,7 @@ def build_pairing(size: Size, code: str, *, flat: bool = False) -> Image.Image:
         canvas = dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
     geom = _geometry(size)
     ink = style.DIMMED_INK
-    canvas.paste(ink, (geom.margin, geom.icon_top), icons.icon_mask("pairing", geom.icon_h))
-    _paint_text(canvas, geom, size, (PAIRING_LEAD, code), PAIRING_LABEL,
-                PAIRING_BODY_LINES, ink)
+    # The link glyph is wide: half the icon height gives it a similar weight.
+    canvas.paste(ink, (geom.margin, geom.icon_top), icons.icon_mask("pairing", geom.icon_h // 2))
+    _paint_text(canvas, geom, size, (PAIRING_LEAD, code), PAIRING_BODY_LINES, ink)
     return canvas
