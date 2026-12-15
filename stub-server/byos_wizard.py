@@ -7,9 +7,11 @@ until its owner finishes the wizard.
   `<companion>/welcome?c=<code>`: its pairing code, issued, stored (salted
   hash only) and rotated exactly like the pairing screen's. The frame's
   claim token never leaves the frame.
-- Once claimed, while its wizard is open, it shows it with a QR code to
-  `<companion>/start`, which signs the person in and opens the first
-  unfinished step.
+- Once claimed, while its wizard is open and its owner has not reached the
+  last page, it shows it with a QR code to `<companion>/start`, which signs
+  the person in and opens the first unfinished step. From the last page on
+  it shows its own picture, and the first one served is recorded: that is
+  the wizard's "first image".
 
 The companion's address comes from configuration only
 (`server.companion_origin`); without it the screen has no QR code.
@@ -42,8 +44,15 @@ def render_pending(profile, code):
     return pairing_image.render_continue_image(profile, resume_text(code), SCREEN_LANG)
 
 
-def is_open(state_dir):
-    return wizard_state.is_open(state_dir)
+def shows_continue(state_dir):
+    return wizard_state.shows_continue(state_dir)
+
+
+def note_picture(state_dir):
+    """The frame is being served its own picture: the wizard's first image
+    once its owner reached the last page (nothing for a frame with no open
+    wizard)."""
+    wizard_state.note_first_image(state_dir)
 
 
 def claimed_panel(root_state_dir, mac, hardware_type):

@@ -4,7 +4,8 @@
 frame prepared for the getting-started wizard shows it with a QR code to its
 resume address (its own pairing code), a classic pending frame keeps the
 pairing screen, and once claimed the frame shows it with a QR code to the
-wizard until the wizard ends, then its picture again."""
+wizard until its owner reaches the last page, then its picture again (the
+first one served is recorded)."""
 import hashlib
 import os
 import sys
@@ -133,9 +134,16 @@ def test_a_claimed_frame_shows_the_continue_screen_until_the_wizard_ends(tmp_pat
         device_dir = os.path.join(state_dir, "devices", result.device_id)
         expected = pairing_image.render_continue_image(_profile(), ORIGIN + "/start", "fr")
         assert _display(server, token) == expected
-        wizard_state.finish(device_dir)
+        assert not wizard_state.first_image_shown(device_dir)
+        # Once its owner reached the wizard's last page the frame shows its
+        # picture, and the first one served is the wizard's first image.
+        wizard_state.mark_choices_done(device_dir)
         with open(os.path.join(device_dir, "panel.bin"), "rb") as fh:
-            assert _display(server, token) == fh.read()
+            picture = fh.read()
+        assert _display(server, token) == picture
+        assert wizard_state.first_image_shown(device_dir)
+        wizard_state.finish(device_dir)
+        assert _display(server, token) == picture
     finally:
         server.stop()
 

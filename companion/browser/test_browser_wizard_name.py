@@ -54,7 +54,7 @@ def test_the_name_step_fits_and_saves(rig, new_context, viewport, scheme, lang):
         button = page.get_by_role("button", name=CONTINUE[lang])
         assert button.bounding_box()["height"] >= 44 - 1
         button.click()
-        page.wait_for_url("**/devices/%s/" % rig.seed.owned_id)
+        page.wait_for_url("**/start/style")
         assert _names(rig) == ("Camille", "Martin")
     finally:
         context.close()
