@@ -25,7 +25,7 @@ THEMES = ("light", "dark")
 LANGS = ("en", "fr")
 SYSTEM = "/fleet?view=system"
 ONLINE_WORD = {"en": "Online", "fr": "En ligne"}
-NOT_SEEN_WORD = {"en": "Not seen yet", "fr": "Pas encore vu"}
+NO_CONTACT_WORD = {"en": "No contact", "fr": "Sans contact"}
 
 
 def _make_live_frame_online(state_dir):
@@ -139,6 +139,7 @@ def test_the_fleet_list_separates_its_groups_by_room_and_no_rule(new_context, ri
 
 _HEADINGS = """() => [...document.querySelectorAll(
     '.fleet-frame .fleet-blocks > section > .section-label, .fleet-split__list .fleet-list-group > .section-label')]
+  .filter(e => e.getClientRects().length)
   .map(e => {
     const s = getComputedStyle(e), r = e.getBoundingClientRect();
     const prev = e.parentElement.previousElementSibling, own = e.parentElement.getBoundingClientRect();
@@ -211,8 +212,11 @@ def test_an_online_row_does_not_show_the_word_online_but_keeps_it_for_assistive_
 @pytest.mark.parametrize("lang", LANGS)
 def test_a_row_that_is_not_online_keeps_its_status_words(new_context, rig, lang):
     with console_page(new_context, rig.server, "/fleet", WIDE, lang=lang) as page:
-        found = page.evaluate(_ROW_STATE, rig.seed.owned_id)
-        assert found["present"] and found["text"].startswith(NOT_SEEN_WORD[lang]), found
+        # The fixture's own frame was last seen long ago.
+        quiet = page.locator(".fleet-frame-row a.row__main", has_text=NO_CONTACT_WORD[lang]).first
+        frame_id = quiet.get_attribute("href").split("frame=", 1)[1]
+        found = page.evaluate(_ROW_STATE, frame_id)
+        assert found["present"] and found["text"].startswith(NO_CONTACT_WORD[lang]), found
         assert found["width"] > 20 and found["height"] > 8, found
         for label in (fx.MAC_PENDING, fx.MAC_RETIRED):
             row = page.locator(".fleet-frame-row", has_text=label)

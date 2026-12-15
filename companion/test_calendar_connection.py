@@ -227,15 +227,14 @@ def test_a_refused_paste_shows_the_explicit_error_on_the_page_and_nothing_is_ech
 
 def test_connection_page_controls_connected_vs_not_connected():
     """connected: masked host, 'New link', Replace and Disconnect (a confirmation dialog that
-    says what happens to the flights). Not connected: 'Calendar link', Connect, the one
-    how-it-works line and no Disconnect. Save and Cancel are the floating bar"""
+    says what happens to the flights). Not connected: 'Calendar link', a one-line hint, Connect
+    and no Disconnect. The button is the form's own: the page has no floating bar"""
     connected = _connect_page(**_STATES["ok"][0])
-    submit = connected.select_one(".dirty-bar button[data-pending-label]")
-    assert submit.text().strip() == "Save" and submit.attrs["data-pending-label"] == "Checking…"
-    assert submit.attrs["form"] == "calendar-connect-form"
+    submit = connected.select_one("form#calendar-connect-form button[data-calendar-submit]")
+    assert submit.text().strip() == "Replace" and submit.attrs["data-pending-label"] == "Checking…"
     assert connected.select_one("form#calendar-connect-form").attrs["action"] == (
         "/settings/calendar/connect")
-    assert connected.select_one("a.dirty-bar__cancel").attrs["href"] == "/display/calendar"
+    assert not connected.select(".dirty-bar")
     trigger = connected.select_one("a.form-page__danger")
     dialog = connected.select_one("dialog.modal")
     assert trigger.attrs["href"] == "#" + dialog.attrs["id"]
@@ -245,13 +244,12 @@ def test_connection_page_controls_connected_vs_not_connected():
     assert form.select_one('input[name="confirm"]').attrs.get("value") == "yes"
     assert "autofocus" in dialog.select_one("a.modal__dismiss").attrs
     assert "New link" in connected.text()
-    assert "does not track" not in connected.text()
 
     fresh = _connect_page(**_STATES["none"][0])
     assert not fresh.select("dialog") and not fresh.select("a.form-page__danger")
     assert "Connect a calendar" in fresh.text()
-    assert "does not track" in fresh.text()
-    assert fresh.select_one(".dirty-bar button[data-pending-label]").text().strip() == "Save"
+    assert "Private link, never shown again" in fresh.text()
+    assert fresh.select_one("button[data-calendar-submit]").text().strip() == "Connect"
 
 
 def test_the_connection_page_is_titled_for_the_task_and_follows_the_list():

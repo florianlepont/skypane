@@ -2761,10 +2761,6 @@ a.row-action {
   gap: var(--space-xs);
 }
 
-.users-pills:empty {
-  display: none;
-}
-
 /* On a narrow card the status words may take two lines rather than run under
  * the switch. */
 @media (max-width: 79.49rem) {
@@ -2970,15 +2966,17 @@ a.row-action {
     max-width: 100%;
   }
 
+  /* The table says a status as a dot and a word in the last sign-in column, and "(you)"
+   * after the signed-in address: no pills. */
   .users-meta,
-  .users-you,
   .users-menu__role {
     display: none;
   }
 
-  .users-status,
-  .users-pills {
-    display: flex;
+  .users-seen-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }}
 
 @media (max-width: 599.98px) {

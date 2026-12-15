@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the calendar connection page: it is a page (no modal) reached from the
 status row's one button at 390 and 1280 px in both languages and both themes with usable controls
-(>= 44 px targets, 16 px field) and no overflow; the floating Cancel and Connect bar sits above the
-tab bar on a phone; a plain visit leaves focus alone; a replace round-trips through the real route
+(>= 44 px targets, 16 px field) and no overflow; the form's own Connect button shows from the start,
+disabled while the field is empty; a plain visit leaves focus alone; a replace round-trips through the real route
 and a refused one returns to the page with the error and leaves the working connection untouched;
 the Connect button shows its pending label while the server reads the link; Disconnect confirms in
 a dialog; and with scripts blocked the same flows work through plain links and forms.
@@ -25,8 +25,8 @@ pytestmark = pytest.mark.browser
 CONNECT_ROUTE = "/display/calendar/connect"
 OPENER = ".calendar-status a.calendar-manage"
 URL_INPUT = "#calendar-connect-url"
-SAVE = ".dirty-bar button[type=submit]"
-CANCEL = ".dirty-bar a.dirty-bar__cancel"
+SAVE = "form#calendar-connect-form button[data-calendar-submit]"
+BACK = "a.form-back"
 DISCONNECT_LINK = "a.form-page__danger[data-modal-open]"
 DISCONNECT_DIALOG = "dialog#disconnect-calendar"
 OLD_URL = "https://old-calendar.example/published/2/OLDSECRET?auth=OLDTOKEN"
@@ -70,9 +70,9 @@ def _active_id(page):
     return page.evaluate("() => document.activeElement && document.activeElement.id")
 
 
-def test_the_button_opens_the_page_and_cancel_returns_to_the_list(new_context, server):
-    """Choose calendar is a link to a page (no dialog opens), Cancel and the back link return to
-    the list untouched"""
+def test_the_button_opens_the_page_and_the_back_link_returns_to_the_list(new_context, server):
+    """Choose calendar is a link to a page (no dialog opens) with no floating bar: its button
+    shows at once, disabled until a link is typed; the back link returns to the list untouched"""
     _connect_old(server)
     context, page = _open_page(
         new_context, server, VIEWPORT_DESKTOP, "/display/calendar", wait_for=OPENER)
@@ -81,19 +81,16 @@ def test_the_button_opens_the_page_and_cancel_returns_to_the_list(new_context, s
         page.wait_for_url("**" + CONNECT_ROUTE)
         page.locator(URL_INPUT).wait_for(state="visible")
         assert page.locator("dialog[open]").count() == 0
-        # The Save bar waits for an edit; Cancel is in it once something is typed.
-        assert page.locator(".dirty-bar").is_hidden()
+        assert page.locator(".dirty-bar").count() == 0
+        assert page.locator(SAVE).is_visible() and page.locator(SAVE).is_disabled()
         page.locator(URL_INPUT).fill("https://typed.example/")
-        page.locator(CANCEL).wait_for(state="visible")
-        page.once("dialog", lambda dialog: dialog.accept())
-        page.locator(CANCEL).click()
+        assert page.locator(SAVE).is_enabled()
+        page.locator(URL_INPUT).fill("")
+        assert page.locator(SAVE).is_disabled()
+        page.locator(BACK).click()
         page.wait_for_url("**/display/calendar")
         assert _state(page) == "ok"
         assert calendar_rules.configured_calendar_url(server.frame_dir) == OLD_URL
-        page.locator(OPENER).click()
-        page.wait_for_url("**" + CONNECT_ROUTE)
-        page.locator("a.form-back").click()
-        page.wait_for_url("**/display/calendar")
     finally:
         context.close()
 
@@ -101,9 +98,8 @@ def test_the_button_opens_the_page_and_cancel_returns_to_the_list(new_context, s
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("viewport", [VIEWPORT_PHONE, VIEWPORT_DESKTOP], ids=["390", "1280"])
 def test_the_page_is_usable_in_both_themes(new_context, server, viewport, lang):
-    """the page shows only the masked host, with a 16 px field, 44 px controls, the floating bar
-    in the viewport (above the tab bar on a phone) and nothing overflowing - light and dark; the
-    full link is nowhere in the page"""
+    """the page shows only the masked host, with a 16 px field, 44 px controls, the button in the
+    card and nothing overflowing - light and dark; the full link is nowhere in the page"""
     _connect_old(server)
     context, page = _open_page(new_context, server, viewport, CONNECT_ROUTE, lang)
     try:
@@ -117,20 +113,12 @@ def test_the_page_is_usable_in_both_themes(new_context, server, viewport, lang):
             assert font_px >= 16, (theme, font_px)
             where = "calendar page (%s, %s, %d)" % (lang, theme["theme"], viewport["width"])
             page.locator(URL_INPUT).fill("https://typed.example/")
-            page.locator(SAVE).wait_for(state="visible")
-            for selector in (URL_INPUT, SAVE, CANCEL, DISCONNECT_LINK, "a.form-back"):
+            for selector in (URL_INPUT, SAVE, DISCONNECT_LINK, BACK):
                 _assert_hit_target(page, selector, where)
-            bar = page.locator(".dirty-bar").bounding_box()
-            assert bar["x"] >= 0 and bar["x"] + bar["width"] <= viewport["width"], bar
-            assert bar["y"] >= 0 and bar["y"] + bar["height"] <= viewport["height"], bar
-            if viewport["width"] < 960:
-                tab = page.locator(".tab-bar").bounding_box()
-                assert bar["y"] + bar["height"] <= tab["y"] + 0.5, (bar, tab)
+            card = page.locator(".form-page__card").bounding_box()
+            button = page.locator(SAVE).bounding_box()
+            assert card["x"] <= button["x"] and button["x"] + button["width"] <= card["x"] + card["width"]
             assert _assert_no_page_overflow(page, where) == ""
-            sizes = page.evaluate(
-                "args => args.map(s => getComputedStyle(document.querySelector(s)).fontSize)",
-                [SAVE, CANCEL])
-            assert sizes[0] == sizes[1], (where, "Save and Cancel differ in type size", sizes)
         french = "Nouveau lien" in page.locator(".form-page__card").inner_text()
         assert french == (lang == "fr")
     finally:
@@ -178,7 +166,7 @@ def test_a_refused_replace_returns_to_the_page_with_the_error_and_keeps_the_old_
         assert page.locator(URL_INPUT).input_value() == ""
         assert calendar_rules.configured_calendar_url(server.frame_dir) == OLD_URL
         assert calendar_rules.load_calendar_registry(server.frame_dir) == before
-        page.locator(CANCEL).click()
+        page.locator(BACK).click()
         page.wait_for_url("**/display/calendar")
         assert _state(page) == "ok"
         assert "2 flights in the next 48 h" in page.locator(".calendar-status__detail").inner_text()
@@ -194,7 +182,7 @@ def test_the_connect_button_shows_a_pending_label_on_submit(new_context, server)
     context, page = _open_page(new_context, server, VIEWPORT_PHONE, CONNECT_ROUTE)
     try:
         page.fill(URL_INPUT, NEW_URL)
-        assert page.locator(SAVE).inner_text() == "Save"
+        assert page.locator(SAVE).inner_text() == "Connect"
         page.evaluate(
             "() => document.querySelector('[data-calendar-connect]')"
             ".addEventListener('submit', e => e.preventDefault())")

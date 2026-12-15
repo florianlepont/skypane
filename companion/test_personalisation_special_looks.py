@@ -163,7 +163,7 @@ def _page(server, session, path, lang=None):
 
 def test_the_new_special_look_is_a_page_with_the_unchanged_fields_and_a_docked_bar(served):
     """the new look page posts the same fields to the same route, shows the look cards (no
-    separate big picture), and carries Cancel (a link back to the list) and Save in the docked bar"""
+    separate big picture), and carries Next and Save in the card, with no docked bar"""
     server, session = served
     page = _page(server, session, "/display/special-looks/new")
     form = page.select_one("form#special-look-form")
@@ -176,11 +176,9 @@ def test_the_new_special_look_is_a_page_with_the_unchanged_fields_and_a_docked_b
     for gone in (".look-frame__image", ".form-page__preview", ".form-page__caption"):
         assert not form.select(gone), gone
     assert page.select("dialog[open]") == [] and page.select("details.special-add") == []
-    bar = page.select_one(".dirty-bar")
-    assert bar.select_one("a.dirty-bar__cancel").attrs["href"] == _scoped(server, "/display/special-looks")
-    assert bar.select_one("a.dirty-bar__cancel").text() == "Cancel"
-    submit = bar.select_one('button[type="submit"]')
-    assert submit.attrs["form"] == "special-look-form" and submit.text() == "Save"
+    assert page.select(".dirty-bar") == []
+    assert form.select_one("button[data-special-next]").text() == "Next"
+    assert form.select_one('button[type="submit"]').text() == "Save"
     assert page.select_one("a.form-back").attrs["href"] == _scoped(server, "/display/special-looks")
     current = page.select_one('nav.personalisation-nav a[aria-current="page"]')
     assert current.attrs["data-pers-view"] == "special-looks"
@@ -207,18 +205,18 @@ def test_editing_a_special_look_keeps_its_key_and_preselects_its_look(served):
     assert page.select_one(".dirty-bar__message").text() == "Edit special look"
     assert page.select_one('.dirty-bar button[type="submit"]').text() == "Save"
     unknown = _page(server, session, "/display/special-looks/edit?rule_kind=prefix&rule_key=ZZZ")
-    assert unknown.select_one(".dirty-bar__message").text() == "New special look"
+    assert unknown.select(".dirty-bar") == [] and unknown.select("form[data-special-steps]")
     hostile = _page(
         server, session, "/display/special-looks/edit?rule_kind=%3Cb%3E&rule_key=%3Cscript%3E")
-    assert hostile.select_one(".dirty-bar__message").text() == "New special look"
+    assert hostile.select(".dirty-bar") == [] and hostile.select("form[data-special-steps]")
 
 
 def test_the_edit_and_new_pages_are_french_in_french(served):
     server, session = served
     colour_rules.add_rule(server.frame_dir, "prefix", "TVF", "green_light")
     new = _page(server, session, "/display/special-looks/new", lang="fr")
-    assert new.select_one(".dirty-bar__message").text() == "Nouvelle allure spéciale"
-    assert new.select_one('.dirty-bar button[type="submit"]').text() == "Enregistrer"
+    assert new.select_one("button[data-special-next]").text() == "Suivant"
+    assert new.select_one('#special-look-form button[type="submit"]').text() == "Enregistrer"
     edit = _page(
         server, session, "/display/special-looks/edit?rule_kind=prefix&rule_key=TVF", lang="fr")
     assert edit.select_one(".dirty-bar__message").text() == "Modifier l’allure spéciale"

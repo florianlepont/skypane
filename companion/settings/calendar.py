@@ -109,18 +109,9 @@ CALENDAR_PRIVATE_NOTE = i18n.msg(
     "calendar_group.private_link_never_shown_again", "Private link, never shown again")
 CALENDAR_URL_PLACEHOLDER = i18n.msg(
     "calendar_group.https_or_webcal", "https:// or webcal://…")
-CALENDAR_URL_HINT = i18n.msg(
-    "calendar_group.the_private_ical_link_it_stays_on_the_server",
-    "The private iCal link. It stays on the server and is never shown again.")
 CALENDAR_REPLACE_HINT = i18n.msg(
     "calendar_group.the_old_link_stays_active_until_the_new_one",
     "The old link stays active until the new one has answered.")
-# Shown in the connect sheet only. Shares its "no surveillance verb"
-# discipline with companion.settings.form's vocabulary note.
-CALENDAR_HOW_IT_WORKS_BODY = i18n.msg(
-    "calendar_group.only_colours_a_flight_already_on_screen",
-    "Only colours a flight already on screen; does not track or announce "
-    "anything. Applies at the frame's next wake.")
 CALENDAR_ERROR_INVALID = i18n.msg(
     "calendar_group.that_isn_t_a_calendar_link",
     "That isn't a calendar link: it must start with https:// or webcal://.")
@@ -340,9 +331,10 @@ def _status_row_html(state, title, detail_html):
 
 def _url_form_html(connected, error_message):
     """The paste-or-replace form: write-only field (never a `value`
-    attribute), its hint and its inline error. Its submit button is in the
-    page's floating bar (`form=`). The pending label travels as a data
-    attribute on that button so the script carries no copy."""
+    attribute), its one-line hint, its inline error and its submit button, shown
+    from the start (the script keeps it disabled while the field is empty). The
+    pending label travels as a data attribute on that button so the script
+    carries no copy."""
     hint_id = "calendar-url-hint"
     error_id = "calendar-connect-url-error"
     describedby = hint_id + (" " + error_id if error_message else "")
@@ -351,12 +343,15 @@ def _url_form_html(connected, error_message):
         '<p class="field-error text-label" id="%s" role="alert">%s</p>'
         % (error_id, escape_html(i18n.t(error_message)))) if error_message else ""
     label = CALENDAR_NEW_LINK_LABEL if connected else CALENDAR_LINK_LABEL
-    hint = CALENDAR_REPLACE_HINT if connected else CALENDAR_URL_HINT
-    how_html = "" if connected else (
-        '<p class="text-label form-page__note">%s</p>'
-        % escape_html(i18n.t(CALENDAR_HOW_IT_WORKS_BODY)))
+    hint = CALENDAR_REPLACE_HINT if connected else CALENDAR_PRIVATE_NOTE
+    submit_html = (
+        '<button type="submit" class="btn btn--primary form-page__submit" '
+        'data-calendar-submit data-pending-label="%s">%s</button>' % (
+            escape_html(i18n.t(CALENDAR_CHECKING_TEXT)), escape_html(i18n.t(
+                CALENDAR_REPLACE_BUTTON_TEXT if connected else CALENDAR_CONNECT_BUTTON_TEXT))))
     return (
-        '<form class="form-page__section" id="%s" method="post" action="%s" data-calendar-connect>%s'
+        '<form class="form-page__section" id="%s" method="post" action="%s" data-calendar-connect '
+        'data-leave-guard>%s'
         '<label for="calendar-connect-url" class="form-page__label">%s</label>'
         '<input type="text" id="calendar-connect-url" name="calendar_url" '
         'autocomplete="off" spellcheck="false" maxlength="%d" placeholder="%s" '
@@ -366,7 +361,7 @@ def _url_form_html(connected, error_message):
         CONNECT_FORM_ID, device_scope.scoped(CALENDAR_CONNECT_ROUTE, "POST"), csrf_field(),
         escape_html(i18n.t(label)), CALENDAR_URL_MAX_LEN,
         escape_html(i18n.t(CALENDAR_URL_PLACEHOLDER)), describedby, invalid,
-        hint_id, escape_html(i18n.t(hint)), error_html, how_html)
+        hint_id, escape_html(i18n.t(hint)), error_html, submit_html)
 
 
 def _disconnect_html(provider):

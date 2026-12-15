@@ -262,50 +262,11 @@ def _window_row(tree):
 
 
 @pytest.mark.parametrize("who", ["co", "owner", "admin"])
-def test_a_calibrated_frame_shows_one_read_only_screen_window_row(rig, monkeypatch, who):
-    den = _den(rig, monkeypatch, frame_window.Margins(40, 20, 44, 6))
-    _body, tree = _page(rig, who, device_id=den)
-    row = _window_row(tree)
-    assert row.attrs["data-frame-window"] == "calibrated"
-    assert row.select_one(".row__label").text().strip() == "Screen window"
-    assert row.select_one(".row__detail").text().strip() == "Calibrated for this frame"
-    assert not _controls(row)
-    assert "row--action" not in row.attrs["class"]
-    assert len(tree.select("li[data-frame-window]")) == 1
-    order = [
-        r.select_one(".row__label").text().strip() for r in tree.select("li.row")
-        if r.select(".row__label")]
-    assert order.index("Screen window") == order.index("Name") + 1
-
-
-@pytest.mark.parametrize("who", ["co", "owner"])
-def test_an_uncalibrated_frame_says_it_uses_the_window_of_its_type(rig, monkeypatch, who):
-    den = _den(rig, monkeypatch)
-    _body, tree = _page(rig, who, device_id=den)
-    row = _window_row(tree)
-    assert row.attrs["data-frame-window"] == "type"
-    assert row.select_one(".row__detail").text().strip() == "Uses the window of its frame type"
-    assert not _controls(row)
-
-
-def test_the_screen_window_row_reads_in_french(rig, monkeypatch):
-    den = _den(rig, monkeypatch, frame_window.Margins(40, 20, 44, 6))
-    _body, tree = _page(rig, "co", lang="fr", device_id=den)
-    row = _window_row(tree)
-    assert row.select_one(".row__label").text().strip() == "Fenêtre d’affichage"
-    assert row.select_one(".row__detail").text().strip() == "Calibrée pour ce cadre"
-
-
-def test_the_portrait_frame_has_no_screen_window_row(rig):
-    for who in ("co", "owner", "admin"):
-        body, tree = _page(rig, who)
-        assert _window_row(tree) is None and "Screen window" not in body
-
-
-def test_the_row_adds_no_form_or_route_to_the_page(rig, monkeypatch):
-    den = _den(rig, monkeypatch, frame_window.Margins(40, 20, 44, 6))
-    _body, with_row = _page(rig, "co", device_id=den)
-    _body, without = _page(rig, "co")
-    assert ([f.attrs.get("action") for f in with_row.select("form")]
-            == [f.attrs.get("action").replace(rig.device_id, den) for f in without.select("form")])
-    assert not [a for a in with_row.select("a") if "calibration" in a.attrs.get("href", "")]
+@pytest.mark.parametrize("margins", [None, frame_window.Margins(40, 20, 44, 6)])
+def test_the_frame_settings_page_has_no_screen_window_row(rig, monkeypatch, who, margins):
+    """the screen window is changed from the Console only; the account side says nothing of it"""
+    den = _den(rig, monkeypatch, margins)
+    body, tree = _page(rig, who, device_id=den)
+    assert _window_row(tree) is None and "Screen window" not in body
+    _body, fr = _page(rig, who, lang="fr", device_id=den)
+    assert _window_row(fr) is None

@@ -96,16 +96,8 @@ def _pick_mode(page):
     page.click("label:has(#place-mode-area)")
 
 
-def _type_key(page):
-    page.locator("[name=rule_key]").fill("AFR")
-
-
 def _pick_other_card(page):
-    page.locator("label.look-pick__card:has(input:not(:checked))").first.click()
-
-
-def _type_calendar_url(page):
-    page.locator("#calendar-connect-url").fill("https://calendar.example/feed.ics")
+    page.locator("label.look-pick__card:has(input:not(:checked)) >> visible=true").first.click()
 
 
 def _change_wake(page):
@@ -130,11 +122,8 @@ def _fleet_route(server):
 PAGES = [
     ("departures", layout.DISPLAY_ROUTE, ".look-dot", _pick_look),
     ("arrivals", layout.DISPLAY_ARRIVALS_ROUTE, ".look-dot", _pick_arrivals_look),
-    ("special-look-new", layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE, "label.look-pick__card", _type_key),
-    ("special-look-edit", layout.DISPLAY_SPECIAL_LOOK_EDIT_ROUTE + "?rule_key=TVF",
+    ("special-look-edit", layout.DISPLAY_SPECIAL_LOOK_EDIT_ROUTE + "?rule_kind=prefix&rule_key=TVF",
      "label.look-pick__card", _pick_other_card),
-    ("calendar-connect", layout.DISPLAY_CALENDAR_CONNECT_ROUTE, "#calendar-connect-url",
-     _type_calendar_url),
     ("location", "/detection", "#place-mode-area", _pick_mode),
     ("fleet", _fleet_route, WAKE_CONTROL, _change_wake),
 ]
@@ -189,7 +178,7 @@ def test_every_page_shows_the_same_save_bar(new_context, server, viewport, lang,
             assert m[button]["height"] >= floor - SUBPIXEL and m[button]["width"] >= floor, (
                 where, button)
         assert m["scrollW"] <= m["clientW"], where
-        if name == "location" or "special" not in name and name != "calendar-connect":
+        if name == "location" or "special" not in name:
             assert m["messageText"] == UNSAVED[lang], (where, m["messageText"])
         # The Location page on a phone draws the same bar as the actions of its compact card, at
         # the card's top right, not as a strip of its own.
@@ -245,7 +234,7 @@ new MutationObserver((records, observer) => {
 """
 # The pages whose bar appears only once something changed.
 _REVEALING = [page for page in PAGES if page[0] in (
-    "departures", "arrivals", "special-look-new", "calendar-connect", "fleet")]
+    "departures", "arrivals", "fleet")]
 
 
 @pytest.mark.parametrize("name,route,ready,edit", _REVEALING, ids=[p[0] for p in _REVEALING])

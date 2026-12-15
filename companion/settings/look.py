@@ -103,6 +103,7 @@ STYLE_LABELS = {
     (BACKGROUND_SOFT, STRIPE_SOFT): i18n.msg("look.style_soft_stripe_on_soft", "Soft stripe on soft"),
 }
 PLAIN_PAPER_LABEL = i18n.msg("look.plain_paper", "Plain paper")
+STYLE_AXIS_LABEL = i18n.msg("look.style", "Pattern")
 COLOUR_AXIS_LABEL = i18n.msg("look.colour", "Main colour")
 BACKGROUND_AXIS_LABEL = i18n.msg("look.background", "Background")
 STRIPE_AXIS_LABEL = i18n.msg("look.diagonal_stripe", "Diagonal stripe")
@@ -226,6 +227,61 @@ def gap_reason(colour, background, stripe, theme_ids=None):
     if background == BACKGROUND_SOFT and stripe == STRIPE_SOFT:
         return REASON_SOFT_ON_SOFT
     return REASON_NO_THEME
+
+
+# Plain paper has no colour and no pattern of its own: it opens the solid pattern's cards.
+_PLAIN_STYLE = (BACKGROUND_FULL, STRIPE_NONE)
+
+
+def _style_of(theme_id):
+    colour, background, stripe = theme_axes(theme_id)
+    return _PLAIN_STYLE if colour is None else (background, stripe)
+
+
+def style_slug(theme_id):
+    """The pattern a theme's card belongs to, as an attribute value ("full-none")."""
+    return "%s-%s" % _style_of(theme_id)
+
+
+def style_order(theme_ids):
+    """A sort key for `theme_ids`: by pattern in the patterns' own order, plain paper first,
+    then in registry order."""
+    patterns = list(STYLE_LABELS)
+    order = {theme_id: i for i, theme_id in enumerate(theme_ids)}
+
+    def key(theme_id):
+        colour = theme_axes(theme_id)[0]
+        return (patterns.index(_style_of(theme_id)), colour is not None, order[theme_id])
+    return key
+
+
+def style_name_html(theme_id):
+    """A card's name: the colour ("Red", or "White" for plain paper), then its pattern in a span a script
+    hides once the pattern row shows one pattern at a time; read whole, it is the sentence."""
+    colour, background, stripe = theme_axes(theme_id)
+    if colour is None:
+        return escape_html(i18n.t(BACKGROUND_LABELS[BACKGROUND_PAPER]))
+    return '%s<span class="look-pick__style">, %s</span>' % (
+        escape_html(i18n.t(COLOUR_LABELS[colour])),
+        escape_html(i18n.t(STYLE_LABELS[(background, stripe)]).lower()))
+
+
+def style_select_html(theme_ids, chosen_theme_id):
+    """The pattern row above the theme cards: a native select of the patterns `theme_ids`
+    hold, the chosen theme's pattern selected. Hidden until a script shows it, since only a
+    script shows one pattern at a time."""
+    present = {_style_of(theme_id) for theme_id in theme_ids}
+    chosen = _style_of(chosen_theme_id) if chosen_theme_id in theme_ids else None
+    options = "".join(
+        '<option value="%s-%s"%s>%s</option>' % (
+            style[0], style[1], " selected" if style == chosen else "",
+            escape_html(i18n.t(label)))
+        for style, label in STYLE_LABELS.items() if style in present)
+    return (
+        '<label class="look-style-row" data-look-style-row hidden>'
+        '<span class="look-style-row__label">%s</span>'
+        '<select class="look-style-row__select" data-look-style-select>%s</select></label>'
+    ) % (escape_html(i18n.t(STYLE_AXIS_LABEL)), options)
 
 
 def look_sentence(theme_id):

@@ -75,7 +75,7 @@ def test_threshold_override_and_missing_battery():
 def test_french_words():
     expected = {
         frame_status.WORD_RETIRED: "Retiré",
-        frame_status.WORD_WAITING: "En attente d’appairage",
+        frame_status.WORD_WAITING: "En attente d’association",
         frame_status.WORD_NO_CONTACT: "Sans contact",
         frame_status.WORD_NOT_SEEN: "Pas encore vu",
         frame_status.WORD_LOW_BATTERY: "Batterie faible",

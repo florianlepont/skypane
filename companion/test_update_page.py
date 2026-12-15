@@ -313,7 +313,7 @@ def test_the_card_has_no_footer_naming_the_running_version():
     view = _running_view([newer], installed_at=["2026-09-28T11:00:00+00:00"])
     html = update_page.update_page(_ctx(), view, "")
     assert "On the frame" not in html and not _cta(html).select(".update-cta__on")
-    assert "Sur le cadre" not in _fr_html(view)
+    assert not _cta(_fr_html(view)).select(".update-cta__on")
     running = _rows(html)["fw-v1.0.0"]
     assert [chip.text() for chip in running.select(".banner__pill")] == ["Running"]
 
@@ -427,7 +427,7 @@ def test_a_row_beside_a_rollback_action_counts_its_notes_on_its_own_line():
     row = _rows(update_page.update_page(_ctx(), view, ""))["fw-v0.9.0"]
     assert row.select_one(".update-item__count").text() == "Notes"
     assert not row.select(".update-item__notes-label")
-    assert _rows(_fr_html(view))["fw-v0.9.0"].select_one(".update-item__count").text() == "Remarques"
+    assert _rows(_fr_html(view))["fw-v0.9.0"].select_one(".update-item__count").text() == "Notes de version"
 
 
 
@@ -450,7 +450,7 @@ def test_running_chip_is_on_the_running_row_only_and_reads_en_cours_in_french():
     assert [chip.text() for chip in rows["fw-v1.1.0"].select(".banner__pill")] == ["Newest"]
     assert "update-item--running" in rows["fw-v1.0.0"].attrs["class"].split()
     fr_rows = _rows(_fr_html(view))
-    assert [chip.text() for chip in fr_rows["fw-v1.0.0"].select(".banner__pill")] == ["En cours"]
+    assert [chip.text() for chip in fr_rows["fw-v1.0.0"].select(".banner__pill")] == ["Sur le cadre"]
 
 
 
@@ -955,9 +955,10 @@ def test_the_fleet_versions_are_a_flat_list_with_the_action_always_in_view():
     assert not rows["fw-v1.1.0"].select("details")
     fr = parse_html(_embedded(view, "fr"))
     assert [c.text() for r in fr.select("li.update-item") for c in r.select(".banner__pill")] == [
-        "Plus récente", "En cours"]
+        "Plus récente", "Sur le cadre"]
     assert "Revenir à fw-v1.0.0" in str(_embedded(view, "fr"))
-    assert not doc.select(".update-sum") and "Sur le cadre" not in fr.text()
+    # The French Running chip reads "Sur le cadre": no other text, such as a footer, says it.
+    assert not doc.select(".update-sum") and fr.text().count("Sur le cadre") == 1
 
 
 def test_a_frame_with_no_known_next_wake_gets_a_sentence_without_a_time():

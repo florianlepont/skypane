@@ -197,7 +197,7 @@ def test_from_1200px_the_list_is_a_flat_column_beside_the_frame(new_context, rig
 
 _FLATNESS = """() => {
   const page = getComputedStyle(document.documentElement).backgroundColor;
-  const round = e => e.matches('.banner__pill, .switch__thumb, .dot');
+  const round = e => e.matches('.banner__pill, .switch__thumb, .dot, .console-tip__button, .console-tip__text');
   const seen = [...document.querySelectorAll('.fleet-blocks, .fleet-blocks *')].filter(
     e => e.getClientRects().length > 0 && !e.closest('dialog'));
   const shadows = [], radii = [], fills = [];
@@ -234,7 +234,7 @@ def test_the_frame_sections_are_flat_rows_with_no_rule_between_them(new_context,
 
 _ROW_ICONS = """() => {
   const rows = {
-    state: '.fleet-block--ids ~ .fleet-block .fleet-tile',
+    state: '#fleet-section-state .fleet-tile',
     settings: '.fleet-block--settings .fleet-tile',
     access: '.fleet-block--access .access-person',
     diagnostics: '.fleet-block--diag .group > li'};
@@ -301,8 +301,8 @@ def test_the_icons_add_nothing_to_the_accessibility_tree(new_context, rig, which
                 snapshots[(name, section)] = page.locator(section).aria_snapshot()
     for section in (".fleet-block--access", ".fleet-block--diag"):
         if section == ".fleet-block--diag" and snapshots[("phone", section)] == "":
-            # A phone leaves out a Diagnostics block that has nothing to report.
-            assert "Not reported by this firmware" in snapshots[("wide", section)]
+            # The page leaves out a Diagnostics block that has nothing to report, at every width.
+            assert snapshots[("wide", section)] == ""
             continue
         assert snapshots[("wide", section)] == snapshots[("phone", section)], section
 
@@ -409,8 +409,10 @@ def test_touch_draws_the_same_rows_and_controls_as_a_mouse(new_context, rig, whi
         fine = {selector: drawn_rects(page, selector) for selector in DRAWN}
     with console_page(new_context, rig.server, path, WIDE, coarse=True) as page:
         coarse = {selector: drawn_rects(page, selector) for selector in DRAWN}
+    assert any(fine.values()), "nothing was drawn"
     for selector in DRAWN:
-        assert_same_drawing(fine[selector], coarse[selector])
+        if fine[selector] or coarse[selector]:
+            assert_same_drawing(fine[selector], coarse[selector])
 
 
 def test_touch_keeps_a_44px_hit_area_on_the_fleet_controls(new_context, rig):

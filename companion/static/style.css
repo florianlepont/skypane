@@ -7329,32 +7329,24 @@ button.row-menu__item {
   }
 }
 
-/* A phone stacks Identity, State, Settings, Access, Frame and then Diagnostics
- * under the frame's header row and the anchors: they count on from them, one
- * step each. */
+/* A phone stacks State, Settings, Access, Tools, Identity and Diagnostics under the
+ * frame's header row and the anchors: they count on from them, one step each, and the last
+ * two, below the first screen, enter with the Tools. */
 @media (max-width: 959px) {
   .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .group-block:nth-child(1) {
     --reveal-index: 2;
   }
 
-  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .group-block:nth-child(2) {
+  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--settings {
     --reveal-index: 3;
   }
 
-  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .group-block:nth-child(3) {
+  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--access {
     --reveal-index: 4;
   }
 
-  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .group-block:nth-child(4) {
+  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > :is(.fleet-block--options, .fleet-block--ids, .fleet-block--diag) {
     --reveal-index: 5;
-  }
-
-  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--options {
-    --reveal-index: 6;
-  }
-
-  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--diag {
-    --reveal-index: 7;
   }
 }
 
@@ -8405,4 +8397,69 @@ html.is-picture-transition .preview-frame__image {
   pointer-events: none;
   opacity: 0;
   z-index: 3;
+}
+
+/* The "i" button after the name of a Console setting or tool, and the bubble that holds its
+ * description (console_only.info_tip_html). Hidden until a Console sheet shows it. The bubble
+ * takes the toast's colours, which flip with the theme. */
+/* Above the stretched hit area of a row's own button, so a tap on it opens the bubble only. */
+.console-tip {
+  position: relative;
+  z-index: 2;
+  display: inline-block;
+  margin-inline-start: 6px;
+  vertical-align: -2px;
+  font-weight: var(--weight-regular);
+}
+
+/* A row's label clips its overflow, so the button follows the label instead of sitting in it. */
+.row__text:has(> .console-tip) {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* A 44px button round the 16px mark; the negative margin keeps the line at the mark's size. */
+.console-tip__button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  margin: -14px;
+  border-radius: 50%;
+  list-style: none;
+  color: var(--frame-muted, var(--color-text));
+  cursor: pointer;
+}
+
+.console-tip__button::-webkit-details-marker {
+  display: none;
+}
+
+/* No disclosure chevron. */
+.console-tip__button::before {
+  content: none;
+}
+
+.console-tip[open] .console-tip__button {
+  color: var(--color-text);
+}
+
+.console-tip__text {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: -10px;
+  width: max-content;
+  max-width: min(17rem, 70vw);
+  padding: var(--space-sm) var(--space-12);
+  border-radius: var(--radius-control);
+  background: var(--color-toast-bg);
+  color: var(--color-toast-fg);
+  box-shadow: var(--shadow-card-hover);
+  font-size: var(--font-label-size);
+  line-height: 1.4;
+  white-space: normal;
+  text-transform: none;
 }

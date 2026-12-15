@@ -260,8 +260,8 @@ def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None,
         '<div class="fleet-tile fleet-tile--wide fleet-tile--control" data-state="off" %s="%s">'
         '<span class="fleet-tile__text">'
         '<span class="fleet-tile__head"><span class="fleet-tile__icon">%s</span>'
-        '<label class="fleet-tile__label" id="%s" for="%s">%s</label></span>'
-        '<span class="fleet-tile__meta">%s</span>%s</span>'
+        '<label class="fleet-tile__label" id="%s" for="%s">%s</label>%s</span>'
+        '<span class="fleet-tile__meta">%s</span></span>'
         '<span class="fleet-tile__ui">%s'
         '<select id="%s" class="fleet-choice-select" name="%s" data-choice-select%s>%s</select>'
         '%s%s%s</span>'
@@ -270,8 +270,9 @@ def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None,
         DIRTY_SECTION_ATTR, escape_html(i18n.t(REDRAW_LABEL)),
         icon_html("icon-picture", 20),
         REDRAW_LABEL_ID, REDRAW_SELECT_ID, escape_html(i18n.t(REDRAW_LABEL)),
+        console_only.info_tip_html(
+            i18n.t(REDRAW_LABEL), i18n.t(console_only.BRIEF_IMAGE_REFRESH)),
         escape_html(i18n.t(REDRAW_CAPTION)),
-        console_only.brief_html(console_only.BRIEF_IMAGE_REFRESH),
         _stepper_html(selected, error_attrs, view),
         REDRAW_SELECT_ID, REDRAW_FIELD_NAME, error_attrs, _options_html(selected, view),
         console_only.shown_value_html(dict(_choices(view)).get(selected, "")), hint_html, _field_error_html(errors, REDRAW_FIELD_NAME, REDRAW_SELECT_ID))

@@ -23,9 +23,10 @@
   // background refresh replaced the opener while the dialog was open.
   var openerHref = "";
   // The open menus Escape and an outside tap close: row menus and the frame
-  // button's popover, and the phone More sheet.
+  // button's popover, the phone More sheet and a Console setting's info bubble.
   var MENU_SELECTOR =
-    "details.row-menu[open], details.frame-menu[open], details.tab-bar__more[open]";
+    "details.row-menu[open], details.frame-menu[open], details.tab-bar__more[open], " +
+    "details.console-tip[open]";
   var HOLD_SELECTOR = "input:not([type=hidden]), select, textarea";
 
   function closestTag(node, tag) {

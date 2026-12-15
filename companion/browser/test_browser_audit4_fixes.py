@@ -40,36 +40,17 @@ def _open(new_context, server, path, viewport, lang="en", who="admin", theme="li
     return context, page, seed
 
 
-def _bar_hidden(page):
-    return page.evaluate("() => document.querySelector('.dirty-bar').hidden")
-
-
-@pytest.mark.parametrize("path,field,who", [
-    ("/display/special-looks/new", "[name=rule_key]", "admin")], ids=["special-look"])
-def test_a_form_page_bar_appears_only_once_a_field_changed(
-        new_context, app_server_in_process, path, field, who):
-    server = app_server_in_process
-    context, page, _seed = _open(new_context, server, path, VIEWPORT_PHONE, who=who)
-    try:
-        page.wait_for_function(
-            "() => document.querySelector('.dirty-bar') && document.readyState === 'complete'")
-        assert _bar_hidden(page)
-        original = page.input_value(field)
-        page.fill(field, original + "X")
-        page.wait_for_function("() => !document.querySelector('.dirty-bar').hidden", timeout=5000)
-        page.fill(field, original)
-        page.wait_for_function("() => document.querySelector('.dirty-bar').hidden", timeout=5000)
-    finally:
-        context.close()
-
-
-def test_a_form_page_bar_is_in_the_page_without_script(new_context, app_server_in_process):
+def test_the_new_special_look_steps_need_no_script(new_context, app_server_in_process):
+    """without script both steps of a new special look show at once, with Save in the card"""
     server = app_server_in_process
     context, page, _seed = _open(
         new_context, server, "/display/special-looks/new", VIEWPORT_PHONE, who="admin",
         js_enabled=False)
     try:
-        assert page.locator(".dirty-bar button.dirty-bar__save").is_visible()
+        assert page.locator("#special-look-form button[type=submit]").is_visible()
+        assert page.locator("label.look-pick__card").first.is_visible()
+        assert not page.locator("[data-special-next]").is_visible()
+        assert page.locator(".dirty-bar").count() == 0
     finally:
         context.close()
 
@@ -112,12 +93,11 @@ def test_the_user_status_follows_the_last_sign_in(new_context, app_server_in_pro
     server = app_server_in_process
     context, page, seed = _open(new_context, server, "/users", VIEWPORT_DESKTOP)
     try:
+        # An active person shows their last sign-in; anyone else a dot and their state.
         row = page.locator("#user-%d" % seed.admin_id)
-        assert row.locator(".users-pill--invited:visible").count() == 0
-        # The Console draws no Active word (the switch says it), so the status is the pill that
-        # is not hidden in the markup.
-        assert row.locator(".users-pill--active:not([hidden])").count() == 1
-        assert page.locator("#user-%d .users-pill--invited:visible" % seed.owner_id).count() == 1
+        assert row.locator(".users-seen-state:visible").count() == 0
+        state = page.locator("#user-%d .users-seen-state:visible" % seed.owner_id)
+        assert state.count() == 1 and "Invited" in state.inner_text()
     finally:
         context.close()
 

@@ -37,14 +37,6 @@ _BACK_TEXT = i18n.msg("frame_data.back_to_account", "Back to Account")
 
 _GROUP_FRAME = i18n.msg("frame_settings.group_frame", "Frame")
 _ROW_NAME = i18n.msg("frame_settings.name", "Name")
-_ROW_WINDOW = i18n.msg("frame_settings.window", "Screen window")
-_WINDOW_CALIBRATED = i18n.msg(
-    "frame_settings.window_calibrated", "Calibrated for this frame")
-_WINDOW_TYPE = i18n.msg(
-    "frame_settings.window_type", "Uses the window of its frame type")
-# What the Screen window row says for each state of the view's `window`.
-WINDOW_CALIBRATED = "calibrated"
-WINDOW_TYPE = "type"
 _GROUP_ACCESS = i18n.msg("frame_settings.access", "Access")
 _LEAVE_TEXT = i18n.msg("co_managers.leave", "Leave this frame")
 _REMOVE_FRAME_TEXT = i18n.msg("co_managers.remove_frame", "Remove this frame")
@@ -58,15 +50,12 @@ class View(NamedTuple):
     """What the page shows about one frame for one person: the frame's id (its
     own forms act on it) and name, whether the person may rename it, the Manage
     Access group's view (None when they may not manage access) and whether they
-    may leave it (a co-manager). `frame_window` is the state of the frame's screen window,
-    `WINDOW_CALIBRATED` or `WINDOW_TYPE`, or "" for a frame type that draws on the whole
-    screen (no row)."""
+    may leave it (a co-manager)."""
     device_id: str
     name: str
     can_rename: bool
     access: co_managers_card.CardView | None
     can_leave: bool
-    frame_window: str = ""
 
 
 def _opens(row_html):
@@ -85,21 +74,9 @@ def _name_row(view):
         extra_class="frame-settings-name"))
 
 
-def _window_row(view):
-    """The read-only Screen window row: calibrated for this frame, or the type's window. No
-    link, button or form: the window is changed from the Console. "" for a frame type that
-    takes no window."""
-    if view.frame_window not in (WINDOW_CALIBRATED, WINDOW_TYPE):
-        return ""
-    text = _WINDOW_CALIBRATED if view.frame_window == WINDOW_CALIBRATED else _WINDOW_TYPE
-    return ui_groups.row(
-        i18n.t(_ROW_WINDOW), icon="icon-nav-display", detail=i18n.t(text),
-        extra_class="frame-settings-window", attrs='data-frame-window="%s"' % view.frame_window)
-
-
 def _frame_group(view):
     return ui_groups.group(
-        _name_row(view) + _window_row(view), i18n.t(_GROUP_FRAME), "frame-settings-frame",
+        _name_row(view), i18n.t(_GROUP_FRAME), "frame-settings-frame",
         extra_class=update_settings_page.HINTS_CLASS)
 
 

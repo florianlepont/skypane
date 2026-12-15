@@ -291,18 +291,26 @@ def console_row_html(view, frame_name):
         return ""
     waiting = view.state in (STATE_PENDING, STATE_SETUP)
     refused = view.state == STATE_REFUSED
+    # A state the row reports (a wait, the time the frame is back, how the last setup
+    # ended) stays in view; the description of the action sits behind the row's "i"
+    # button.
     detail = _esc(_console_detail(view))
     if refused and view.reason:
         detail += '<span class="wifi-change__reason">%s</span>' % _esc(
             i18n.t(_CONSOLE_REASON) % view.reason)
+    if waiting or view.back_clock or view.state in (STATE_REFUSED, STATE_JOINED):
+        tip, detail_html = "", '<span class="row__detail">%s</span>' % detail
+    else:
+        tip, detail_html = console_only.info_tip_html(
+            i18n.t(_ROW), _console_detail(view)), ""
     classes = "row fleet-option wifi-change-option" + (
         " wifi-change-option--%s" % view.state if view.state in (STATE_REFUSED, STATE_JOINED)
         else "")
     row = (
         '<li class="%s"%s>%s<div class="row__main">'
-        '<span class="row__text"><span class="row__label">%s</span>'
-        '<span class="row__detail">%s</span></span></div>%s%s</li>' % (
+        '<span class="row__text"><span class="row__label">%s</span>%s'
+        '%s</span></div>%s%s</li>' % (
             classes, " " + WAIT_ATTR if waiting else "",
-            console_only.row_icon_html("icon-wireless"), _console_label(view),
-            detail, _wait_mark() if waiting else "", _console_control(view, frame_name)))
+            console_only.row_icon_html("icon-wireless"), _console_label(view), tip,
+            detail_html, _wait_mark() if waiting else "", _console_control(view, frame_name)))
     return row + (_console_ack_row(view) if refused else "")

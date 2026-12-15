@@ -431,6 +431,12 @@
     border-top-width: 0;
   }
 
+  /* Every second person has the zebra tint, in the list form and on the table's cells. */
+  .dashboard-shell--console .users-table tbody > .users-row:nth-child(even),
+  .dashboard-shell--console .users-table tbody > .users-row:nth-child(even) > .users-cell {
+    background: var(--console-zebra);
+  }
+
   .dashboard-shell--console .users-table .users-avatar {
     width: 24px;
     height: 24px;
@@ -737,7 +743,7 @@
     box-sizing: border-box;
     height: var(--console-table-row-h);
     padding: 0 var(--space-sm);
-    border-bottom: 1px solid var(--console-line);
+    border-bottom: 0;
   }
 
   .dashboard-shell--console .users-table tbody .users-row:last-child .users-cell {
@@ -791,9 +797,8 @@
     line-height: 16px;
   }
 
-  /* A row is told apart by its hairline and a tint under the pointer. The Active word is the
-   * switch's job, the Invited word is the short one, and a person who never signed in is a
-   * dash (the words stay for a screen reader). */
+  /* A row is told apart by the zebra tint and a tint under the pointer, and a person who
+   * never signed in is a dash (the words stay for a screen reader). */
   .dashboard-shell--console .users-table tbody > .users-row:hover .users-cell {
     background: color-mix(in srgb, var(--color-text) 4%, transparent);
   }
@@ -1156,7 +1161,7 @@
  * selection, a hover or a warning tint on the same row keeps winning. */
 @media screen and (min-width: 960px) {
   .dashboard-shell--console :where(
-    .fleet-list .group > .row:nth-child(even),
+    .fleet-list .group > .row.fleet-frame-row--zebra,
     .fleet-frame .fleet-tiles--rows > li:nth-child(even),
     .fleet-frame .fleet-blocks .group > li:nth-child(even),
     .fleet-versions .update-hist__list > li:nth-child(even),
@@ -1914,6 +1919,20 @@
     align-items: flex-start;
     flex-wrap: nowrap;
     row-gap: 0;
+  }
+
+  /* A tool whose description sits behind its "i" button: the button follows the name. */
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group > .row.fleet-option > .row__main > .row__text:has(> .console-tip) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option > .row__main > .row__text:has(> .console-tip) {
+    align-items: center;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list .row__label:has(+ .console-tip) {
+    flex: 0 1 auto;
   }
 
   /* The plus of the add row is a plain 14px icon in the icon column. */

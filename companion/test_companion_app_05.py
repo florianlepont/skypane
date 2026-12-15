@@ -1419,9 +1419,9 @@ def test_site_wide_editorial_floor_all_six_routes_both_languages(make_app_server
         "site-wide total: only %d .section-caption element(s) measured across all six "
         "routes/both languages, expected at least %d" % (site_total_captions, site_total_min))
 
-    # Only the calendar privacy explanation (on the connection page) is still rendered; the
-    # look-section intro the other exemption names no longer renders anywhere.
-    expected_skip_count = 1
+    # The look-section intro the exemption names no longer renders anywhere, and the calendar
+    # connection page now has a one-line hint, so no caption needs the exemption.
+    expected_skip_count = 0
     for lang in ("en", "fr"):
         assert skip_counts[lang] == expected_skip_count, (
             "%s: expected exactly %d CAPTION_FLOOR_EXEMPTIONS skip(s) across the whole site, "

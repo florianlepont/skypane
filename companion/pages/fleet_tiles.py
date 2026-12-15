@@ -24,7 +24,7 @@ _SPARK_PAD = 4
 _STATE_HEADING = i18n.msg("admin_fleet.block_state", "State")
 _DETAILS = i18n.msg("admin_fleet.tile_details", "Details")
 _FIRMWARE = i18n.msg("admin_fleet.tile_firmware", "Software")
-_NO_CHECK_IN = i18n.msg("health.row_no_check_in", "No check-in yet")
+_NEVER = i18n.msg("admin_fleet.tile_never", "Never")
 _LABEL_CONNECTION = i18n.msg("admin_fleet.tile_connection", "Last contact")
 _LABEL_BATTERY = i18n.msg("health.row_battery", "Battery")
 _LABEL_FLIGHT_DATA = i18n.msg("health.row_flight_data", "Flight data")
@@ -101,44 +101,65 @@ def _tile(href, state, icon_id, label, value_html, meta_html, extra_html="", com
             "</a>" if href else "</div>"))
 
 
+def _verdict_html(tile):
+    """A State tile's sentence, or "" when all it says is that things are fine: the tile's
+    green icon already says so (its state word stays for assistive technology)."""
+    from companion import health_rows
+    if health_rows.resolved_state(tile.state) == "ok":
+        return ""
+    return escape_html(tile.verdict)
+
+
 def tiles_section_html(frame_id, tiles, firmware):
     """The State section: the label and the three tiles. `tiles` is a
     `health_page.FrameTiles` or None for a frame that never checked in;
     `firmware` a `update_page.FirmwareSummary`."""
     from companion import health_rows
-    from companion.ui import groups as ui_groups
     battery = view_href(frame_id, VIEW_BATTERY)
     versions = view_href(frame_id, VIEW_VERSIONS)
-    if tiles is None:
-        none = i18n.t(_NO_CHECK_IN)
-        cells = (
-            _tile(None, "off", "icon-info", i18n.t(_LABEL_CONNECTION), escape_html(none), ""),
-            _tile(battery, "off", "icon-battery", i18n.t(_LABEL_BATTERY), "", ""),
-            _tile(None, "off", "icon-server", i18n.t(_LABEL_FLIGHT_DATA), "", "", wide=True))
-    else:
-        conn, batt, flight = tiles.connection, tiles.battery, tiles.pipeline
-        cells = (
-            _tile(None, conn.state, health_rows.STATE_ICON_IDS[
-                health_rows.resolved_state(conn.state)], i18n.t(_LABEL_CONNECTION),
-                escape_html(conn.verdict), conn.age_html),
-            _tile(battery, batt.state, "icon-battery", i18n.t(_LABEL_BATTERY),
-                  escape_html(batt.value or batt.verdict),
-                  escape_html(batt.verdict if batt.value else ""),
-                  _spark_html(tiles.battery_curve)),
-            _tile(None, flight.state, "icon-server", i18n.t(_LABEL_FLIGHT_DATA),
-                  escape_html(flight.verdict), flight.age_html, wide=True))
     headline = escape_html(i18n.t(firmware.headline))
     version = '<span class="mono">%s</span>' % escape_html(firmware.version)
+    firmware_state = _TONE_STATES.get(firmware.tone, "off")
     firmware_cell = _tile(
-        versions, _TONE_STATES.get(firmware.tone, "off"), "icon-nav-update",
+        versions, firmware_state, "icon-nav-update",
         i18n.t(_FIRMWARE), version if firmware.version else headline,
-        headline if firmware.version else "", wide=True)
+        headline if firmware.version and firmware_state != "ok" else "", wide=True)
+    if tiles is None:
+        return _state_section_html(_never_checked_in_cells(firmware_cell, firmware))
+    conn, batt, flight = tiles.connection, tiles.battery, tiles.pipeline
+    cells = (
+        _tile(None, conn.state, health_rows.STATE_ICON_IDS[
+            health_rows.resolved_state(conn.state)], i18n.t(_LABEL_CONNECTION),
+            _verdict_html(conn), conn.age_html),
+        _tile(battery, batt.state, "icon-battery", i18n.t(_LABEL_BATTERY),
+              escape_html(batt.value) if batt.value else _verdict_html(batt),
+              _verdict_html(batt) if batt.value else "",
+              _spark_html(tiles.battery_curve)),
+        _tile(None, flight.state, "icon-server", i18n.t(_LABEL_FLIGHT_DATA),
+              _verdict_html(flight), flight.age_html, wide=True))
+    return _state_section_html("".join(cells) + firmware_cell)
+
+
+def _never_checked_in_cells(firmware_cell, firmware):
+    """The State tiles of a frame that never checked in: Last contact says Never, and the
+    battery and flight data tiles, which would be empty, are left out; the software tile
+    stays unless all it would say is that no version was reported."""
+    from companion.pages import update_page
+    silent = not firmware.version and firmware.headline == update_page.NO_VERSION_REPORTED_TEXT
+    return _tile(
+        None, "off", "icon-info", i18n.t(_LABEL_CONNECTION), escape_html(i18n.t(_NEVER)), ""
+    ) + ("" if silent else firmware_cell)
+
+
+def _state_section_html(cells_html):
+    """The State section around its tiles' `<li>` markup."""
+    from companion.ui import groups as ui_groups
     return (
         '<section class="group-block fleet-block" id="%sstate" '
         'aria-labelledby="fleet-block-state">%s<ul class="fleet-tiles fleet-tiles--rows">%s</ul></section>' % (
             SECTION_ID_PREFIX,
             ui_groups.section_label(i18n.t(_STATE_HEADING), "fleet-block-state"),
-            "".join(cells) + firmware_cell))
+            cells_html))
 
 
 SYSTEM_BLOCK_ID_PREFIX = "system-topic-"

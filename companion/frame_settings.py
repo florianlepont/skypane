@@ -17,7 +17,7 @@ Security invariants:
   which never returns a device address, token or another frame's data.
 """
 from companion import access, firmware_frames, i18n, layout, prefs, route_types, wifi_change
-from companion.pages import account_page, frame_calibration, frame_settings_page as page
+from companion.pages import account_page, frame_settings_page as page
 from companion.ui import shell as ui_shell
 
 OWNER_DEVICE = route_types.OWNER_DEVICE
@@ -31,15 +31,6 @@ def _frame_name(device):
     return ui_shell.device_display_name(device)
 
 
-def _window_state(device):
-    """How the frame's screen window stands, from the margins the Device already
-    carries: calibrated, the type's window, or "" for a type that draws on the whole
-    screen."""
-    if not frame_calibration.takes_window(device):
-        return ""
-    return page.WINDOW_TYPE if device.margins is None else page.WINDOW_CALIBRATED
-
-
 def _view(h, device, principal):
     """The page's `View` of `device` for `principal`."""
     owner = principal.user_id is not None and device.owner_user_id == principal.user_id
@@ -50,7 +41,7 @@ def _view(h, device, principal):
     return page.View(
         device_id=device.id, name=_frame_name(device), can_rename=can_manage,
         access=h._access_view(device, principal) if can_manage else None,
-        can_leave=can_leave, frame_window=_window_state(device))
+        can_leave=can_leave)
 
 
 def handle_get(h, m):

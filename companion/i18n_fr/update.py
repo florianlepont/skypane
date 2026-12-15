@@ -23,7 +23,7 @@ MESSAGES = {
     "update.col_version": "Version",
     "update.col_state": "État",
     "update.col_released": "Sortie",
-    "update.col_notes": "Remarques",
+    "update.col_notes": "Notes de version",
     "update.installed_software": "Logiciel installé",
     "update.no_version_reported_yet": "Aucune version signalée pour le moment",
 
@@ -94,7 +94,7 @@ MESSAGES = {
         "Publiez une version en poussant un tag fw-v*. Elle apparaîtra ici "
         "une fois que la CI aura terminé la construction et la signature.",
 
-    "update.running_badge": "En cours",
+    "update.running_badge": "Sur le cadre",
 
     "update.bench": "Banc d’essai",
     "update.this_is_a_bench_build": "Il s’agit d’une version de banc d’essai.",

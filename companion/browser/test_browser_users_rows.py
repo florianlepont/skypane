@@ -37,9 +37,13 @@ ALL_WIDTHS = PHONES + WIDTHS
 _READY = animation_settle.SETTLED
 
 _ROWS = """() => [...document.querySelectorAll('.users-table .users-row')].map((row) => {
+  // Boxes that overlap vertically share a line, so an inline dot beside a word is one line.
   const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el);
-    return new Set([...range.getClientRects()].filter((r) => r.width > 0)
-      .map((r) => Math.round(r.top))).size; };
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0)
+      .sort((a, b) => a.top - b.top);
+    let count = 0, bottom = -Infinity;
+    for (const r of rects) { if (r.top >= bottom - 1) { count += 1; } bottom = Math.max(bottom, r.bottom); }
+    return count; };
   const email = row.querySelector('.users-email');
   const seen = row.querySelector('.users-cell--seen');
   const frames = row.querySelector('.users-cell--frames');
@@ -139,9 +143,10 @@ def test_the_last_sign_in_is_one_line_and_the_frames_never_break_inside_a_part(
         suffix = "cogestionnaire" if lang == "fr" else "co-manager"
         assert any(suffix in row["frames"] for row in rows), rows
         if table:
-            never = "Jamais connecté" if lang == "fr" else "Never signed in"
-            assert sum(row["seen"] == never for row in rows) >= 2, rows
-            assert any(row["seen"] != never for row in rows), rows
+            # A person who never signed in shows their state word in place of a date.
+            invited = "Invité" if lang == "fr" else "Invited"
+            assert sum(row["seen"].startswith(invited) for row in rows) >= 2, rows
+            assert any(not row["seen"].startswith(invited) for row in rows), rows
         for row in rows:
             assert row["seenShown"] == table and row["framesShown"] == table, row
             assert row["metaShown"] != table, row

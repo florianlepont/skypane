@@ -265,15 +265,14 @@ def test_users_table_form_has_table_rows_under_a_plain_header(new_context, rig, 
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_role_chips_are_flat_and_keep_their_words(new_context, rig, theme):
+def test_the_users_table_says_status_with_a_dot_and_no_chip(new_context, rig, theme):
     with console_page(new_context, rig.server, "/users", WIDE, theme=theme) as page:
-        chips = _styles(page, ".users-pill")
-        assert chips
-        assert all(chip["radius"] == 4 for chip in chips), chips
-        words = [chip["text"] for chip in chips]
-        # The Active word is the switch's job in the Console, and Invited is its short word.
-        assert "You" in words and "Active" not in words
+        assert _styles(page, ".users-pill") == []
+        states = page.locator(".users-table .users-seen-state")
+        words = [text.strip() for text in states.all_inner_texts()]
         assert any("Invited" in word for word in words), words
+        assert states.locator(".dot").count() == states.count()
+        assert page.locator(".users-table .users-you").first.inner_text().strip() == "(you)"
 
 
 def test_the_users_table_keeps_its_table_roles(new_context, rig):

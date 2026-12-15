@@ -111,7 +111,8 @@ def test_a_frame_that_is_behind_is_not_shown_as_up_to_date(rig):
     server, admin, frame_a, frame_b = rig
     tile_a = _software_tile(_frame_page(server, admin, frame_a))
     tile_b = _software_tile(_frame_page(server, admin, frame_b))
-    assert "up to date" in tile_a.text() and tile_a.attrs["data-state"] == "ok"
+    # An up-to-date frame says so with its green state alone, not with a sentence.
+    assert "up to date" not in tile_a.text() and tile_a.attrs["data-state"] == "ok"
     assert "update" in tile_b.text().lower() and "up to date" not in tile_b.text()
     assert tile_b.attrs["data-state"] != "ok"
 
