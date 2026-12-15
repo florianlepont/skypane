@@ -56,8 +56,8 @@ any change to the `/frame-data` page text.
   adresse n'a pas d'invitation". This replaces the self sign-up written here
   earlier the same morning.
 - **D-05 First and last name.** Stored on the account and shown where a
-  person is named (Users list, co-managers); asked by the wizard on the email
-  page (owner, 2026-12-15 08:25) and editable later on the Account page.
+  person is named (Users list, co-managers); asked by the wizard on its own
+  page "Votre nom", right after the email page (owner, 2026-12-15) and editable later on the Account page.
 - **D-06 No pairing step.** The QR code identifies the frame, so the wizard has
   no "enter the code shown on the frame" step. The existing pairing page stays
   for a frame that was reset (Phase 74/76 rules unchanged).
@@ -104,8 +104,8 @@ Interactive canvas https://claude.ai/artifact/34K3XCG32qZNptLGBrCfHK
   horizontally, in 9 s (still under reduced motion), "Bienvenue", one line ("Votre cadre va montrer l'avion qui décolle
   ou atterrit près de chez vous."), one button "Commencer". No "I already
   have an account" button (owner: useless).
-- **D-16 Email page.** "Vous": first name, last name and the email of
-  the invitation, "Continuer", and the `/frame-data` link ("Ce
+- **D-16 Email page.** "Votre adresse mail": the email of the invitation
+  alone (first and last name follow on the next page, D-05), "Continuer", and the `/frame-data` link ("Ce
   que le cadre envoie et qui le voit") under the card. A known invited email
   goes to the sign-in (first sign-in: the invitation's password page; later:
   the password); an unknown one gets the red message on the same page.
