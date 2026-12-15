@@ -9,7 +9,7 @@ Three checks, for both panel sizes:
   in the CI container (python:3.14 with libraqm), never by hand.
 - The firmware renderer (`setup_screen.c`, compiled on the host) draws,
   over its own dithered field, exactly what the server composes: the fixed
-  parts in each language, the red band of a refused password, the join QR
+  parts in each language, the solid red screen of a refused password, the join QR
   code (same module matrix as the vendored Python encoder), the run-time
   characters, and the fit into a visible window.
 - The layout leaves the QR box and the run-time text free of fixed ink and
@@ -90,9 +90,11 @@ def _unpack(packed, size):
 
 
 def _expected(field, size, lang, failed, window=None):
-    canvas = _unpack(field, size)
+    # A refused screen is solid red; the others sit on the firmware's own
+    # dithered field.
+    canvas = pf.new_canvas(pf.IDX_RED, size) if failed else _unpack(field, size)
     setup_screen.compose_fixed(canvas, size, lang, failed)
-    setup_screen._draw_runtime(canvas, size, SUFFIX, PASSPHRASE, failed)
+    setup_screen._draw_runtime(canvas, size, SUFFIX, PASSPHRASE)
     return setup_screen.fit_window(canvas, window) if window else canvas
 
 
@@ -135,9 +137,10 @@ def test_layout_keeps_runtime_parts_clear(panel):
 def _check_clear(size, lay, lang, failed):
     flat = setup_screen.build_setup(size, flat=True, lang=lang, failed=failed)
     b = lay.join_qr
-    qr = _box(b.x, b.y + (lay.fail_qr_shift if failed else 0), b.side, b.side)
+    qr = _box(b.x, b.y, b.side, b.side)
+    field = pf.IDX_RED if failed else pf.IDX_BLACK
     assert qr[2] <= size[0] and qr[3] <= size[1]
-    assert flat.crop(qr).getextrema() == (pf.IDX_BLACK, pf.IDX_BLACK)
+    assert flat.crop(qr).getextrema() == (field, field)
     atlas = setup_screen.glyph_atlas(size)
     tallest = max(g.off_y + g.h for g in atlas.values())
 
@@ -153,7 +156,7 @@ def _check_clear(size, lay, lang, failed):
     for text in (suffix, password):
         assert text[2] <= size[0] and text[3] <= size[1]
         assert not _overlap(text, qr)
-        assert flat.crop(text).getextrema() == (pf.IDX_BLACK, pf.IDX_BLACK)
+        assert flat.crop(text).getextrema() == (field, field)
 
 
 def test_join_payload_fits_the_reserved_symbol():

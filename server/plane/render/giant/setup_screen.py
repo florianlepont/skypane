@@ -10,11 +10,12 @@ that does not read the QR code, so they are printed small, at the bottom.
 `glyph_atlas(size)` is the font those run-time characters are drawn with.
 
 One language per screen, the frame's companion language (French until the
-server has said otherwise). No title: a Wi-Fi mark, then the sentence.
-After a refused password the same screen opens with a red band under the
-mark ("failed"), and the sentence (and on a portrait panel the QR code)
-moves down to make room. Every part is drawn on the full panel, then the
-whole screen is fitted into the frame's visible window (`fit_window`).
+server has said otherwise). The composition of the status screens
+(`status.py`): a large Wi-Fi mark, the giant title WI-FI, the QR code and
+one line under it. After a refused password ("failed") the screen is white
+on solid red, titled REFUSÉ, with the same QR code. Every part is drawn on
+the full panel, then the whole screen is fitted into the frame's visible
+window (`fit_window`).
 """
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
@@ -24,7 +25,7 @@ from PIL import Image, ImageDraw, ImageFont
 from server import panel_format as pf
 from server.plane import dither
 from server.plane.render import style
-from server.plane.render.giant import fonts
+from server.plane.render.giant import fonts, status
 
 Size = Tuple[int, int]
 Window = Tuple[int, int, int, int]
@@ -45,43 +46,46 @@ DEFAULT_LANG = "fr"
 
 WORDS: Dict[str, Dict[str, str]] = {
     "fr": {
-        "fallback": "Si le code ne marche pas",
+        "fallback": "Sans appareil photo",
         "network": "Réseau",
         "password": "Mot de passe",
         "page": "Page",
-        "refused": "Mot de passe incorrect, réessayez",
     },
     "en": {
-        "fallback": "If the code does not work",
+        "fallback": "Without a camera",
         "network": "Network",
         "password": "Password",
         "page": "Page",
-        "refused": "Wrong password, try again",
     },
 }
-# The sentence under the mark, by language then orientation.
-LINES: Dict[str, Dict[str, Tuple[str, ...]]] = {
-    "fr": {
-        "portrait": ("Scannez ce code avec l'appareil", "photo de votre téléphone."),
-        "landscape": ("Scannez ce code avec", "l'appareil photo du téléphone."),
-    },
-    "en": {
-        "portrait": ("Scan this code with", "your phone camera."),
-        "landscape": ("Scan this code with", "your phone camera."),
-    },
+# The giant title of the screen; the same word in both languages.
+TITLE = "WI-FI"
+# The giant title after a refused password, on the red screen.
+REFUSED_TITLE: Dict[str, str] = {"fr": "REFUSÉ", "en": "REFUSED"}
+# The one line under the QR code, by language.
+LINES: Dict[str, str] = {
+    "fr": "Scannez avec votre téléphone.",
+    "en": "Scan with your phone.",
+}
+# The one line under the QR code after a refused password.
+RETRY_LINES: Dict[str, str] = {
+    "fr": "Mot de passe incorrect. Rescannez.",
+    "en": "Wrong password. Scan again.",
 }
 # Any of the three keys under the enclosure's letters A, B and C opens a
 # new window (firmware/main/setup_key.c).
-HINT_LINES: Dict[str, Tuple[str, ...]] = {
-    "fr": ("Maintenez A, B ou C", "pendant 3 secondes."),
-    "en": ("Hold A, B or C", "for 3 seconds."),
+HINT_LINES: Dict[str, str] = {
+    "fr": "Maintenez A, B ou C 3 secondes.",
+    "en": "Hold A, B or C for 3 seconds.",
 }
 
-# The fixed parts, each cut into its own mask: the Wi-Fi mark (shared by
-# both languages and by the hint screen), the fallback block at the bottom,
-# the sentence, the refused band's words, and the hint's sentence.
-PARTS = ("icon", "fallback", "lines", "band", "hint")
-LANG_PARTS = ("fallback", "lines", "band", "hint")
+# The fixed parts, each cut into its own mask: the Wi-Fi mark and the
+# giant title (shared by both languages and by the hint screen), the
+# fallback block at the bottom, the line under the QR code, the refused
+# screen's title ("band") and line ("retry"), and the hint's line.
+PARTS = ("icon", "title", "fallback", "lines", "band", "retry", "hint")
+LANG_PARTS = ("fallback", "lines", "band", "retry", "hint")
+SHARED_PARTS = ("icon", "title")
 
 
 @dataclass(frozen=True)
@@ -104,11 +108,13 @@ class SetupLayout:
     icon_y: int
     icon_px: int
     icon_stroke: int
+    title_y: int  # cap top of the giant title
+    title_max_px: int
+    title_width: int
     join_qr: QrBox
     text_x: int
     text_y: int
     text_px: int
-    text_step: int
     fallback_y: int
     network_x: int
     pass_x: int
@@ -117,14 +123,6 @@ class SetupLayout:
     value_y: int
     small_px: int
     value_px: int
-    band: Window
-    band_px: int
-    band_pad: int
-    fail_shift: int
-    fail_qr_shift: int
-    hint_y: int
-    hint_px: int
-    hint_step: int
 
 
 # Join payload "WIFI:T:WPA;S:SkyPane-XXXX;P:XXXXXXXX;;" is 38 bytes: version
@@ -134,33 +132,28 @@ JOIN_QR_MODULES = 29
 
 def setup_layout(size: Size) -> SetupLayout:
     """Every position of the setup screen at `size`, portrait 1200x1600 or
-    landscape 800x480, before it is fitted into the visible window."""
+    landscape 800x480, before it is fitted into the visible window. The
+    same composition as the status screens (`status.py`): a large mark
+    top-left, the giant title, then the QR code, one line and the small
+    fallback block at the bottom."""
     w, h = size
     if w < h:
         m = 110
         return SetupLayout(
-            margin=m, icon_y=110, icon_px=150, icon_stroke=20,
-            join_qr=QrBox(m, 320, 12, JOIN_QR_MODULES),
-            text_x=m, text_y=844, text_px=44, text_step=62,
+            margin=m, icon_y=110, icon_px=240, icon_stroke=34,
+            title_y=430, title_max_px=240, title_width=w - 2 * m,
+            join_qr=QrBox(m, 700, 16, JOIN_QR_MODULES),
+            text_x=m, text_y=1322, text_px=40,
             fallback_y=1400, network_x=m, pass_x=450, page_x=830,
-            value_label_y=1440, value_y=1474, small_px=22, value_px=30,
-            band=(m, 320, w - 2 * m, 100), band_px=48, band_pad=26,
-            fail_shift=150, fail_qr_shift=150,
-            hint_y=420, hint_px=96, hint_step=124)
+            value_label_y=1440, value_y=1474, small_px=22, value_px=30)
     m = 34
-    join = QrBox(w - 33 - (JOIN_QR_MODULES + 8) * 7, 33, 7, JOIN_QR_MODULES)
+    join = QrBox(w - 33 - (JOIN_QR_MODULES + 8) * 9, 33, 9, JOIN_QR_MODULES)
     return SetupLayout(
-        margin=m, icon_y=m, icon_px=70, icon_stroke=10,
-        join_qr=join, text_x=m, text_y=124, text_px=20, text_step=28,
+        margin=m, icon_y=m, icon_px=115, icon_stroke=16,
+        title_y=175, title_max_px=120, title_width=join.x - 2 * m,
+        join_qr=join, text_x=m, text_y=300, text_px=20,
         fallback_y=372, network_x=m, pass_x=m + 180, page_x=m + 360,
-        value_label_y=396, value_y=416, small_px=13, value_px=19,
-        band=(m, 124, 440, 52), band_px=24, band_pad=14,
-        fail_shift=76, fail_qr_shift=0,
-        hint_y=150, hint_px=40, hint_step=52)
-
-
-def _lines(size: Size, lang: str) -> Tuple[str, ...]:
-    return LINES[lang]["portrait" if size[0] < size[1] else "landscape"]
+        value_label_y=396, value_y=416, small_px=13, value_px=19)
 
 
 def suffix_x(size: Size) -> int:
@@ -181,33 +174,40 @@ def _draw_wifi(draw: ImageDraw.ImageDraw, x: int, y: int, px: int, stroke: int,
     draw.ellipse((cx - dot, cy - dot, cx + dot, cy + dot), fill=ink)
 
 
+def _draw_title(draw: ImageDraw.ImageDraw, lay: SetupLayout, title: str, ink: int) -> None:
+    """The giant Anton title, flush left, its cap top at `lay.title_y`."""
+    font = status.fit_anton(title, lay.title_max_px, lay.title_width)
+    left, _top, _r, _b = status.ink_box(font, title)
+    cap_top = status.ink_box(font, status.CAP_REFERENCE)[1]
+    draw.text((lay.margin - left, lay.title_y - cap_top), title, font=font, fill=ink)
+
+
+def _draw_fallback(draw: ImageDraw.ImageDraw, lay: SetupLayout, lang: str, ink: int) -> None:
+    words = WORDS[lang]
+    small = fonts.inter_bold(lay.small_px)
+    _text(draw, lay.margin, lay.fallback_y, words["fallback"], small, ink)
+    _text(draw, lay.network_x, lay.value_label_y, words["network"], small, ink)
+    _text(draw, lay.pass_x, lay.value_label_y, words["password"], small, ink)
+    _text(draw, lay.page_x, lay.value_label_y, words["page"], small, ink)
+    value_font = fonts.inter_bold(lay.value_px)
+    _text(draw, lay.network_x, lay.value_y, SSID_PREFIX, value_font, ink)
+    _text(draw, lay.page_x, lay.value_y, PORTAL_ADDRESS, value_font, ink)
+
+
 def _draw_part(draw: ImageDraw.ImageDraw, size: Size, part: str, lang: str,
                ink: int) -> None:
     lay = setup_layout(size)
-    words = WORDS[lang]
+    line = {"lines": LINES, "retry": RETRY_LINES, "hint": HINT_LINES}
     if part == "icon":
         _draw_wifi(draw, lay.margin, lay.icon_y, lay.icon_px, lay.icon_stroke, ink)
-    elif part == "lines":
-        font = fonts.inter_bold(lay.text_px)
-        for i, line in enumerate(_lines(size, lang)):
-            _text(draw, lay.text_x, lay.text_y + i * lay.text_step, line, font, ink)
+    elif part == "title":
+        _draw_title(draw, lay, TITLE, ink)
     elif part == "band":
-        bx, by, _bw, _bh = lay.band
-        _text(draw, bx + lay.band_pad, by + lay.band_pad, words["refused"],
-              fonts.inter_bold(lay.band_px), ink)
-    elif part == "hint":
-        font = fonts.inter_bold(lay.hint_px)
-        for i, line in enumerate(HINT_LINES[lang]):
-            _text(draw, lay.margin, lay.hint_y + i * lay.hint_step, line, font, ink)
+        _draw_title(draw, lay, REFUSED_TITLE[lang], ink)
+    elif part in line:
+        _text(draw, lay.text_x, lay.text_y, line[part][lang], fonts.inter_bold(lay.text_px), ink)
     elif part == "fallback":
-        small = fonts.inter_bold(lay.small_px)
-        _text(draw, lay.margin, lay.fallback_y, words["fallback"], small, ink)
-        _text(draw, lay.network_x, lay.value_label_y, words["network"], small, ink)
-        _text(draw, lay.pass_x, lay.value_label_y, words["password"], small, ink)
-        _text(draw, lay.page_x, lay.value_label_y, words["page"], small, ink)
-        value_font = fonts.inter_bold(lay.value_px)
-        _text(draw, lay.network_x, lay.value_y, SSID_PREFIX, value_font, ink)
-        _text(draw, lay.page_x, lay.value_y, PORTAL_ADDRESS, value_font, ink)
+        _draw_fallback(draw, lay, lang, ink)
     else:
         raise ValueError("unknown setup part %r" % (part,))
 
@@ -236,39 +236,39 @@ def _stamp_part(canvas: Image.Image, size: Size, part: str, lang: str,
     canvas.paste(pf.IDX_WHITE, (0, 0), mask)
 
 
-def _field(size: Size, flat: bool) -> Image.Image:
+def _field(size: Size, flat: bool, failed: bool = False) -> Image.Image:
+    if failed:
+        return pf.new_canvas(pf.IDX_RED, size)
     if flat:
         return pf.new_canvas(style.DIMMED_FIELD_IDX, size)
-    return dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
+    field: Image.Image = dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
+    return field
 
 
 def compose_fixed(canvas: Image.Image, size: Size, lang: str, failed: bool) -> None:
     """The fixed parts on `canvas` (a field of `size`), as the firmware
-    stamps them: the mark, the fallback block, then the sentence, under the
-    red band on a failed screen."""
-    lay = setup_layout(size)
+    stamps them: the mark, the fallback block, then the title and the line
+    under the QR code, or their refused versions on a failed screen."""
     _stamp_part(canvas, size, "icon", lang)
     _stamp_part(canvas, size, "fallback", lang)
-    _stamp_part(canvas, size, "lines", lang, lay.fail_shift if failed else 0)
-    if failed:
-        bx, by, bw, bh = lay.band
-        ImageDraw.Draw(canvas).rectangle((bx, by, bx + bw - 1, by + bh - 1), fill=pf.IDX_RED)
-        _stamp_part(canvas, size, "band", lang)
+    for part in (("band", "retry") if failed else ("title", "lines")):
+        _stamp_part(canvas, size, part, lang)
 
 
 def build_setup(size: Size, *, flat: bool = False, lang: str = DEFAULT_LANG,
                 failed: bool = False, ssid_suffix: Optional[str] = None,
                 passphrase: Optional[str] = None,
                 window: Optional[Window] = None) -> Image.Image:
-    """"P"-mode setup screen of `size` in `lang`, `failed` after a refused
-    password. With `ssid_suffix` and `passphrase` the QR box and the
-    run-time characters are drawn as the firmware draws them; with
-    `window` the result is fitted into that visible window."""
+    """"P"-mode setup screen of `size` in `lang`; `failed` after a refused
+    password draws it white on solid red, titled REFUSÉ. With `ssid_suffix`
+    and `passphrase` the QR box and the run-time characters are drawn as
+    the firmware draws them; with `window` the result is fitted into that
+    visible window."""
     size = (int(size[0]), int(size[1]))
-    canvas = _field(size, flat)
+    canvas = _field(size, flat, failed)
     compose_fixed(canvas, size, lang, failed)
     if ssid_suffix is not None and passphrase is not None:
-        _draw_runtime(canvas, size, ssid_suffix, passphrase, failed)
+        _draw_runtime(canvas, size, ssid_suffix, passphrase)
     return fit_window(canvas, window) if window else canvas
 
 
@@ -276,12 +276,12 @@ def build_setup_hint(size: Size, *, flat: bool = False, lang: str = DEFAULT_LANG
                      window: Optional[Window] = None) -> Image.Image:
     """"P"-mode canvas of the hint screen left after a setup window closed
     with no network saved (the QR code it replaces no longer works, each
-    window has a new passphrase): the Wi-Fi mark and how to open a new
-    window, in `lang`."""
+    window has a new passphrase): the Wi-Fi mark, the title and how to open
+    a new window, in `lang`."""
     size = (int(size[0]), int(size[1]))
     canvas = _field(size, flat)
-    _stamp_part(canvas, size, "icon", lang)
-    _stamp_part(canvas, size, "hint", lang)
+    for part in ("icon", "title", "hint"):
+        _stamp_part(canvas, size, part, lang)
     return fit_window(canvas, window) if window else canvas
 
 
@@ -384,12 +384,9 @@ def _draw_qr(canvas: Image.Image, box: QrBox, text: str) -> None:
 
 
 def _draw_runtime(canvas: Image.Image, size: Size, ssid_suffix: str,
-                  passphrase: str, failed: bool = False) -> None:
+                  passphrase: str) -> None:
     lay = setup_layout(size)
     atlas = glyph_atlas(size)
-    box = lay.join_qr
-    if failed:
-        box = QrBox(box.x, box.y + lay.fail_qr_shift, box.module_px, box.modules)
-    _draw_qr(canvas, box, join_payload(ssid_suffix, passphrase))
+    _draw_qr(canvas, lay.join_qr, join_payload(ssid_suffix, passphrase))
     _stamp_text(canvas, suffix_x(size), lay.value_y, ssid_suffix, atlas)
     _stamp_text(canvas, lay.pass_x, lay.value_y, passphrase, atlas)

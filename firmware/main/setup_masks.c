@@ -8,22 +8,28 @@
 
 #if defined(CONFIG_FP_PANEL_7IN3E) && CONFIG_FP_PANEL_7IN3E
 #include "setup_icon_mask_800x480.h"
+#include "setup_title_mask_800x480.h"
 #include "setup_fallback_fr_mask_800x480.h"
 #include "setup_fallback_en_mask_800x480.h"
 #include "setup_lines_fr_mask_800x480.h"
 #include "setup_lines_en_mask_800x480.h"
 #include "setup_band_fr_mask_800x480.h"
 #include "setup_band_en_mask_800x480.h"
+#include "setup_retry_fr_mask_800x480.h"
+#include "setup_retry_en_mask_800x480.h"
 #include "setup_hint_fr_mask_800x480.h"
 #include "setup_hint_en_mask_800x480.h"
 #else
 #include "setup_icon_mask.h"
+#include "setup_title_mask.h"
 #include "setup_fallback_fr_mask.h"
 #include "setup_fallback_en_mask.h"
 #include "setup_lines_fr_mask.h"
 #include "setup_lines_en_mask.h"
 #include "setup_band_fr_mask.h"
 #include "setup_band_en_mask.h"
+#include "setup_retry_fr_mask.h"
+#include "setup_retry_en_mask.h"
 #include "setup_hint_fr_mask.h"
 #include "setup_hint_en_mask.h"
 #endif
@@ -36,6 +42,15 @@ static const fp_hold_mask_t k_icon = {
 _Static_assert(FP_SETUP_ICON_MASK_X + FP_SETUP_ICON_MASK_W <= FP_FAULT_SCREEN_WIDTH &&
                FP_SETUP_ICON_MASK_Y + FP_SETUP_ICON_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
                "setup icon mask exceeds the screen");
+
+static const fp_hold_mask_t k_title = {
+    .x = FP_SETUP_TITLE_MASK_X, .y = FP_SETUP_TITLE_MASK_Y,
+    .w = FP_SETUP_TITLE_MASK_W, .h = FP_SETUP_TITLE_MASK_H,
+    .stride = FP_SETUP_TITLE_MASK_STRIDE, .bits = fp_setup_title_mask_bits,
+};
+_Static_assert(FP_SETUP_TITLE_MASK_X + FP_SETUP_TITLE_MASK_W <= FP_FAULT_SCREEN_WIDTH &&
+               FP_SETUP_TITLE_MASK_Y + FP_SETUP_TITLE_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
+               "setup title mask exceeds the screen");
 
 static const fp_hold_mask_t k_fallback_fr = {
     .x = FP_SETUP_FALLBACK_FR_MASK_X, .y = FP_SETUP_FALLBACK_FR_MASK_Y,
@@ -91,6 +106,24 @@ _Static_assert(FP_SETUP_BAND_EN_MASK_X + FP_SETUP_BAND_EN_MASK_W <= FP_FAULT_SCR
                FP_SETUP_BAND_EN_MASK_Y + FP_SETUP_BAND_EN_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
                "setup band_en mask exceeds the screen");
 
+static const fp_hold_mask_t k_retry_fr = {
+    .x = FP_SETUP_RETRY_FR_MASK_X, .y = FP_SETUP_RETRY_FR_MASK_Y,
+    .w = FP_SETUP_RETRY_FR_MASK_W, .h = FP_SETUP_RETRY_FR_MASK_H,
+    .stride = FP_SETUP_RETRY_FR_MASK_STRIDE, .bits = fp_setup_retry_fr_mask_bits,
+};
+_Static_assert(FP_SETUP_RETRY_FR_MASK_X + FP_SETUP_RETRY_FR_MASK_W <= FP_FAULT_SCREEN_WIDTH &&
+               FP_SETUP_RETRY_FR_MASK_Y + FP_SETUP_RETRY_FR_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
+               "setup retry_fr mask exceeds the screen");
+
+static const fp_hold_mask_t k_retry_en = {
+    .x = FP_SETUP_RETRY_EN_MASK_X, .y = FP_SETUP_RETRY_EN_MASK_Y,
+    .w = FP_SETUP_RETRY_EN_MASK_W, .h = FP_SETUP_RETRY_EN_MASK_H,
+    .stride = FP_SETUP_RETRY_EN_MASK_STRIDE, .bits = fp_setup_retry_en_mask_bits,
+};
+_Static_assert(FP_SETUP_RETRY_EN_MASK_X + FP_SETUP_RETRY_EN_MASK_W <= FP_FAULT_SCREEN_WIDTH &&
+               FP_SETUP_RETRY_EN_MASK_Y + FP_SETUP_RETRY_EN_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
+               "setup retry_en mask exceeds the screen");
+
 static const fp_hold_mask_t k_hint_fr = {
     .x = FP_SETUP_HINT_FR_MASK_X, .y = FP_SETUP_HINT_FR_MASK_Y,
     .w = FP_SETUP_HINT_FR_MASK_W, .h = FP_SETUP_HINT_FR_MASK_H,
@@ -109,18 +142,20 @@ _Static_assert(FP_SETUP_HINT_EN_MASK_X + FP_SETUP_HINT_EN_MASK_W <= FP_FAULT_SCR
                FP_SETUP_HINT_EN_MASK_Y + FP_SETUP_HINT_EN_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
                "setup hint_en mask exceeds the screen");
 
-/* [part][lang], French first; the mark is the same in both. */
-static const fp_hold_mask_t *const kMasks[5][2] = {
+/* [part][lang], French first; the mark and the title are the same in both. */
+static const fp_hold_mask_t *const kMasks[FP_SETUP_PART_COUNT][2] = {
     {&k_icon, &k_icon},
+    {&k_title, &k_title},
     {&k_fallback_fr, &k_fallback_en},
     {&k_lines_fr, &k_lines_en},
     {&k_band_fr, &k_band_en},
+    {&k_retry_fr, &k_retry_en},
     {&k_hint_fr, &k_hint_en},
 };
 
 const fp_hold_mask_t *fp_setup_mask(fp_setup_part_t part, fp_setup_lang_t lang)
 {
-    if ((unsigned)part > FP_SETUP_PART_HINT) {
+    if ((unsigned)part >= FP_SETUP_PART_COUNT) {
         part = FP_SETUP_PART_ICON;
     }
     return kMasks[part][lang == FP_SETUP_LANG_EN ? 1 : 0];

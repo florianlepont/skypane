@@ -21,17 +21,13 @@
 _Static_assert(FP_SETUP_JOIN_QR_X + (FP_SETUP_JOIN_QR_MODULES + 8) *
                        FP_SETUP_JOIN_QR_MODULE_PX <= FP_FAULT_SCREEN_WIDTH,
                "join QR exceeds screen width");
-_Static_assert(FP_SETUP_JOIN_QR_Y + FP_SETUP_FAIL_QR_SHIFT + (FP_SETUP_JOIN_QR_MODULES + 8) *
+_Static_assert(FP_SETUP_JOIN_QR_Y + (FP_SETUP_JOIN_QR_MODULES + 8) *
                        FP_SETUP_JOIN_QR_MODULE_PX <= FP_FAULT_SCREEN_HEIGHT,
                "join QR exceeds screen height");
-_Static_assert(FP_SETUP_BAND_X + FP_SETUP_BAND_W <= FP_FAULT_SCREEN_WIDTH &&
-               FP_SETUP_BAND_Y + FP_SETUP_BAND_H <= FP_FAULT_SCREEN_HEIGHT,
-               "refused band exceeds the screen");
 
 /* Panel nibbles (PROTOCOL.md section 1): left pixel in the high nibble. */
 #define PX_BLACK 0x0u
 #define PX_WHITE 0x1u
-#define PX_RED 0x3u
 
 bool fp_setup_ssid_suffix_valid(const char *suffix)
 {
@@ -217,15 +213,17 @@ static void draw_text(uint8_t *buf, int x, int y, const char *text)
 static void draw_fixed(uint8_t *buf, fp_setup_lang_t lang, bool failed,
                        fp_hold_screen_tick_fn tick)
 {
-    fp_hold_screen_render(buf, fp_setup_mask(FP_SETUP_PART_ICON, lang), tick);
-    fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_FALLBACK, lang), 0);
-    fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_LINES, lang),
-                        failed ? FP_SETUP_FAIL_SHIFT : 0);
+    /* A refused password asks the owner to act: white ink on solid red,
+     * titled REFUSÉ; otherwise the dithered dark field titled WI-FI. */
+    const fp_hold_mask_t *icon = fp_setup_mask(FP_SETUP_PART_ICON, lang);
     if (failed) {
-        fill_rect(buf, FP_SETUP_BAND_X, FP_SETUP_BAND_Y, FP_SETUP_BAND_W,
-                  FP_SETUP_BAND_H, PX_RED);
-        fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_BAND, lang), 0);
+        fp_hold_screen_render_solid(buf, icon, FP_HOLD_FIELD_RED, tick);
+    } else {
+        fp_hold_screen_render(buf, icon, tick);
     }
+    fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_FALLBACK, lang), 0);
+    fp_setup_mask_stamp(buf, fp_setup_mask(failed ? FP_SETUP_PART_BAND : FP_SETUP_PART_TITLE, lang), 0);
+    fp_setup_mask_stamp(buf, fp_setup_mask(failed ? FP_SETUP_PART_RETRY : FP_SETUP_PART_LINES, lang), 0);
 }
 
 bool fp_setup_screen_render(uint8_t *buf, const fp_setup_screen_t *screen,
@@ -242,9 +240,7 @@ bool fp_setup_screen_render(uint8_t *buf, const fp_setup_screen_t *screen,
         return false;
     }
     draw_fixed(buf, screen->lang, screen->failed, tick);
-    draw_qr(buf, join, FP_SETUP_JOIN_QR_X,
-            FP_SETUP_JOIN_QR_Y + (screen->failed ? FP_SETUP_FAIL_QR_SHIFT : 0),
-            FP_SETUP_JOIN_QR_MODULE_PX);
+    draw_qr(buf, join, FP_SETUP_JOIN_QR_X, FP_SETUP_JOIN_QR_Y, FP_SETUP_JOIN_QR_MODULE_PX);
     memset(join, 0, sizeof join);
     draw_text(buf, FP_SETUP_SUFFIX_X, FP_SETUP_SUFFIX_Y, suffix);
     draw_text(buf, FP_SETUP_PASS_X, FP_SETUP_PASS_Y, pass);

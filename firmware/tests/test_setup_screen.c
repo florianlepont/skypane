@@ -164,10 +164,11 @@ static void render_cases(uint8_t *field, uint8_t *setup)
     assert(fp_setup_screen_render(again, &fr, "A1B2", "KXR7M2QP", NULL));
     assert(memcmp(again, setup, FP_FAULT_SCREEN_BYTES) == 0); /* deterministic */
 
-    /* The refused screen paints its red band; English differs from French. */
+    /* The refused screen is a solid red field (bottom-right corner, clear of
+     * every part); English differs from French. */
     fp_setup_screen_t failed = full(FP_SETUP_LANG_FR, true);
     assert(fp_setup_screen_render(again, &failed, "A1B2", "KXR7M2QP", NULL));
-    assert(px(again, FP_SETUP_BAND_X, FP_SETUP_BAND_Y) == 0x3);
+    assert(px(again, FP_FAULT_SCREEN_WIDTH - 2, FP_FAULT_SCREEN_HEIGHT - 2) == FP_HOLD_FIELD_RED);
     fp_setup_screen_t en = full(FP_SETUP_LANG_EN, false);
     assert(fp_setup_screen_render(again, &en, "A1B2", "KXR7M2QP", NULL));
     assert(memcmp(again, setup, FP_FAULT_SCREEN_BYTES) != 0);

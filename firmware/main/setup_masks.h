@@ -1,8 +1,9 @@
 /* SPDX-FileCopyrightText: 2026 Florian Lepont
  * SPDX-License-Identifier: Apache-2.0 */
 /* The fixed parts of the Wi-Fi setup screens, one ink mask each, in the
- * frame's companion language: the Wi-Fi mark (shared), the fallback block,
- * the sentence, the refused band's words and the hint's sentence. Masks
+ * frame's companion language: the Wi-Fi mark and the giant WI-FI title
+ * (shared), the fallback block, the line under the QR code, the refused
+ * screen's title (BAND) and line (RETRY), and the hint's line. Masks
  * are generated together by firmware/tools/gen_fault_screen.py --setup-all
  * from server/plane/render/giant/setup_screen.py part_canvas(). Pure C11,
  * no ESP-IDF. */
@@ -19,10 +20,13 @@ typedef enum {
 
 typedef enum {
     FP_SETUP_PART_ICON = 0,
+    FP_SETUP_PART_TITLE,
     FP_SETUP_PART_FALLBACK,
     FP_SETUP_PART_LINES,
     FP_SETUP_PART_BAND,
+    FP_SETUP_PART_RETRY,
     FP_SETUP_PART_HINT,
+    FP_SETUP_PART_COUNT,
 } fp_setup_part_t;
 
 /* The mask of `part` in `lang` (any value but FP_SETUP_LANG_EN reads as

@@ -154,7 +154,7 @@ _SCREENS = {
 
 def _setup_screen(part, lang):
     """The `_SCREENS` entry of one fixed part of the Wi-Fi setup screens
-    (`setup_screen.PARTS`); `lang` is None for the shared Wi-Fi mark."""
+    (`setup_screen.PARTS`); `lang` is None for a shared part (mark, title)."""
     name = part if lang is None else "%s_%s" % (part, lang)
     key = "setup-" + name.replace("_", "-")
     upper = name.upper()
@@ -163,7 +163,7 @@ def _setup_screen(part, lang):
         "flat_canvas_fn": lambda size: setup_screen.part_canvas(
             size, part, lang or setup_screen.DEFAULT_LANG),
         "preview_canvas_fn": lambda size: setup_screen.build_setup(
-            size, lang=lang or setup_screen.DEFAULT_LANG, failed=part == "band",
+            size, lang=lang or setup_screen.DEFAULT_LANG, failed=part in ("band", "retry"),
             ssid_suffix="A1B2", passphrase="KXR7M2QP"),
         "header_path": os.path.join(HERE, "..", "main", "setup_%s_mask.h" % (name,)),
         "include_guard": "FP_SETUP_%s_MASK_HEADER_H" % (upper,),
@@ -177,7 +177,7 @@ def _setup_screen(part, lang):
 
 
 SETUP_SCREENS = dict(
-    [_setup_screen("icon", None)]
+    [_setup_screen(part, None) for part in setup_screen.SHARED_PARTS]
     + [_setup_screen(part, lang)
        for part in setup_screen.LANG_PARTS for lang in setup_screen.LANGS])
 _SCREENS.update(SETUP_SCREENS)
@@ -355,13 +355,6 @@ def render_setup_layout_header_text(panel=DEFAULT_PANEL):
         "#define FP_SETUP_SUFFIX_Y %d" % (lay.value_y,),
         "#define FP_SETUP_PASS_X %d" % (lay.pass_x,),
         "#define FP_SETUP_PASS_Y %d" % (lay.value_y,),
-        "",
-        "#define FP_SETUP_BAND_X %d" % (lay.band[0],),
-        "#define FP_SETUP_BAND_Y %d" % (lay.band[1],),
-        "#define FP_SETUP_BAND_W %d" % (lay.band[2],),
-        "#define FP_SETUP_BAND_H %d" % (lay.band[3],),
-        "#define FP_SETUP_FAIL_SHIFT %d" % (lay.fail_shift,),
-        "#define FP_SETUP_FAIL_QR_SHIFT %d" % (lay.fail_qr_shift,),
         "",
         "#define FP_SETUP_DEFAULT_WINDOW_X %d" % (window[0],),
         "#define FP_SETUP_DEFAULT_WINDOW_Y %d" % (window[1],),
