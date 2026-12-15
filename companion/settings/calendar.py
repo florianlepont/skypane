@@ -471,7 +471,6 @@ def calendar_disconnect_confirm_page(ctx):
     )
 
 
-CALENDAR_TAG = i18n.msg("look.calendar", "Calendar")
 CALENDAR_ROW_TITLE = i18n.msg("look.flights_in_your_calendar", "Look of calendar flights")
 
 
@@ -531,13 +530,13 @@ def calendar_special_row_html(
         "%s"
         '<div class="special-row__main">%s'
         '<div class="special-row__text">'
-        '<p class="special-row__title"><span class="special-row__tag">%s</span>%s</p>'
+        '<p class="special-row__title">%s</p>'
         '<p class="special-row__meta"><span>%s</span></p>'
         '</div><div class="special-row__actions">%s</div></div>'
         "</li>"
     ) % (
         connection_html, special_mini_html(picture_id, layout_id=layout_picker.preview_layout(layout_id)),
-        escape_html(i18n.t(CALENDAR_TAG)), escape_html(i18n.t(CALENDAR_ROW_TITLE)),
+        escape_html(i18n.t(CALENDAR_ROW_TITLE)),
         escape_html(sentence), change_html)
 
 

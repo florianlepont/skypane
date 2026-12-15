@@ -763,10 +763,9 @@ class Handler(
         scoped = device_scope.current_device()
         if scoped is not None and scoped is not ctx.device:
             ctx = self.page_context(scoped)
+        # The Fleet tab's dot is the fleet's on every view, the System view included: the
+        # server's own state is told by that view's banner, not by the tab.
         health_alert = self._nav_health_alert(ctx)
-        if (route == console_routes.FLEET_ROUTE
-                and parse_qs(urlsplit(self.path).query).get("view") == ["system"]):
-            health_alert = fleet_view.system_severity(ctx)
         title = i18n.t(title_msg or console_routes.CONSOLE_TITLES[route])
         purpose = i18n.t(purpose_msg) if purpose_msg else None
         flash_html, clear_cookie = console_flash.take_flash(self.headers.get("Cookie"))

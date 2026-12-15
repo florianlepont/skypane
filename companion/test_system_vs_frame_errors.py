@@ -166,7 +166,9 @@ def test_the_system_view_shows_the_platform_when_the_default_frame_never_checked
     assert SERVER_STALE in system
 
 
-def test_the_system_view_dot_stays_platform_only(rig):
+def test_the_system_view_keeps_the_fleets_own_dot(rig):
+    """the Fleet tab's dot is the fleet's on the System view too, never the server's"""
     _healthy_fleet(rig)
-    _beat(rig, rig.fleet.b1, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
     assert _fleet_dot(rig, "/fleet?view=system") is None
+    _beat(rig, rig.fleet.b1, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
+    assert _fleet_dot(rig, "/fleet?view=system") == _fleet_dot(rig) == "error"
