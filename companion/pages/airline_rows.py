@@ -106,7 +106,8 @@ def name_dialog_id(index):
 def rename_item_html(index):
     """The "Rename" entry of an airline's "..." menu: the link that opens its dialog."""
     return ui_modal.trigger_html(
-        rename_dialog_id(index), escape_html(i18n.t(MENU_RENAME)), "row-menu__item")
+        rename_dialog_id(index), icon_html("icon-pencil") + escape_html(i18n.t(MENU_RENAME)),
+        "row-menu__item")
 
 
 def _name_field(name, aria, placeholder="", value=""):

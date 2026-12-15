@@ -616,13 +616,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding: 0 var(--space-12);
   }
 
-  /* The one action of a pending or retired frame is the page's primary button. */
-  .dashboard-shell--console .fleet-option--main .fleet-option__button {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-
   /* The Screen window dialog has up to three buttons, and the French "Back to the type's window" is
    * wider than the room beside the other two: the row wraps instead of running out of the dialog. */
   .dashboard-shell--console dialog.modal[id^="dlg-frame-window"] .modal__actions {

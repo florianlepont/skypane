@@ -1851,6 +1851,13 @@
     padding-inline-start: 0;
   }
 
+  /* The one action of a pending or retired frame is the page's primary button. */
+  .dashboard-shell--console .fleet-option--main .fleet-option__button {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
   .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group > .row.fleet-option > .row__main {
     padding-inline-start: calc(var(--space-sm) * 2 + 14px);
   }
