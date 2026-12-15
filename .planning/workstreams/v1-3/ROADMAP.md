@@ -61,7 +61,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 14px text), while the personal pages and the phone layout stay exactly as they are.
 - [x] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
 - [x] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
-- [ ] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged.
+- [x] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged. (completed 2026-12-15)
 
 ## Phase Details
 
@@ -455,17 +455,17 @@ Plans:
 **Not in this phase**: the personal pages, the bottom tab bar and More sheet design, the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
 **Must not break**: the personal pages' served CSS, the desktop Console's computed styles (the Console sweep and the computed-style snapshots), the design-system drift test, the one Primary navigation landmark, the touch hit-area rule.
 **Research**: standard patterns, one pass over the Console sheets to split the shared rules from the 960px-only ones; the mockup is the visual reference.
-**Plans:** 0/8 plans executed (6 waves)
+**Plans:** 8/8 plans complete (6 waves)
 
 Plans:
-- [ ] 82-01-PLAN.md — Tracer: the phone sheet `style-console-phone.css` (Console pages only, below 960px), the flat page and the Fleet list; the below-960 guard is replaced (wave 1)
-- [ ] 82-02-PLAN.md — The frame page: stacked sections, key-value rows, steppers under their description, Frame buttons (wave 2)
-- [ ] 82-03-PLAN.md — Users and Activity (wave 2)
-- [ ] 82-04-PLAN.md — The Editor: text tabs, More filters, Expand all, Show the others, the open airline block (wave 3)
-- [ ] 82-05-PLAN.md — System, Battery and the version pages (wave 3)
-- [ ] 82-06-PLAN.md — Prepare a frame, Factory reset and the label page (wave 4)
-- [ ] 82-07-PLAN.md — The navigation pill on the flat page, the phone instrument, the closing sweep and the skill, manifest and components references (wave 5)
-- [ ] 82-08-PLAN.md — Retire the old Console look (desktop and phone) from the shared sheets, with a guard against its return (wave 6)
+- [x] 82-01-PLAN.md — Tracer: the phone sheet `style-console-phone.css` (Console pages only, below 960px), the flat page and the Fleet list; the below-960 guard is replaced (wave 1)
+- [x] 82-02-PLAN.md — The frame page: stacked sections, key-value rows, steppers under their description, Frame buttons (wave 2)
+- [x] 82-03-PLAN.md — Users and Activity (wave 2)
+- [x] 82-04-PLAN.md — The Editor: text tabs, More filters, Expand all, Show the others, the open airline block (wave 3)
+- [x] 82-05-PLAN.md — System, Battery and the version pages (wave 3)
+- [x] 82-06-PLAN.md — Prepare a frame, Factory reset and the label page (wave 4)
+- [x] 82-07-PLAN.md — The navigation pill on the flat page, the phone instrument, the closing sweep and the skill, manifest and components references (wave 5)
+- [x] 82-08-PLAN.md — Retire the old Console look (desktop and phone) from the shared sheets, with a guard against its return (wave 6)
 
 ## Progress
 
@@ -487,4 +487,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 79. Flat Console (Sidebar Layout) | v1.3 | 11/11 | Complete | 2026-12-14 |
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
-| 82. Flat Console on Phone | v1.3 | 0/8 | Planned | - |
+| 82. Flat Console on Phone | v1.3 | 8/8 | Complete | 2026-12-15 |
