@@ -3011,6 +3011,8 @@ a.row-action {
   background: var(--color-frame-bezel);
   border: 1px solid var(--color-frame-bezel-hi);
   border-radius: var(--radius-frame-pic);
+  /* The white picture is dimmed a little in the dark theme. */
+  filter: var(--picture-dim);
 }
 
 .account-frame__pic i {

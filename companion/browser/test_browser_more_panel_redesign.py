@@ -87,9 +87,14 @@ def test_an_administrator_sees_the_console_card_in_the_panel(
         assert (card["title"], card["subtitle"], card["aria"]) == (title, subtitle, aria), card
         assert card["href"] == "/fleet" and card["isSpaceLink"], card
         assert card["h"] >= 56 and card["w"] > 200, card
-        assert card["borderWidth"] == "1px" and card["border"] == card["accent"], card
-        assert card["background"] not in ("rgba(0, 0, 0, 0)", "transparent"), card
-        assert card["background"] != card["tile"], card
+        if scheme == "dark":
+            # The dark sheet draws the card as a plain row: no edge, no tint.
+            assert card["border"] == "rgba(0, 0, 0, 0)", card
+            assert card["background"] == "rgba(0, 0, 0, 0)", card
+        else:
+            assert card["borderWidth"] == "1px" and card["border"] == card["accent"], card
+            assert card["background"] not in ("rgba(0, 0, 0, 0)", "transparent"), card
+            assert card["background"] != card["tile"], card
         assert card["tile"] == card["accent"] and card["tileUse"].endswith("icon-shield"), card
         assert card["chevronSvg"] and card["chevron"] == card["accent"], card
         assert card["titleWhole"] and card["subtitleWhole"] and card["inside"] and card["hit"], card

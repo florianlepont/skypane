@@ -300,6 +300,9 @@
    * lifted shadow of a popover over the page. */
   --color-frame-bezel: #2A2622;
   --color-frame-bezel-hi: #4A433C;
+  --picture-dim: none;
+  --space-link-edge: var(--color-accent);
+  --space-link-ground: color-mix(in srgb, var(--color-accent) 12%, var(--glass-solid));
   --shadow-pop: 0 18px 48px rgba(18, 21, 27, 0.18), 0 4px 12px rgba(18, 21, 27, 0.08);
 
   /* The toast's inverse surface (dark slab on light pages, light slab on
@@ -364,6 +367,9 @@
     --color-rarity-rare: #C4B5FD;
     --color-frame-bezel: #050608;
     --color-frame-bezel-hi: #2B2F36;
+    --picture-dim: brightness(0.8);
+    --space-link-edge: transparent;
+    --space-link-ground: transparent;
     --shadow-pop: 0 18px 48px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
     --color-toast-bg: #E9ECF1;
     --color-toast-fg: #151922;
@@ -419,6 +425,9 @@ html[data-ui-theme="light"] {
   --color-rarity-rare: #6D28D9;
   --color-frame-bezel: #2A2622;
   --color-frame-bezel-hi: #4A433C;
+  --picture-dim: none;
+  --space-link-edge: var(--color-accent);
+  --space-link-ground: color-mix(in srgb, var(--color-accent) 12%, var(--glass-solid));
   --shadow-pop: 0 18px 48px rgba(18, 21, 27, 0.18), 0 4px 12px rgba(18, 21, 27, 0.08);
   --color-toast-bg: #1D2028;
   --color-toast-fg: #F4F1EC;
@@ -472,6 +481,9 @@ html[data-ui-theme="dark"] {
   --color-rarity-rare: #C4B5FD;
   --color-frame-bezel: #050608;
   --color-frame-bezel-hi: #2B2F36;
+  --picture-dim: brightness(0.8);
+  --space-link-edge: transparent;
+  --space-link-ground: transparent;
   --shadow-pop: 0 18px 48px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
   --color-toast-bg: #E9ECF1;
   --color-toast-fg: #151922;
@@ -5710,9 +5722,12 @@ a.btn[aria-disabled="true"] {
     margin: 0;
   }
 
-  /* The Console card sits a little apart from the Account row above it. */
+  /* The Console card sits a little apart from the Account row above it. In
+   * the dark theme it drops its light edge and tint and reads as a plain row. */
   .tab-bar__space-link {
     margin-top: var(--space-xs);
+    border-color: var(--space-link-edge);
+    background: var(--space-link-ground);
   }
 
   .tab-bar__settings {
