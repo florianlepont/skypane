@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The document every page of the getting-started wizard sits in: the brand
-line, the step bar with "Step N of 8", then the page. No navigation bar: the
+line, the step bar with the Back link and "Step N of 8", then the page. No navigation bar: the
 person is not in the site yet, and the wizard leads one page at a time.
 
 The first parts of the bar are the frame's own Wi-Fi pages, which the frame
@@ -11,6 +11,12 @@ from companion.ui import base as ui_base
 
 TOTAL_STEPS = 8
 STEP_OF = i18n.msg("wizard.step_of", "Step %d of %d")
+BACK = i18n.msg("wizard.back", "Back")
+
+_BACK_ICON = (
+    '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '
+    'focusable="false"><path d="M10 3.5 L5.5 8 L10 12.5"></path></svg>')
 
 _TEMPLATE = (
     "<!DOCTYPE html>\n"
@@ -32,8 +38,18 @@ _TEMPLATE = (
 )
 
 
-def _chrome_html(step):
-    """The brand line and the step bar for step `step` (1 to TOTAL_STEPS)."""
+def _back_html(back_href):
+    """The "Back" link to the previous page, or an empty placeholder that
+    keeps "Step N of 8" on the right."""
+    if back_href is None:
+        return "<span></span>"
+    return '<a class="wizard-back" href="%s">%s%s</a>' % (
+        layout.escape_html(back_href), _BACK_ICON, layout.escape_html(i18n.t(BACK)))
+
+
+def _chrome_html(step, back_href):
+    """The brand line, the step bar for step `step` (1 to TOTAL_STEPS) and
+    the row under it: the Back link, then "Step N of 8"."""
     parts = "".join(
         '<span%s></span>' % (' class="is-done"' if k <= step else "")
         for k in range(1, TOTAL_STEPS + 1))
@@ -41,10 +57,10 @@ def _chrome_html(step):
         '<p class="wizard-brand">%s<span>%s</span></p>'
         '<div class="wizard-progress">'
         '<div class="wizard-steps" aria-hidden="true">%s</div>'
-        '<p class="wizard-step-no">%s</p></div>'
+        '<div class="wizard-nav">%s<p class="wizard-step-no">%s</p></div></div>'
     ) % (
         layout.logo_mark_html(26), layout.escape_html(ui_base.SITE_TITLE), parts,
-        layout.escape_html(i18n.t(STEP_OF) % (step, TOTAL_STEPS)))
+        _back_html(back_href), layout.escape_html(i18n.t(STEP_OF) % (step, TOTAL_STEPS)))
 
 
 def page_head_html(title, subtitle):
@@ -55,9 +71,10 @@ def page_head_html(title, subtitle):
     ) % (layout.escape_html(title), layout.escape_html(subtitle))
 
 
-def document(title, body, step, ui_theme="auto"):
+def document(title, body, step, ui_theme="auto", back_href=None):
     """The whole wizard document for a page titled `title` (already
-    translated) at step `step`, around `body` (already safe markup)."""
+    translated) at step `step`, around `body` (already safe markup), with a
+    Back link to `back_href` unless it is None."""
     theme = ui_theme if ui_theme in layout.UI_THEME_CHOICES else "auto"
     return _TEMPLATE.format_map({
         "lang": layout.escape_html(prefs.current_lang()),
@@ -66,6 +83,6 @@ def document(title, body, step, ui_theme="auto"):
         "title": layout.escape_html(title),
         "site_title": layout.escape_html(ui_base.SITE_TITLE),
         "favicon_link": ui_base.FAVICON_LINK_HTML,
-        "chrome": _chrome_html(step),
+        "chrome": _chrome_html(step, back_href),
         "body": body,
     })

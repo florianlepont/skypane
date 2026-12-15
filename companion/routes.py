@@ -35,6 +35,7 @@ import re
 
 from companion import account_name, airline_actions, welcome, welcome_email, airline_suggest_actions, co_managers, device_scope, fleet_moves, frame_data, frame_rename, frame_settings, release_policy, software_actions, user_pairing, wifi_change, layout, page_policy, route_types, static_files, theme_preview, upload_form
 from companion.console import routes as console_routes
+from companion.wizard import flow as wizard_flow
 from companion.pages import (
     airline_collection_page, airline_types_fragment, airlines_page, co_managers_card, config_page, detection_page, place_page,
     history_fragment, home_page, personalisation_cards, update_page, update_settings_page)
@@ -165,10 +166,10 @@ _GET_ROUTES = (
         Route("GET", Exact(ACCOUNT_ROUTE), lambda h, m: h._handle_account_get(), SIGNED_IN),
         Route(
             "GET", Exact(HOME_ROUTE),
-            lambda h, m: h._render_tab(
+            lambda h, m: wizard_flow.unless_open(h, m.device, lambda: h._render_tab(
                 HOME_ROUTE,
                 lambda ctx: home_page.render(ctx, place=h._detection_place(m.device)),
-                m.device),
+                m.device)),
             OWNER_DEVICE),
     )
     + _personalisation_get_routes()
@@ -418,7 +419,7 @@ ROUTES = tuple(
         csrf=route.csrf or (route.method, route.matcher) in CSRF_ROUTE_KEYS)
     for route in (
         _GET_ROUTES + _POST_ROUTES + user_pairing.ROUTES + frame_data.ROUTES
-        + account_name.ROUTES + welcome.ROUTES + welcome_email.ROUTES + frame_rename.ROUTES + frame_settings.ROUTES + release_policy.ROUTES
+        + account_name.ROUTES + welcome.ROUTES + welcome_email.ROUTES + wizard_flow.ROUTES + frame_rename.ROUTES + frame_settings.ROUTES + release_policy.ROUTES
         + software_actions.ROUTES
         + wifi_change.ROUTES
         + console_routes.ROUTES)

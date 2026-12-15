@@ -421,7 +421,8 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
             "/update-settings/mode", "/update-settings/accept", "/update-settings/cancel",
             "/wifi-change", "/wifi-change/cancel", "/wifi-change/ack")}
     pair_frame_post = {("POST", routes.Exact("/pair-frame"))}
-    account_name_post = {("POST", routes.Exact("/account/name"))}
+    account_name_post = {
+        ("POST", routes.Exact("/account/name")), ("POST", routes.Exact("/start/name"))}
     airline_posts = {
         ("POST", routes.Exact(routes.airlines_page.RENAME_MANUAL_ROUTE)),
         ("POST", routes.Exact(routes.airlines_page.ARTWORK_DELETE_ROUTE)),

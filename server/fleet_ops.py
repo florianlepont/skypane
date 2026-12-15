@@ -39,7 +39,7 @@ from contextlib import AbstractContextManager
 from typing import NamedTuple
 
 from server import (
-    device_dirs, fleet_db, hardware, history_archive,
+    device_dirs, fleet_db, hardware, history_archive, wizard_state,
 )
 from server.pairing import code as pairing_code
 
@@ -405,6 +405,7 @@ def claim_by_token(
             device_id, pending_id, created_dir = _claim_row(
                 conn, root, dict(found), owner_user_id, actor, environ,
                 {"via": "welcome"})
+            wizard_state.start(created_dir)
     except BaseException:
         if created_dir is not None:
             shutil.rmtree(created_dir, ignore_errors=True)

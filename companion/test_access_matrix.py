@@ -75,6 +75,10 @@ ROUTE_POLICY = {
     ("GET", "/welcome/address"): PUBLIC,
     ("POST", "/welcome/address"): PUBLIC,
     ("GET", "/welcome/claim"): SIGNED_IN,
+    ("GET", "/start"): SIGNED_IN,
+    ("GET", "/start/address"): SIGNED_IN,
+    ("GET", "/start/name"): SIGNED_IN,
+    ("POST", "/start/name"): SIGNED_IN,
     # Self-authenticating: the handler checks its own bearer token and never
     # looks at a session cookie, so the cookie gate has nothing to add.
     ("GET", "/api/export/battery-history"): PUBLIC,
