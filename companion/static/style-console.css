@@ -1058,6 +1058,45 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-shadow: none;
   }
 
+  /* State values read the same on every row: the reading in ink and in the page's own face,
+   * its side note muted after a dot ("2 min ago · next wake 15:01", "just now · last run"). */
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__value .mono {
+    font-family: inherit;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile:not([data-state="warn"], [data-state="error"]) .fleet-tile__value:empty {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile:has(.fleet-tile__value:empty) .fleet-tile__meta:has(.fleet-stats) {
+    grid-area: value;
+    font-size: var(--font-body-size);
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__meta .fleet-stat > .fleet-stat__k {
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    text-transform: lowercase;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__meta .fleet-stat .time-value {
+    font-weight: inherit;
+  }
+
+  /* The stat's own gap already follows the dot, so the dot keeps its room on the left only. */
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__meta .fleet-stat + .fleet-stat::before {
+    margin-inline: var(--space-6) 0;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-stat:only-child {
+    flex-direction: row-reverse;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-stat:only-child > .fleet-stat__k::before {
+    content: "·";
+    margin-inline-end: var(--space-6);
+  }
+
   /* The pending and retired screens: the one action panel is a flat row under the title. */
   .dashboard-shell--console .fleet-other {
     margin-top: var(--space-sm);
@@ -1087,6 +1126,23 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
 
   /* The System view's second footer link, for the Console only. */
+  /* State on a wide screen: every reading starts in the value column, Details alone at the right. */
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile > .fleet-tile__meta:has(.fleet-stats) {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: start;
+    font-size: var(--font-body-size);
+    white-space: normal;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__meta .fleet-stats {
+    flex-wrap: wrap;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__body > .fleet-tile__meta {
+    text-align: start;
+  }
+
   .dashboard-shell--console .fleet-system-footer__console {
     display: inline;
     margin-inline-start: var(--space-md);

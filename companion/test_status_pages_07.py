@@ -908,7 +908,7 @@ def test_freshness_js_breathes_only_from_the_loops_own_state(freshness_js, css_t
 
 def test_both_tabs_ok_end_to_end(make_app_server):
     """GET /fleet, GET /airlines and GET /history all return 200 with their own page heading against a
-    real running service, /fleet's Battery page carries the row name once, no auto-refresh pill, zero stale-banner
+    real running service, /fleet's Battery page carries the row name once, only the silent refresh marker, zero stale-banner
     markers, both readout spans and no raw ISO in the readout's own slice, the System view the
     Resolution-statistics heading,
     /airlines' real HTTP response body carries zero occurrences of
@@ -972,7 +972,8 @@ def test_both_tabs_ok_end_to_end(make_app_server):
                 "expected the row name exactly once in the real /fleet HTTP response body, got %d"
                 % name_count)
 
-            assert "data-refresh-pill" not in body_text
+            # Only the silent marker that keeps the page on the 45 s refresh loop, no visible clock.
+            assert "page-header__freshness--silent" in body_text
             assert "data-stale-banner" not in body_text, "expected zero stale-banner markers in the real /fleet HTTP response body"
             assert "battery-readout__value" in body_text, "expected the readout's value span in the real /fleet HTTP response body"
             assert "battery-readout__detail" in body_text, "expected the readout's detail span in the real /fleet HTTP response body"
@@ -986,7 +987,8 @@ def test_both_tabs_ok_end_to_end(make_app_server):
 
         elif path == "/fleet?view=system":
             body_text = body.decode("utf-8", errors="replace")
-            assert "data-refresh-pill" not in body_text
+            # Only the silent marker that keeps the page on the 45 s refresh loop, no visible clock.
+            assert "page-header__freshness--silent" in body_text
             assert "data-stale-banner" not in body_text, "expected zero stale-banner markers in the real System view HTTP response body"
             assert health_page.STATS_SECTION_HEADING in body_text
 

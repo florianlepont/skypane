@@ -94,6 +94,12 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [x] **MET-03**: The store is part of the nightly backup, the restore steps and the architecture and deploy documents, and the existing frame data is handled by the owner's chosen rule (back-fill or start from zero).
 - [x] **MET-04**: The Flight data "off" state tells the owner the poll has not run yet, in English and French.
 
+### Faster frame check-ins (owner request of 2026-12-15)
+
+- [ ] **CHK-01**: After an owner or administrator acts on a frame or opens its page, the frame checks in on a short cadence for a bounded window, so each following step of an update, a Wi-Fi change or a setting change takes about a minute instead of up to five; quiet hours, display off and battery critical keep precedence.
+- [ ] **CHK-02**: While a result is pending for a frame, its Console and personal pages refresh on a short interval, then return to the normal one.
+- [ ] **CHK-03**: The battery cost of the cadence rules is stated per hardware type from the measured wake energy, the short cadence is off below the battery-low level, and the architecture and deploy documents describe the rules.
+
 ## v2 Requirements
 
 Deferred; tracked but not in the current roadmap.
@@ -178,10 +184,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MET-02 | Phase 81 | Complete |
 | MET-03 | Phase 81 | Complete |
 | MET-04 | Phase 81 | Complete |
+| CHK-01 | Phase 83 | Pending |
+| CHK-02 | Phase 83 | Pending |
+| CHK-03 | Phase 83 | Pending |
 
 **Coverage:**
-- v1.3 requirements: 52 total
-- Mapped to phases: 52
+- v1.3 requirements: 55 total
+- Mapped to phases: 55
 - Unmapped: 0
 
 ---

@@ -801,12 +801,13 @@ def test_swap_registry_has_one_definition_site_and_one_key_set(freshness_js):
         "expected health_page.REFRESH_SWAP_SELECTORS to BE the registry's Fleet entry, not a "
         "copy of it — a copy is a second definition site with extra steps")
     assert health_page.REFRESH_SWAP_SELECTORS == (
+        "#fleet-section-state",
         ".health-row__summary",
         ".sys-card__head",
         "div.health-anomaly",
         "section.health-source-fault",
         'a[href$="/fleet"]'), (
-        "the Fleet page's regions: each health row's summary, each System card's header, the anomaly banner, the "
+        "the Fleet page's regions: a frame's State section, each health row's summary, each System card's header, the anomaly banner, the "
         "source-fault block and the Fleet navigation link")
 
     js = freshness_js

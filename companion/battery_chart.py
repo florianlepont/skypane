@@ -375,7 +375,8 @@ def _grid(axis, unit, threshold_y):
         if threshold_y is not None and _clashes_with_threshold(_px(y) - 6, _px(threshold_y)):
             continue
         labels.append(draw.text(
-            SPARKLINE_TEXT_CLASS, 0, draw.percent_attr(y), "%d%s" % (value, suffix),
+            SPARKLINE_TEXT_CLASS + " sparkline-text--grid", 0, draw.percent_attr(y),
+            "%d%s" % (value, suffix),
             attrs={"dy": "-6", "aria-hidden": "true"}))
     return "".join(lines), "".join(labels)
 

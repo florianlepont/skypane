@@ -3127,7 +3127,7 @@ table.data-table--flights .cell-inline-sep {
   outline-offset: 1px;
 }
 
-.filter-bar__search .icon {
+.filter-bar__search > .icon {
   position: absolute;
   left: var(--space-14);
   top: 50%;

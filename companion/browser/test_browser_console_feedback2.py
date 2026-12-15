@@ -311,7 +311,7 @@ def test_the_zebra_tint_is_lighter_than_the_selection_tint_in_both_themes(new_co
 
 # --- 24. the Battery page ---------------------------------------------------------------------
 
-BATTERY_HEIGHT_PX = 180
+BATTERY_HEIGHT_PX = 260
 CONTROL_PX = 30
 
 _BATTERY = """() => {
