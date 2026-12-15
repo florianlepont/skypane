@@ -8413,22 +8413,32 @@ html.is-picture-transition .preview-frame__image {
   font-weight: var(--weight-regular);
 }
 
+/* The name's line is only as wide as the name, so the summary laid over it never reaches the
+ * row's own control. */
 .fleet-tile__head:has(> .console-tip) {
   position: relative;
+  max-width: max-content;
 }
 
 /* A row's label clips its overflow, so the bubble's anchor follows the label in a row. */
 .row__text:has(> .console-tip) {
   position: relative;
+  flex: 0 1 auto;
+  max-width: max-content;
   flex-direction: row;
   align-items: center;
 }
 
+/* At least 44px tall, centred on the name's line, so it is a full touch target. */
 .console-tip__button {
   position: absolute;
   z-index: 2;
-  inset: 0;
-  min-height: 0;
+  top: 50%;
+  right: 0;
+  left: 0;
+  min-height: 44px;
+  height: 100%;
+  translate: 0 -50%;
   list-style: none;
   cursor: pointer;
 }
