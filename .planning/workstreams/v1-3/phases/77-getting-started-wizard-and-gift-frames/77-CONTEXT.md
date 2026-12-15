@@ -116,11 +116,13 @@ Interactive canvas https://claude.ai/artifact/34K3XCG32qZNptLGBrCfHK
   rendered from the casing CAD: the frame turns over, zoom on the switch at
   the OFF/ON marks of the lid opening; transparent background; button
   "J'ai allumé le cadre"), Wi-Fi (waiting row that moves on by itself, help
-  "Ouvrez Safari ou Chrome"; states connected, password refused with "scan
+  "Ouvrez Safari ou Chrome"; states connected (full success page: green check, network
+  name, thumbnail of the CONNECTÉ panel, Continuer), password refused with "scan
   the QR again", nothing after 10 min with "check it is on, hold a back
   button 5 s"),
-  place (address or airport field, "Ma position actuelle" row), look (the
-  real look previews, two columns), first image ("C'est prêt", preview,
+  place (address or airport field, "Ma position actuelle" row), style = screen layout, not colour (owner, 15 Dec):
+  Classique, Nez et queue, Avion entier, Lettres en haut, real server
+  previews in two small columns so the page fits; colour stays in Style, first image ("C'est prêt", preview,
   "Voir mon cadre").
 - **D-19 Panel after Wi-Fi (proposed 15 Dec, awaiting the owner).** Once the
   frame has joined the Wi-Fi and until place and look are chosen, the panel
