@@ -87,6 +87,32 @@ any change to the `/frame-data` page text.
   firmware release after fw-v1.2.7; it follows the Phase 76 rules (EE04 first,
   then the wall frame, then promoted).
 
+### Wizard mockup approved by the owner (2026-12-15, 08:15 Paris)
+
+Interactive canvas https://claude.ai/artifact/34K3XCG32qZNptLGBrCfHK
+(phone flow and welcome screens), built over three rounds of owner comments.
+
+- **D-15 Landing page.** The welcome QR opens a landing page with no step bar:
+  a small drawn frame crossed by an animated plane (still under reduced
+  motion), "Bienvenue", one line ("Votre cadre va montrer l'avion qui décolle
+  ou atterrit près de chez vous."), one button "Commencer". No "I already
+  have an account" button (owner: useless).
+- **D-16 Account page.** "Votre compte": first name, last name, email, one
+  button "Créer mon compte", and the `/frame-data` link ("Ce que le cadre
+  envoie et qui le voit") under the card. Then "Votre mot de passe" on the
+  sign-in page (Auth0), as for today's invitations: the server creates the
+  account the same way an invitation does, triggered by a valid claim token
+  instead of the administrator.
+- **D-17 Known email.** An email that already has an account asks only for
+  its password, and the frame is added to that account (a second frame, or a
+  person the owner invited before). No separate sign-in button.
+- **D-18 Step pages.** One page per step with a 6-part step bar and no
+  navigation bar: account, switch on ("Il affiche le QR code"), Wi-Fi
+  (waiting row that moves on by itself, help "Ouvrez Safari ou Chrome"),
+  place (address or airport field, "Ma position actuelle" row), look (the
+  real look previews, two columns), first image ("C'est prêt", preview,
+  "Voir mon cadre").
+
 ### Earlier decisions that bind this phase
 
 - Phase 76: setup mode opens automatically for a frame with no network
