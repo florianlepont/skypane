@@ -420,6 +420,18 @@ def _store_place(ctx, device, subject, place):
         raise
 
 
+def save_place(handler, device, form):
+    """Validate and store a place posted by another page (the wizard) with
+    the Location page's own rules: (place, errors). Store failures raise
+    like `_store_place`; nothing is stored when `errors` is not empty."""
+    ctx = handler.page_context(device)
+    place, errors = parse_place(clean_form(form), ctx.device_config["timezone"])
+    if errors:
+        return None, errors
+    _store_place(ctx, device, subject_for(handler, device), place)
+    return place, {}
+
+
 def _save_place(handler, ctx, device, subject, form):
     place, errors = parse_place(form, ctx.device_config["timezone"])
     if errors:

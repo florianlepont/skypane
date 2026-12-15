@@ -144,6 +144,12 @@ _WIZARD_ROUTES = {
     ("POST", routes.Exact("/start/colour")),
     ("GET", routes.Exact("/start/ready")),
     ("POST", routes.Exact("/start/ready")),
+    ("GET", routes.Exact("/start/place")),
+    ("POST", routes.Exact("/start/place")),
+    ("GET", routes.Exact("/start/place/near")),
+    ("GET", routes.Exact("/start/place/radius")),
+    ("GET", routes.Exact("/start/place/airport")),
+    ("GET", routes.Exact("/start/place/runway")),
 }
 
 

@@ -26,6 +26,8 @@ SEE = {"en": "See my frame", "fr": "Voir mon cadre"}
 def rig(app_server_in_process):
     rig = Rig(app_server_in_process)
     wizard_state.start(_directory(rig))
+    # The place step has its own browser test.
+    wizard_state.mark_chosen(_directory(rig), "place")
     conn = fleet_db.connect(rig.state_dir)
     try:
         fleet_db.set_user_names(conn, rig.seed.owner_id, "Camille", "Martin")
