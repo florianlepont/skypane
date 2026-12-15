@@ -70,9 +70,12 @@ config-203-0-113-10.nip.io {
     #
     # The sign-in callback URL carries a one-time authorization code and
     # the state value in its query string, and the welcome link from a
-    # frame carries its claim token as `t`; the filter drops those keys
-    # (and error_description) from the logged request URI so they never
-    # reach journald. The companion has no other sensitive query keys.
+    # frame carries its claim token as `t`, and the wizard's sign-in start
+    # carries the person's address as `login_hint`; the filter drops those
+    # keys (and error_description) from the logged request URI so they never
+    # reach journald. The response's Location is dropped too: the redirect
+    # to the identity provider repeats the address. The companion has no
+    # other sensitive query keys.
     log {
         output stdout
         format filter {
@@ -82,7 +85,9 @@ config-203-0-113-10.nip.io {
                 delete state
                 delete error_description
                 delete t
+                delete login_hint
             }
+            resp_headers>Location delete
         }
     }
 }

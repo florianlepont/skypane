@@ -14,6 +14,7 @@ token, a claim value, an email, a response body or the client secret.
 import datetime
 import hmac
 import os
+import re
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -25,6 +26,10 @@ from server import fleet_db, fleet_sessions, hardware, state_store
 
 # Shown as the Email value when the principal carries no address.
 _NO_EMAIL = "\u2014"
+# Where the wizard's sign-in comes back to (companion/welcome_email.py).
+WIZARD_CLAIM_ROUTE = "/welcome/claim"
+_LOGIN_HINT_MAX = 254
+_LOGIN_HINT_RE = re.compile(r"[^@\s\x00-\x1f]+@[^@\s\x00-\x1f]+\.[^@\s\x00-\x1f]+")
 ACCOUNT_ROUTE = "/account"
 
 # Bounded in-memory record of started sign-ins; single process.
@@ -63,6 +68,14 @@ _ACCOUNT_FLASH_KEYS = (
     co_managers_card.FLASH_FAILED, co_managers_card.FLASH_LEAVE_NOOP,
     co_managers_card.FLASH_FRAME_REMOVED, co_managers_card.FLASH_FRAME_REMOVE_REFUSED,
     frame_name_page.FLASH_FRAME_RENAMED)
+
+
+def _login_hint(value):
+    """A plausible email address to prefill at the identity provider (the
+    wizard's email page sends one), or None."""
+    if not isinstance(value, str) or len(value) > _LOGIN_HINT_MAX:
+        return None
+    return value if _LOGIN_HINT_RE.fullmatch(value) else None
 
 
 def _log(message):
@@ -117,7 +130,8 @@ class SignInMixin:
         attempt_id, attempt = ATTEMPTS.create(next_route)
         location = oidc.authorize_url(
             cfg, attempt.state, attempt.nonce, attempt.challenge,
-            prompt=prompt if prompt == login_page.PROMPT_LOGIN else None)
+            prompt=prompt if prompt == login_page.PROMPT_LOGIN else None,
+            login_hint=_login_hint(query.get("login_hint", [None])[0]))
         return self.redirect(
             location, set_cookie=auth.oidc_attempt_set_cookie_header(attempt_id))
 
@@ -263,7 +277,9 @@ class SignInMixin:
         `next` route when the caller can use it, else the role landing."""
         landing = self._landing_for(principal)
         next_route = self._next_route_of(attempt.next_route)
-        if next_route and landing != ACCOUNT_ROUTE:
+        # A person with no frame yet lands on Account, except when the
+        # sign-in came from the wizard: its claim route gives them one.
+        if next_route and (landing != ACCOUNT_ROUTE or next_route == WIZARD_CLAIM_ROUTE):
             return next_route, login_page.CONTINUE_TARGET_HOME
         if principal.role == access.ADMIN:
             return landing, login_page.CONTINUE_TARGET_FLEET
