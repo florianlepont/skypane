@@ -291,6 +291,7 @@
       ".frame-strip"
     ],
     "fleet": [
+      "#fleet-section-state",
       ".health-row__summary",
       ".sys-card__head",
       "div.health-anomaly",

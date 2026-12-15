@@ -32,6 +32,7 @@ from companion.ui import console_only
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
+from companion.ui.time import refresh_marker_html
 from server import history_db
 
 FRAME_QUERY = "frame"
@@ -454,9 +455,12 @@ def page_html(h, query, view):
     scope_device = selected or (devices[0] if devices else None)
     device_scope.set_request_scope(
         scope_device, devices, getattr(principal, "user_id", None), root)
-    notice = _unknown_frame_notice(query, selected or row)
+    # The hidden refresh marker keeps the page on freshness.js's 45 s loop, which swaps the
+    # State section, the battery summary and the System cards in place.
+    marker = '<div hidden>%s</div>' % refresh_marker_html(history_db.utc_now_iso())
+    notice = marker + _unknown_frame_notice(query, selected or row)
     if is_system:
-        return system_html(h.page_context(device_scope.default_device(root)))
+        return marker + system_html(h.page_context(device_scope.default_device(root)))
     if selected is not None:
         live = frames_list.find_row(view, selected.id)
         detail = detail_view(query)

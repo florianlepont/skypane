@@ -70,9 +70,11 @@
     // view (the percentage estimate); voltage points have none.
     var reading = point.getAttribute("data-reading");
     var valueText = reading !== null ? reading : mv + " mV";
+    var bubble = isBubble();
     if (when !== null && readoutValue && readoutDetail) {
       readoutValue.textContent = valueText;
-      readoutDetail.textContent = " — " + when;
+      // The bubble names the day only: the value already says the rest.
+      readoutDetail.textContent = bubble ? " " + when.split(" — ")[0] : " — " + when;
       readoutDetail.setAttribute("title", when);
     } else {
       // A missing data-when attribute or span (this script can ship one
@@ -87,6 +89,31 @@
       _toggleActive(points[j], points[j] === point);
     }
     activeIndex = Array.prototype.indexOf.call(points, point);
+    if (bubble) {
+      placeBubble(point);
+    }
+  }
+
+  // Where the stylesheet draws the readout as a floating bubble (the wide Console), it sits
+  // just above the point it reads and shows only while a point is hovered or focused.
+  function isBubble() {
+    return window.getComputedStyle(readout).position === "absolute";
+  }
+
+  function placeBubble(point) {
+    var holder = readout.offsetParent;
+    if (!holder) {
+      return;
+    }
+    var box = point.getBoundingClientRect();
+    var frame = holder.getBoundingClientRect();
+    readout.style.left = (box.left + box.width / 2 - frame.left) + "px";
+    readout.style.top = (box.top - frame.top) + "px";
+    readout.setAttribute("data-bubble", "");
+  }
+
+  function hideBubble() {
+    readout.removeAttribute("data-bubble");
   }
 
   function _toggleActive(el, isActive) {
@@ -142,6 +169,8 @@
       point.addEventListener("mouseenter", function () {
         reveal(point);
       });
+      point.addEventListener("mouseleave", hideBubble);
+      point.addEventListener("blur", hideBubble);
       point.addEventListener("focus", function () {
         // Keyboard traversal reveals the reading without needing a
         // separate key press.
