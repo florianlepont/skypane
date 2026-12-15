@@ -163,7 +163,7 @@ def suffix_x(size: Size) -> int:
     return lay.network_x + round(fonts.inter_bold(lay.value_px).getlength(SSID_PREFIX))
 
 
-def _draw_wifi(draw: ImageDraw.ImageDraw, x: int, y: int, px: int, stroke: int,
+def draw_wifi(draw: ImageDraw.ImageDraw, x: int, y: int, px: int, stroke: int,
                ink: int) -> None:
     """Three arcs and a dot, the same Wi-Fi mark as the companion's rows."""
     cx, cy = x + px / 2, y + px * 0.92
@@ -199,7 +199,7 @@ def _draw_part(draw: ImageDraw.ImageDraw, size: Size, part: str, lang: str,
     lay = setup_layout(size)
     line = {"lines": LINES, "retry": RETRY_LINES, "hint": HINT_LINES}
     if part == "icon":
-        _draw_wifi(draw, lay.margin, lay.icon_y, lay.icon_px, lay.icon_stroke, ink)
+        draw_wifi(draw, lay.margin, lay.icon_y, lay.icon_px, lay.icon_stroke, ink)
     elif part == "title":
         _draw_title(draw, lay, TITLE, ink)
     elif part == "band":
