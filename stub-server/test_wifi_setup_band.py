@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """After a Wi-Fi setup the picture carries a band: red while a refused
-network is not acknowledged, green on one picture after a new network.
+network is not acknowledged, green on one picture after a new network, replaced by the plain one
+after a short sleep.
 Drives the real device server on loopback through test_ota_offer's harness.
 """
 import json
@@ -48,8 +49,10 @@ def test_a_refusal_puts_a_red_band_until_acknowledged(tmp_path):
         plain = _display(harness)["image_hash"]
         wifi_setup_request.request(harness.frame_dir, "owner@example.test", lang="en")
         _display(harness)
+        usual = _display(harness)["sleep_s"]
         refused = _display(harness, "v=1;wf=15")
         assert refused["image_hash"] != plain
+        assert refused["sleep_s"] == usual
         assert _RED_BYTE in _last_row(_image(harness, refused))
         result = wifi_setup_result.read(harness.frame_dir)
         assert result is not None and result.kind == "refused"
@@ -65,12 +68,16 @@ def test_a_new_network_gets_the_green_band_on_one_picture(tmp_path):
     harness = ota.Harness(str(tmp_path))
     try:
         harness.start()
-        plain = _display(harness)["image_hash"]
+        first = _display(harness)
+        plain, usual = first["image_hash"], first["sleep_s"]
+        assert usual > wifi_setup_result.JOINED_BAND_SLEEP_S
         joined = _display(harness, "v=1;wn=1")
         assert joined["image_hash"] != plain
+        assert joined["sleep_s"] == wifi_setup_result.JOINED_BAND_SLEEP_S
         row = _last_row(_image(harness, joined))
         assert panel_format.GREEN in {b >> 4 for b in row} | {b & 0xF for b in row}
-        assert _display(harness)["image_hash"] == plain
+        after = _display(harness)
+        assert (after["image_hash"], after["sleep_s"]) == (plain, usual)
         assert wifi_setup_result.site_state(wifi_setup_result.read(harness.frame_dir)) == "joined"
     finally:
         harness.stop()
