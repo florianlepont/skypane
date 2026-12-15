@@ -45,3 +45,14 @@ typedef void (*fp_hold_screen_tick_fn)(void);
  * `tick` is called (if non-NULL) roughly every 64 rows. No-op if `buf` or
  * `mask` is NULL. */
 void fp_hold_screen_render(uint8_t *buf, const fp_hold_mask_t *mask, fp_hold_screen_tick_fn tick);
+
+/* Red, in the packed format above: the field of the screens that ask the
+ * owner to act (server/plane/render/giant/status.py RED_KINDS). */
+#define FP_HOLD_FIELD_RED 0x3
+
+/* Renders `mask` in White (0x1) onto a solid field of `field_nibble`, in the
+ * same packed format and with the same guarantees as
+ * fp_hold_screen_render(): every byte overwritten, `tick` called roughly
+ * every 64 rows, no-op if `buf` or `mask` is NULL. */
+void fp_hold_screen_render_solid(uint8_t *buf, const fp_hold_mask_t *mask, uint8_t field_nibble,
+                                 fp_hold_screen_tick_fn tick);

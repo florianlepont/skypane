@@ -134,6 +134,9 @@ _SCREENS = {
         "source_comment": "server/plane/render/giant/status.py build_status('no_connection', flat=True)",
         "regen_suffix": "",
         "default_preview_path": DEFAULT_PREVIEW_PATH,
+        # Drawn on a solid red field, not the dithered one
+        # (hold_screen.c fp_hold_screen_render_solid, FP_HOLD_FIELD_RED).
+        "solid_field": pf.IDX_RED,
     },
     "updating": {
         "flat_canvas_fn": lambda size: status.build_status("updating", size, flat=True),
@@ -398,7 +401,9 @@ def firmware_equivalent_image(screen="no-connection", panel=DEFAULT_PANEL):
     docstring's shared spec) plus the mask stamp - a "1"-mode
     (Black/White only) `PIL.Image` reproducing exactly what
     `firmware/main/hold_screen.c`'s `fp_hold_screen_render()` would blit
-    for `screen` at `panel`'s size, for the side-by-side preview.
+    for `screen` at `panel`'s size, for the side-by-side preview. A screen
+    with a `solid_field` is instead white ink on that colour, as
+    `fp_hold_screen_render_solid()` draws it, in "P" mode.
     """
     width, height = _panel_size(panel)
     x0, y0, w, h, bits = render_mask(screen, panel)
@@ -407,6 +412,14 @@ def firmware_equivalent_image(screen="no-connection", panel=DEFAULT_PANEL):
     def mask_bit_set(col, row):
         byte = bits[row * stride + col // 8]
         return bool(byte & (0x80 >> (col % 8)))
+
+    solid = _SCREENS[screen].get("solid_field")
+    if solid is not None:
+        img = pf.new_canvas(solid, (width, height))
+        ink = Image.new("1", (w, h), 0)
+        ink.putdata([1 if mask_bit_set(col, row) else 0 for row in range(h) for col in range(w)])
+        img.paste(pf.IDX_WHITE, (x0, y0), ink)
+        return img
 
     level16 = DITHER_TARGET_LEVEL * 16
     out = bytearray(width * height)  # 0 = Black, 255 = White (mode "L")

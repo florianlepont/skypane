@@ -159,9 +159,9 @@ static uint64_t fnv1a64(const uint8_t *buf, size_t len)
  * White 0x1). It changes whenever the selected mask header is regenerated or
  * the shared dither + mask renderer changes. */
 #if defined(CONFIG_FP_PANEL_7IN3E) && CONFIG_FP_PANEL_7IN3E
-#define FP_UPDATING_SCREEN_GOLDEN_DIGEST 0xee1cfad06f63fbf4ULL
+#define FP_UPDATING_SCREEN_GOLDEN_DIGEST 0x99e4408076279484ULL
 #else
-#define FP_UPDATING_SCREEN_GOLDEN_DIGEST 0x1db87d2c3218d65aULL
+#define FP_UPDATING_SCREEN_GOLDEN_DIGEST 0xde416ef34894e35aULL
 #endif
 
 static void render_output_matches_golden_digest(void)

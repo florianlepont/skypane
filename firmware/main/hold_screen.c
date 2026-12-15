@@ -102,3 +102,28 @@ void fp_hold_screen_render(uint8_t *buf, const fp_hold_mask_t *mask, fp_hold_scr
         }
     }
 }
+
+void fp_hold_screen_render_solid(uint8_t *buf, const fp_hold_mask_t *mask, uint8_t field_nibble,
+                                 fp_hold_screen_tick_fn tick)
+{
+    if (!buf || !mask) {
+        return;
+    }
+    const int row_bytes = FP_FAULT_SCREEN_WIDTH / 2;
+    const uint8_t field = (uint8_t)(field_nibble & 0x0F);
+    for (int row = 0; row < FP_FAULT_SCREEN_HEIGHT; row++) {
+        uint8_t *row_buf = buf + (size_t)row * row_bytes;
+        for (int col = 0; col < FP_FAULT_SCREEN_WIDTH; col++) {
+            uint8_t nibble = mask_bit_set(mask, col, row) ? 0x1 : field;
+            uint8_t *out_byte = &row_buf[col / 2];
+            if ((col & 1) == 0) {
+                *out_byte = (uint8_t)(nibble << 4);
+            } else {
+                *out_byte = (uint8_t)(*out_byte | nibble);
+            }
+        }
+        if (tick && (row % 64) == 0) {
+            tick();
+        }
+    }
+}

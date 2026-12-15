@@ -20,15 +20,45 @@ _THRESHOLD = 128
 _PAD = 12
 _NATIVE_BOX = 120
 
+# Native height of the two marks drawn here rather than in `glyphs`.
+_RADAR_PX = 100
+_TRAY_PX = 100
+
+
+def draw_radar_icon(draw: Any, center_x: float, top_y: float, ink: int) -> None:
+    """Radar mark of the waiting screen: two rings, a sweep line from the
+    centre to the upper right, a centre dot and one blip between the rings,
+    `_RADAR_PX` tall."""
+    c_x, c_y, stroke = center_x, top_y + _RADAR_PX / 2, 5.5
+    for r in (47, 25):
+        draw.ellipse((c_x - r, c_y - r, c_x + r, c_y + r), outline=ink, width=stroke)
+    draw.line(((c_x, c_y), (c_x + 33, c_y - 33)), fill=ink, width=stroke)
+    for (x, y), r in (((c_x, c_y), 5), ((c_x - 25, c_y + 25), 6)):
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=ink)
+
+
+def draw_tray_icon(draw: Any, center_x: float, top_y: float, ink: int) -> None:
+    """Install mark of the firmware update screen and bands: an arrow down
+    into an open tray, `_TRAY_PX` tall."""
+    left = center_x - _TRAY_PX / 2
+    draw.rectangle((center_x - 5, top_y, center_x + 5, top_y + 46), fill=ink)
+    draw.polygon(((center_x - 24, top_y + 38), (center_x + 24, top_y + 38),
+                  (center_x, top_y + 66)), fill=ink)
+    for box in ((left + 5, top_y + 64, left + 15, top_y + 99),
+                (left + 85, top_y + 64, left + 95, top_y + 99),
+                (left + 5, top_y + 89, left + 95, top_y + 99)):
+        draw.rectangle(box, fill=ink)
+
+
 # kind -> (production drawer, native glyph height in pixels)
 ICONS: Dict[str, Tuple[Callable[..., None], int]] = {
-    "watching": (glyphs.draw_runway_icon, glyphs.RUNWAY_ICON_HEIGHT_PX),
+    "watching": (draw_radar_icon, _RADAR_PX),
     "quiet_hours": (glyphs.draw_moon_icon, glyphs.MOON_ICON_DIAMETER_PX),
     "display_off": (glyphs.draw_power_icon,
                     glyphs.POWER_ICON_BAR_RISE_PX + glyphs.POWER_ICON_DIAMETER_PX),
     "battery_empty": (glyphs.draw_empty_battery_icon, glyphs.EMPTY_BATTERY_ICON_HEIGHT_PX),
     "no_connection": (glyphs.draw_alert_icon, glyphs.ALERT_ICON_HEIGHT_PX),
-    "updating": (glyphs.draw_updating_icon, glyphs.UPDATING_ICON_DIAMETER_PX),
+    "updating": (draw_tray_icon, _TRAY_PX),
     "retired": (glyphs.draw_power_icon,
                 glyphs.POWER_ICON_BAR_RISE_PX + glyphs.POWER_ICON_DIAMETER_PX),
     "pairing": (glyphs.draw_link_icon, glyphs.LINK_ICON_LOOP_HEIGHT_PX),
