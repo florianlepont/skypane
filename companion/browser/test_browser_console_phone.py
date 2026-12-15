@@ -266,7 +266,9 @@ _WIFI_EDGES = """() => {
 @pytest.mark.parametrize("viewport", [PHONE, {"width": 1280, "height": 900}])
 def test_change_wifi_is_a_row_of_the_settings_section_lined_up_with_its_rows(
         new_context, rig, theme, viewport):
-    with console_page(new_context, rig.server, _frame_path(rig), viewport, theme=theme) as page:
+    # The owned frame checked in, so its page offers Change Wi-Fi.
+    path = "/fleet?frame=%s" % rig.seed.owned_id
+    with console_page(new_context, rig.server, path, viewport, theme=theme) as page:
         found = page.evaluate(_WIFI_EDGES)
     assert found["inSettings"], found
     assert abs(found["label"]) <= 1, found
