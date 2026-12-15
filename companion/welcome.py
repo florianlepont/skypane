@@ -25,16 +25,15 @@ import sqlite3
 from urllib.parse import parse_qs
 
 from companion import auth, prefs, route_types, throttle
-from companion.pages import welcome_page
+from companion.pages import welcome_email_page, welcome_page
 from server import fleet_db
 
 WELCOME_ROUTE = "/welcome"
 TOKEN_QUERY = "t"
 COOKIE_NAME = "sp_welcome"
 COOKIE_MAX_AGE_S = 3600
-# Where a valid token goes next: the sign-in, until the wizard's email page
-# takes its place.
-NEXT_ROUTE = "/login"
+# Where a valid token goes next: the wizard's email page.
+NEXT_ROUTE = welcome_email_page.EMAIL_ROUTE
 REFUSED_STATUS = 404
 
 _TOKEN_RE = re.compile(r"[A-Z2-7]{26}")
@@ -81,16 +80,34 @@ def _pending_id(h, token):
     return found if well_formed else None
 
 
+def cookie_token(h):
+    """The token kept by the welcome cookie when it still opens a pending
+    frame, else None."""
+    token = auth.parse_cookies(h.headers.get("Cookie")).get(COOKIE_NAME) or ""
+    return token if _pending_id(h, token) is not None else None
+
+
+def clear_cookie_header():
+    """The Set-Cookie value that ends the welcome cookie."""
+    return "%s=; HttpOnly%s; SameSite=Lax; Path=/; Max-Age=0" % (
+        COOKIE_NAME, auth.secure_cookie_flag())
+
+
 def cookie_header(token):
     """The Set-Cookie value that keeps a valid token for the sign-in."""
     return "%s=%s; HttpOnly%s; SameSite=Lax; Path=/; Max-Age=%d" % (
         COOKIE_NAME, token, auth.secure_cookie_flag(), COOKIE_MAX_AGE_S)
 
 
-def _refuse(h, key, locked):
-    if not locked:
+def _refuse(h, key, uncounted):
+    if not uncounted:
         CALLER_THROTTLE.record_failure(key)
         GLOBAL_THROTTLE.record_failure(_GLOBAL_KEY)
+    return refused(h)
+
+
+def refused(h):
+    """The refused-link page, as every refusal answers it."""
     return h.send_html(REFUSED_STATUS, welcome_page.refused_page(h._resolved_ui_theme()))
 
 
@@ -105,7 +122,9 @@ def handle_get(h, m):
     token = _token_of(m.query)
     pending = _pending_id(h, token)
     if locked or pending is None:
-        return _refuse(h, key, locked)
+        # A bare /welcome (no token at all) is where a refused claim lands:
+        # it shows the page without counting as a guess.
+        return _refuse(h, key, locked or not m.query)
     CALLER_THROTTLE.record_success(key)
     return h.redirect(NEXT_ROUTE, set_cookie=cookie_header(token))
 

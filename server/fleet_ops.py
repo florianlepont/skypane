@@ -373,6 +373,46 @@ def claim_pending(
     return ClaimResult(device_id, pending_id, owner_user_id)
 
 
+def claim_by_token(
+    conn: sqlite3.Connection,
+    root: str,
+    claim_sha256: str,
+    owner_user_id: int,
+    actor: fleet_db.AuditActor,
+    environ: Mapping[str, str] | None = None,
+) -> ClaimResult:
+    """Turn the pending frame whose claim token hashes to `claim_sha256` into
+    a device of the owner: the getting-started claim at sign-in.
+
+    The effects are those of `claim_pairing_code` (one transaction, the
+    device directory, an audit row saying the claim came from the welcome
+    link); deleting the pending row deletes the token's hash with it, so a
+    token claims once. Two sign-ins racing on one token are serialised by
+    the write lock: the second finds no row. An unknown, malformed or
+    already used hash raises ClaimRefused; an inactive owner raises
+    OwnerUnavailable. Storage errors roll everything back.
+    """
+    created_dir: str | None = None
+    try:
+        with fleet_db.transaction(conn):
+            pending_id = fleet_db.pending_id_for_claim(conn, claim_sha256)
+            found = None if pending_id is None else conn.execute(
+                "SELECT id, mac, secret_sha256, token, hardware_type "
+                "FROM pending_devices WHERE id = ?", (pending_id,),
+            ).fetchone()
+            if found is None:
+                raise ClaimRefused("frame not accepted")
+            device_id, pending_id, created_dir = _claim_row(
+                conn, root, dict(found), owner_user_id, actor, environ,
+                {"via": "welcome"})
+    except BaseException:
+        if created_dir is not None:
+            shutil.rmtree(created_dir, ignore_errors=True)
+        raise
+    shutil.rmtree(pairing_dir(root, pending_id), ignore_errors=True)
+    return ClaimResult(device_id, pending_id, owner_user_id)
+
+
 # ---- wipe helpers -----------------------------------------------------
 
 
