@@ -102,7 +102,7 @@ if _SCRIPT_DIR not in sys.path:
 
 from server import (
     device_config, device_dirs, diag_report, fleet_db, fleet_ops, frame_window, hardware,
-    history_db, image_container, state_store, update_settings, wifi_band,
+    history_db, image_container, result_band, state_store, update_result, update_settings,
     wifi_setup_request, wifi_setup_result,
 )
 from server.firmware import offer_policy, versions
@@ -523,13 +523,11 @@ def _record_device_health(device_state_dir, headers, battery_mv):
         pass
 
 
-def _wifi_setup_band(root_state_dir, ctx, headers, hardware_type, image, mode):
-    """(panel bytes, result to mark) after a Wi-Fi setup: the X-Diag report
-    of this check-in is stored first (`server.wifi_setup_result`), then the
-    picture gets the band that is due (`server.wifi_band`), drawn in the
-    frame's own window. The plain picture, and None, when no band is due,
-    while the calibration screen is up, or on any error: a band never costs
-    the frame its picture."""
+def _note_results(ctx, headers):
+    """Stores what this check-in reports about the last Wi-Fi setup (its
+    X-Diag, `server.wifi_setup_result`) and the last firmware installation
+    (its X-Ota-Result, `server.update_result`). Never raises: a result that
+    cannot be stored only costs its band."""
     report = diag_report.parse_diag(headers.get("X-Diag"))
     if report is not None:
         try:
@@ -537,15 +535,46 @@ def _wifi_setup_band(root_state_dir, ctx, headers, hardware_type, image, mode):
                 ctx.state_dir, report.columns, wifi_setup_request.handed_lang(ctx.state_dir))
         except OSError:
             pass
-    result = wifi_setup_result.read(ctx.state_dir)
-    kind = wifi_setup_result.band_due(result)
-    if kind is None or result is None or mode.state != byos_calibration.MODE_OFF:
+    ota = parse_ota_result_header(headers.get("X-Ota-Result"))
+    if ota is not None:
+        try:
+            update_result.note_result(ctx.state_dir, ota[0], ota[1])
+        except OSError:
+            pass
+
+
+def _due_band(state_dir):
+    """(band kind, language, callable that marks it shown) of the band the
+    next picture carries, Wi-Fi first, or None when none is due."""
+    wifi = wifi_setup_result.read(state_dir)
+    kind = wifi_setup_result.band_due(wifi)
+    if kind is not None and wifi is not None:
+        return kind, wifi.lang, lambda: wifi_setup_result.mark_banded(state_dir, wifi)
+    update = update_result.read(state_dir)
+    kind = update_result.band_due(update)
+    if kind is not None and update is not None:
+        return (kind, wifi_setup_request.handed_lang(state_dir),
+                lambda: update_result.mark_banded(state_dir, update))
+    return None
+
+
+def _result_band(root_state_dir, ctx, headers, hardware_type, image, mode):
+    """(panel bytes, callable that marks the band shown, or None) after a
+    Wi-Fi setup or a firmware installation: this check-in's reports are
+    stored first, then the picture gets the band that is due
+    (`server.result_band`), drawn in the frame's own window. The plain
+    picture, and None, when no band is due, while the calibration screen is
+    up, or on any error: a band never costs the frame its picture."""
+    _note_results(ctx, headers)
+    due = _due_band(ctx.state_dir)
+    if due is None or mode.state != byos_calibration.MODE_OFF:
         return image, None
     profile = byos_calibration.drawn_profile(root_state_dir, ctx.mac, hardware_type)
     if profile is None:
         return image, None
+    kind, lang, mark = due
     try:
-        return wifi_band.apply(image, profile, kind, result.lang), result
+        return result_band.apply(image, profile, kind, lang), mark
     except (ValueError, OSError):
         return image, None
 
@@ -1219,7 +1248,7 @@ class Handler(BaseHTTPRequestHandler):
         if contradiction:
             announced = None
             _log_claim_mismatch_once(ctx.mac, self.headers.get("X-Hw-Type"))
-        image, banded = _wifi_setup_band(
+        image, mark_banded = _result_band(
             self.args.state_dir, ctx, self.headers, resolved, image, mode)
         served = _served_image(announced, image, ctx.width, ctx.height)
         digest = hashlib.sha256(served).hexdigest()
@@ -1272,8 +1301,8 @@ class Handler(BaseHTTPRequestHandler):
         # otherwise, so older firmware sees the answer it always did.
         if wifi_setup_request.take(ctx.state_dir, fw_version):
             body["wifi_setup"] = True
-        if banded is not None:
-            wifi_setup_result.mark_banded(ctx.state_dir, banded)
+        if mark_banded is not None:
+            mark_banded()
         return self.send_json(200, body)
 
     def _serve_firmware_image(self, sha256):
