@@ -8,6 +8,8 @@ import os
 import sqlite3
 import sys
 
+import pytest
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
@@ -20,6 +22,14 @@ FRAME_A = "d_0000000a"
 FRAME_B = "d_0000000b"
 OLD = "2026-11-10T08:15:00+00:00"
 OLD_HOUR = "2026-11-10T08:00:00+00:00"
+# The store's first write, when no test sets one: the fixed rows above stay
+# inside the carry-over window whatever the day the suite runs on.
+FIRST_WRITE = "2026-11-12T09:00:00+00:00"
+
+
+@pytest.fixture(autouse=True)
+def _fixed_first_write(monkeypatch):
+    monkeypatch.setattr(history_db, "utc_now_iso", lambda: FIRST_WRITE)
 
 
 def _frame(root, frame_id, lookups=(), events=(), registry=None):
