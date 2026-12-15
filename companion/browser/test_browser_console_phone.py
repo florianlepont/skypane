@@ -252,12 +252,12 @@ _WIFI_EDGES = """() => {
   const left = (el) => el.getBoundingClientRect().left;
   const led = [...document.querySelectorAll('.fleet-tile--switch .fleet-tile__label')][0];
   const wifi = document.querySelector('.fleet-wifi-list .row__label');
-  const brief = document.querySelector('.fleet-tile--control .fleet-tile__brief');
-  const detail = document.querySelector('.fleet-wifi-list .row__detail');
+  const ledTip = document.querySelector('.fleet-tile--switch .console-tip');
+  const wifiTip = document.querySelector('.fleet-wifi-list .console-tip');
   const ledIcon = document.querySelector('.fleet-tile--switch .fleet-tile__icon');
   const wifiIcon = document.querySelector('.fleet-wifi-list .console-row-icon');
   return {inSettings: !!document.querySelector('#fleet-section-settings .fleet-wifi-list'),
-          label: left(wifi) - left(led), detail: left(detail) - left(brief),
+          label: left(wifi) - left(led), tips: !!ledTip && !!wifiTip,
           icon: wifiIcon ? left(wifiIcon) - left(ledIcon) : null};
 }"""
 
@@ -271,8 +271,8 @@ def test_change_wifi_is_a_row_of_the_settings_section_lined_up_with_its_rows(
     assert found["inSettings"], found
     assert abs(found["label"]) <= 1, found
     assert found["icon"] is not None and abs(found["icon"]) <= 1, found
-    if viewport is not PHONE:
-        assert abs(found["detail"]) <= 1, found
+    # Both rows keep their description behind an info button after the name.
+    assert found["tips"], found
 
 
 @pytest.mark.parametrize("theme", THEMES)

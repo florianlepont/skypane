@@ -364,24 +364,14 @@ def test_every_control_of_the_window_dialog_is_reachable_in_a_short_window(new_c
 @pytest.mark.parametrize("viewport", ({"width": 360, "height": 844}, {"width": 1280, "height": 900}),
                          ids=("360", "1280"))
 @pytest.mark.parametrize("lang", LANGS)
-def test_the_personal_frame_settings_page_shows_the_window_row_with_nothing_to_press(
+def test_the_personal_frame_settings_page_says_nothing_of_the_window(
         new_context, rig, viewport, lang):
+    """the screen window is changed and shown in the Console only: a calibrated frame's personal
+    settings page has no window row"""
     wall = rig.seed.wall_id
     _calibrate(rig.server, frame_window.Margins(40, 20, 44, 6))
     with console_page(
             new_context, rig.server, "/devices/%s/frame-settings" % wall, viewport,
             lang=lang) as page:
-        row = page.locator("li[data-frame-window]")
-        assert row.count() == 1
-        found = row.evaluate(
-            """e => { const r = e.getBoundingClientRect(), g = e.closest('section').getBoundingClientRect();
-              return {left: r.left - g.left, right: g.right - r.right, height: r.height,
-                      controls: e.querySelectorAll('a, button, input, select, form').length,
-                      clipped: [...e.querySelectorAll('*')].filter(
-                          x => x.scrollWidth > x.clientWidth + 1).length,
-                      text: e.innerText}; }""")
+        assert page.locator("li[data-frame-window]").count() == 0
         assert not _assert_no_page_overflow(page, "frame-settings/%s" % lang, viewport["width"])
-    assert found["left"] >= 0 and found["right"] >= 0 and not found["controls"], found
-    assert not found["clipped"], found
-    expected = {"en": "Calibrated for this frame", "fr": "Calibrée pour ce cadre"}[lang]
-    assert expected in found["text"], found

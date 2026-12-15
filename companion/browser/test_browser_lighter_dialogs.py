@@ -102,6 +102,8 @@ def _settle(page, dialog):
 
 def _fleet_page(new_context, server, lang, theme, **kwargs):
     seed = fx.seed_fleet(server.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(server.state_dir, seed.owned_id)
     context = _context(new_context, server, lang, theme, **kwargs)
     page = context.new_page()
     _login(page, server.base_url())
@@ -138,6 +140,8 @@ def _reassign(new_context, server, lang, theme, **kwargs):
 
 def _reactivate(new_context, server, lang, theme, **kwargs):
     seed = fx.seed_fleet(server.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(server.state_dir, seed.owned_id)
     context = _context(new_context, server, lang, theme, **kwargs)
     page = context.new_page()
     _login(page, server.base_url())
@@ -188,6 +192,8 @@ def _remove_frame(new_context, server, lang, theme, **kwargs):
 
 def _delete_user(new_context, server, lang, theme, **kwargs):
     seed = fx.seed_fleet(server.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(server.state_dir, seed.owned_id)
     context = _context(new_context, server, lang, theme, **kwargs)
     page = context.new_page()
     _login(page, server.base_url())

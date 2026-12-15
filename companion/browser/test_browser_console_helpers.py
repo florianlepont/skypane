@@ -28,7 +28,11 @@ def seed_console(state_dir):
     """The browser fixture plus the fleet (a live, an owned, a pending and a retired frame);
     returns the fleet seed."""
     seed_state_dir(state_dir)
-    return fx.seed_fleet(state_dir)
+    seed = fx.seed_fleet(state_dir)
+    # The owned frame checked in: a never-connected frame's page shows only that. The live
+    # frame keeps the fixture's older readings.
+    fx.check_in_now(state_dir, seed.owned_id)
+    return seed
 
 
 class ConsoleRig:

@@ -154,9 +154,10 @@ def test_the_card_names_the_state_the_version_and_the_hardware(
             minimum = 13 if page.locator(".dashboard-shell--console").count() else 17
             assert style[0] >= minimum, "version too small at %s: %r" % (where, style)
             assert "mono" in style[1].lower(), "version not monospace at %s" % where
-            # No footer naming the running version: the words appear only as the chip, when the
-            # chip uses them (French).
-            assert block.inner_text().count(labels[3]) == int(labels[2] == labels[3]), where
+            # No footer naming the running version (where the chip uses the same words, as in
+            # French, the footer element itself is checked).
+            if labels[2] != labels[3]:
+                assert labels[3] not in block.inner_text(), where
             assert block.locator(".update-sum").count() == 0, where
             running = block.locator("li.update-item--running .banner__pill")
             assert running.count() == 1 and running.inner_text().strip() == labels[2], where

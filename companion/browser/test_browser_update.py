@@ -571,7 +571,7 @@ def test_running_row_and_its_notes_work_at_phone_and_desktop_widths(
         _reveal(page, "versions")
         where = "%dpx/%s" % (viewport["width"], lang)
 
-        installed = {"en": "running", "fr": "en cours"}[lang]
+        installed = {"en": "running", "fr": "sur le cadre"}[lang]
         badge = page.locator("li.update-item--running .banner__pill:visible")
         assert badge.count() == 1, "expected one visible Running chip at %s" % where
         assert badge.inner_text().strip().lower() == installed

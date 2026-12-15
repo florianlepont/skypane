@@ -18,8 +18,7 @@ from companion.browser.test_browser_ux_helpers import (
 pytestmark = pytest.mark.browser
 
 PHONE = {"width": 390, "height": 844}
-# Six stacked sections, read top to bottom.
-SECTIONS = ("ids", "state", "settings", "access", "options", "diagnostics")
+# The stacked sections, read top to bottom, when Diagnostics has nothing to show.
 PHONE_SECTIONS = ("state", "settings", "access", "options", "ids")
 _SETTLED = animation_settle.SETTLED
 _PROBE = """() => {
@@ -43,7 +42,10 @@ def _hours_ago(hours):
 
 
 def _open(new_context, server, viewport, lang, query="", theme="light", live_id=None, **args):
-    live_id = live_id or fx.seed_fleet(server.state_dir).live_id
+    if live_id is None:
+        live_id = fx.seed_fleet(server.state_dir).live_id
+        # The frame checked in: a never-connected frame shows only that.
+        fx.check_in_now(server.state_dir, live_id)
     context = new_context(viewport=viewport, **args)
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
@@ -138,6 +140,8 @@ def test_the_state_section_is_four_full_width_rows_in_a_column(
 def test_a_section_fragment_is_a_plain_link_target_that_works_without_scripts(
         new_context, app_server_in_process):
     seed = fx.seed_fleet(app_server_in_process.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(app_server_in_process.state_dir, seed.owned_id)
     context = new_context(viewport=PHONE, java_script_enabled=False)
     page = context.new_page()
     try:
@@ -154,6 +158,8 @@ def test_a_section_fragment_is_a_plain_link_target_that_works_without_scripts(
 def test_a_save_returns_to_its_section_on_a_phone_and_not_on_a_desktop(
         new_context, app_server_in_process, section):
     seed = fx.seed_fleet(app_server_in_process.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(app_server_in_process.state_dir, seed.owned_id)
     context, page = _open(
         new_context, app_server_in_process, PHONE, "en", "&tab=" + section, live_id=seed.live_id)
     try:
@@ -179,7 +185,7 @@ def test_a_desktop_shows_every_section_in_one_column_and_no_anchors(
     try:
         probe = page.evaluate(_PROBE)
         assert probe["nav"] is False
-        assert [s["id"] for s in probe["sections"]] == list(SECTIONS)
+        assert [s["id"] for s in probe["sections"]] == list(PHONE_SECTIONS)
     finally:
         context.close()
 
@@ -217,6 +223,8 @@ def test_a_frame_with_no_picture_shows_a_designed_empty_state(
 def test_a_pending_frames_page_offers_pairing_with_an_evenly_padded_centred_button(
         new_context, app_server_in_process):
     seed = fx.seed_fleet(app_server_in_process.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(app_server_in_process.state_dir, seed.owned_id)
     context = new_context(viewport=PHONE)
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": "en", "url": app_server_in_process.base_url()}])

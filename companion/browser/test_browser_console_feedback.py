@@ -139,6 +139,7 @@ def test_the_fleet_list_separates_its_groups_by_room_and_no_rule(new_context, ri
 
 _HEADINGS = """() => [...document.querySelectorAll(
     '.fleet-frame .fleet-blocks > section > .section-label, .fleet-split__list .fleet-list-group > .section-label')]
+  .filter(e => e.getClientRects().length)
   .map(e => {
     const s = getComputedStyle(e), r = e.getBoundingClientRect();
     const prev = e.parentElement.previousElementSibling, own = e.parentElement.getBoundingClientRect();

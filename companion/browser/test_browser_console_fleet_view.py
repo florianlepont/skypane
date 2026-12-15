@@ -37,6 +37,8 @@ _SETTLED = "() => document.readyState === 'complete'"
 
 def _open(new_context, server, viewport, lang, scheme, path="/fleet", extra=0):
     seed = fx.seed_fleet(server.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(server.state_dir, seed.owned_id)
     if extra:
         fx.add_frames(server.state_dir, extra, seed.owner_id)
     context = new_context(viewport=viewport, color_scheme=scheme)
@@ -65,9 +67,9 @@ def test_the_blocks_lay_out_and_nothing_overflows(
     try:
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         blocks = sorted(page.evaluate(_BLOCKS), key=lambda block: block["y"])
-        # The six sections (Identity, State, Settings, Access, Tools, Diagnostics) are stacked on
-        # the page at every width; a phone leaves out Diagnostics when the frame reports none.
-        assert len(blocks) == (6 if wide else 5), where
+        # The sections are stacked on the page at every width; Diagnostics is left out at every
+        # width when the frame reports none.
+        assert len(blocks) == 5, where
         for upper, lower in zip(blocks, blocks[1:]):
             assert abs(lower["x"] - upper["x"]) < 2 and lower["y"] > upper["y"], (where, blocks)
         for block in blocks:
@@ -336,6 +338,8 @@ def test_the_selected_frame_is_scrolled_into_view_in_a_long_list(
         new_context, app_server_in_process):
     server = app_server_in_process
     seed = fx.seed_fleet(server.state_dir)
+    # The owned frame checked in: a never-connected frame shows only that.
+    fx.check_in_now(server.state_dir, seed.owned_id)
     ids = fx.add_frames(server.state_dir, 30, seed.owner_id)
     context = new_context(viewport=VIEWPORT_DESKTOP, color_scheme="light")
     page = context.new_page()

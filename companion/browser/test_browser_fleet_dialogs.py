@@ -5,6 +5,8 @@ wrong code on the old page with the page shown again, delete history in two acti
 confirmation dialog), reassign from the owner row's button with one confirmation, re-activate; initial focus, Tab containment, Esc and focus return; and
 the same forms through plain hash links with scripts blocked. Dialog geometry
 holds at 360 and 1280px, in English and French, in both themes."""
+from datetime import datetime, timezone
+
 import animation_settle
 import pytest
 
@@ -42,6 +44,10 @@ def _slug(frame_id):
 def _seed(server):
     seed = fx.seed_fleet(server.state_dir)
     fx.issue_code(server.state_dir, seed.pending_id)
+    # A frame that never checked in has no history to delete: give Kitchen a check-in.
+    fx.make_live_online(
+        server.state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        seed.owned_id)
     return seed
 
 
@@ -446,7 +452,10 @@ def test_dialogs_fit_and_every_control_is_44px(
                     "a.btn--danger", "a.modal__dismiss", "a.modal__close"))):
             if not page.locator("a[href='#%s']" % dialog_id).is_visible():
                 page.goto(server.url("/fleet?tab=access&frame=" + seed.owned_id))
-            page.locator("a[href='#%s']" % dialog_id).click()
+            # Tap the row's chevron end: the row's info button sits over its middle.
+            opener = page.locator("a[href='#%s']" % dialog_id)
+            box = opener.bounding_box()
+            opener.click(position={"x": box["width"] - 12, "y": box["height"] / 2})
             dialog = page.locator("#" + dialog_id)
             assert dialog.evaluate("d => d.open"), where
             fit = dialog.evaluate(_FIT)

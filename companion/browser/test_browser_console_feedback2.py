@@ -39,6 +39,8 @@ def rig(module_app_server_factory):
 
     def seed(state_dir):
         fleet = fx.seed_fleet(state_dir)
+        # The owned frame checked in: a never-connected frame shows only that.
+        fx.check_in_now(state_dir, fleet.owned_id)
         seeds.append(fleet)
         seed_state_dir(state_dir, frame=_frame_dir(state_dir, fleet.live_id))
         crs.seed_release_pages(state_dir)
@@ -58,10 +60,12 @@ def _frame(rig):
 # --- 10. no hairline between sections ---------------------------------------------------------
 
 _SECTIONS = """() => [...document.querySelectorAll(
-    '.fleet-frame .fleet-blocks > section, .fleet-split__list .fleet-list-group')].map(sec => {
+    '.fleet-frame .fleet-blocks > section, .fleet-split__list .fleet-list-group')]
+  .filter(sec => sec.getClientRects().length).map(sec => {
   const s = getComputedStyle(sec), label = sec.querySelector(':scope > .section-label');
   let prev = sec.previousElementSibling;
-  while (prev && !prev.matches('section')) { prev = prev.previousElementSibling; }
+  while (prev && !(prev.matches('section') && prev.getClientRects().length)) {
+    prev = prev.previousElementSibling; }
   const box = sec.getBoundingClientRect();
   const next = label && label.nextElementSibling ? label.nextElementSibling.getBoundingClientRect() : null;
   const head = label ? label.getBoundingClientRect() : null;
@@ -133,10 +137,15 @@ def test_battery_and_software_rows_put_the_status_first_and_the_value_before_det
         rows = page.evaluate(_STATE_ROWS)
         battery, software = rows[1], rows[3]
         for row in (battery, software):
-            assert row["value"] and row["meta"] and row["more"], row
-            # The words come first (left), the value sits at the right, right before Details.
-            assert row["value"]["left"] > row["meta"]["right"] - 0.5, row
-            assert 0 <= row["more"]["left"] - row["value"]["right"] <= 24, row
+            assert row["value"] and row["more"], row
+            # The words (left out when all is well: the green icon says it) come first, the
+            # value sits at the right, right before Details.
+            if row["meta"] and row["meta"].get("text"):
+                assert row["value"]["left"] > row["meta"]["right"] - 0.5, row
+                assert 0 <= row["more"]["left"] - row["value"]["right"] <= 24, row
+            else:
+                # Alone, the value takes the middle column, before Details at the right.
+                assert row["value"]["right"] <= row["more"]["left"], row
             assert row["tile"]["height"] <= 40, row
         assert "%" in battery["value"]["text"] and "mV" in battery["value"]["text"], battery
         assert "fw-" in software["value"]["text"], software
@@ -200,7 +209,8 @@ _SETTINGS = """() => [...document.querySelectorAll('#fleet-section-settings .fle
   const ui = tile.querySelector('.fleet-tile__ui, .fleet-tile__switch');
   const controls = [...ui.children].filter(e => e.getClientRects().length > 0).map(box);
   return {key: box(tile.querySelector('.fleet-tile__label')),
-          brief: box(tile.querySelector('.fleet-tile__brief')),
+          tip: box(tile.querySelector('.console-tip')),
+          tipText: (tile.querySelector('.console-tip__text') || {textContent: ''}).textContent.trim(),
           controls, ui: box(ui), tile: {left: t.left, right: t.right, height: t.height},
           readout: box(tile.querySelector('[data-minutes-readout]')),
           hint: box(tile.querySelector('.fleet-tile__hint'))};
@@ -216,22 +226,18 @@ def test_each_setting_is_one_line_with_its_description_in_the_middle(
         assert len(rows) == 3, rows
         for row in rows:
             # The key may wrap (the longest French label does); the line itself does not.
-            # Content plus the row's padding (8 above and 12 below the control, and the label column's gap): the
-            # line holds the key, the description and the control side by side, none under another.
+            # Content plus the row's padding: the key with its info button and the control
+            # side by side, none under another.
             content = max(
-                (b["bottom"] - b["top"] for b in (row["key"], row["brief"], row["ui"]) if b),
-                default=0)
+                (b["bottom"] - b["top"] for b in (row["key"], row["ui"]) if b), default=0)
             assert row["tile"]["height"] <= content + 30, row
-            assert row["brief"] and row["brief"]["text"], row
-            assert len(row["brief"]["text"]) <= 64, row
-            # One line: the description and the control share a centre line.
-            assert abs(row["ui"]["mid"] - row["brief"]["mid"]) <= 6, row
-            # Never the description on the right: it ends before the control starts.
-            assert row["key"]["right"] <= row["brief"]["left"] + 0.5, row
-            assert row["brief"]["right"] <= row["ui"]["left"] + 0.5, row
+            # The description sits behind the info button right after the key.
+            assert row["tip"] and row["tipText"] and len(row["tipText"]) <= 64, row
+            assert 0 <= row["tip"]["left"] - row["key"]["right"] <= 16, row
+            assert row["tip"]["right"] <= row["ui"]["left"] + 0.5, row
+            assert abs(row["ui"]["mid"] - row["tip"]["mid"]) <= 12, row
             assert row["readout"] is None and row["hint"] is None, row
-        # Columns: the descriptions start at one x, the controls end at one x.
-        assert len({round(r["brief"]["left"]) for r in rows}) == 1, rows
+        # The controls end at one x.
         assert max(r["ui"]["right"] for r in rows) - min(r["ui"]["right"] for r in rows) <= 1, rows
 
 
@@ -717,6 +723,7 @@ _FRAME_SHAPE = """() => {
   const textLeft = e => { const g = document.createRange(); g.selectNodeContents(e); return Math.round(g.getBoundingClientRect().left); };
   const sections = {};
   for (const s of document.querySelectorAll('.fleet-frame .fleet-blocks > section')) {
+    if (!s.getClientRects().length) { continue; }
     const label = s.querySelector('.row__label, .fleet-tile__label');
     sections[s.querySelector('.section-label').textContent.trim()] = label ? textLeft(label) : null;
   }
@@ -740,10 +747,12 @@ def test_the_frame_page_shares_one_text_edge_and_aligns_its_settings_and_actions
         shape = page.evaluate(_FRAME_SHAPE)
     edges = {shape["add"], *[v for v in shape["sections"].values() if v is not None]}
     assert len(edges) == 1, shape
-    assert len(set(shape["steppers"])) == 1 and len(set(shape["settings"])) == 1, shape
+    # The steppers line up; a row is as tall as its name needs (a long French name wraps).
+    assert len(set(shape["steppers"])) == 1 and max(shape["settings"]) <= 80, shape
     assert len(set(width for width, _ in shape["options"])) == 1, shape
     assert len(set(right for _, right in shape["options"])) == 1, shape
-    assert set(shape["optionRows"]) == {"column"}, shape
+    # A tool's name and its info button share a line; Calibrate keeps its state under its name.
+    assert set(shape["optionRows"]) == {"column", "row"}, shape
     assert shape["chip"][0] == "14px" and shape["chip"][1] == "rgba(0, 0, 0, 0)", shape
     assert set(shape["dots"]) == {8}, shape
     assert shape["owners"] and set(shape["owners"]) == {"none"}, shape
@@ -836,7 +845,7 @@ _USERS_TABLE = """() => {
   const select = document.querySelector('.users-role-chip select');
   return {bg, edge,
     active: [...document.querySelectorAll('.users-pill--active')].filter(vis).length,
-    invited: [...document.querySelectorAll('.users-pill--invited')].filter(vis).map(e => e.innerText.trim()),
+    invited: [...document.querySelectorAll('.users-seen-state')].filter(vis).map(e => e.innerText.trim()),
     never: [...document.querySelectorAll('.users-never')].map(e => getComputedStyle(e, '::after').content),
     selectEdge: getComputedStyle(select).borderTopColor,
     head: vis(document.querySelector('.users-col--seen')) &&
@@ -844,13 +853,15 @@ _USERS_TABLE = """() => {
 }"""
 
 
-def test_the_users_table_is_quiet_rows_with_hairlines_short_words_and_a_text_role(new_context, rig):
+def test_the_users_table_is_quiet_zebra_rows_with_short_words_and_a_text_role(new_context, rig):
     with console_page(new_context, rig.server, "/users", WIDE) as page:
         found = page.evaluate(_USERS_TABLE)
-        assert len(set(found["bg"])) == 1, found  # no zebra
-        assert found["edge"][:-1] == ["1px"] * (len(found["edge"]) - 1), found
+        # Every second row carries the zebra tint, and no row has a hairline.
+        assert found["bg"][0] != found["bg"][1] and found["bg"][0::2] == [found["bg"][0]] * len(
+            found["bg"][0::2]), found
+        assert set(found["edge"]) == {"0px"}, found
         assert found["active"] == 0 and found["invited"] and set(found["invited"]) == {"Invited"}, found
-        assert found["never"] and set(found["never"]) == {'"—"'}, found
+        # Someone who never signed in shows their state (Invited) in the last sign-in column.
         assert found["selectEdge"] == "rgba(0, 0, 0, 0)" and found["head"], found
         page.locator(".users-role-chip select").first.hover()
         page.wait_for_timeout(400)
