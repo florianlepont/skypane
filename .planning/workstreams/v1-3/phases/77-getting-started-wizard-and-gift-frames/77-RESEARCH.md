@@ -18,11 +18,15 @@ What exists:
   matches its verified email (`fleet_sessions.sign_in_user`).
 
 Proposed flow (no Auth0 setting change, no account creation):
-1. `GET /welcome/<token>`, the link of the frame page's Continuer button:
+1. `GET /welcome?t=<token>`, the link of the frame page's Continuer button:
    the email page (D-16) if the token's hash matches an unclaimed frame, else
    a neutral "this code is no longer valid" page. The landing page is now
    served by the frame (section 6).
-   The token is kept in a short-lived, HttpOnly cookie, never in a log.
+   The token is kept in a short-lived, HttpOnly cookie, never in a log: it
+   rides in the query key `t`, which the companion log strips and the
+   companion Caddy log filter deletes (a path segment would be logged).
+   The companion origin is not the device API origin in NVS: 77-07 must
+   give the frame the companion origin.
 2. `POST` the email form (D-16): look the address up in the local `users`
    table (active rows only).
    - unknown: the page answers "Cette adresse n'a pas d'invitation. Vérifiez-la
@@ -48,7 +52,7 @@ Proposed flow (no Auth0 setting change, no account creation):
   sent with the prepare request, stored on the pending row in `fleet.db`.
 - Firmware older than the release that reads `claim` ignores the key
   (nvs-image.js already documents unknown keys as ignored).
-- The frame builds `<api origin>/welcome/<token>` from NVS and puts it behind
+- The frame builds `<companion origin>/welcome?t=<token>` from NVS and puts it behind
   the Continuer button of its own Connecté page (D-23). No QR code carries
   it. The page is served on the frame's own network to the phone that just
   typed the Wi-Fi password, so the token is exposed to no one else.
@@ -112,7 +116,7 @@ Changes:
   password and stays in setup mode (Réessayer). Known ESP32 limit: the
   frame's network moves to the home network's channel, so the phone may drop
   for a moment; the page must retry its poll quietly.
-- Connecté page: Continuer = `<api origin>/welcome/<token>` (section 2). The
+- Connecté page: Continuer = `<companion origin>/welcome?t=<token>` (section 2). The
   frame closes its network a short time after Connecté is shown (or when the
   phone fetches a `/bye` URL on tap), so the phone returns to its usual
   network and the link opens on the internet.

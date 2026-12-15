@@ -134,6 +134,11 @@ def test_a_successful_detection_post_redirect_keeps_the_default_policy(rig):
     _assert_default_policy(headers)
 
 
+# The welcome link from a frame answers with no-referrer: its address can
+# carry a claim token.
+WELCOME_PATH = "/welcome"
+
+
 def _plain_get_paths():
     paths = []
     for route in routes.ROUTES:
@@ -141,10 +146,17 @@ def _plain_get_paths():
             continue
         if route.matcher.path in (
                 "/detection", PREPARE_PATH, RESET_PATH, "/api/export/battery-history",
-                *routes.EXPORT_EXTRA_ROUTES):
+                *routes.EXPORT_EXTRA_ROUTES, WELCOME_PATH):
             continue
         paths.append(route.matcher.path)
     return sorted(paths)
+
+
+def test_the_welcome_link_keeps_the_page_policy_but_sends_no_referrer(rig):
+    _status, headers, _body = rig.get("anonymous", WELCOME_PATH)
+    assert headers["Referrer-Policy"] == "no-referrer"
+    _assert_policy(dict(headers, **{"Referrer-Policy": "same-origin"}), DEFAULT_CSP,
+                   DEFAULT_PERMISSIONS)
 
 
 def test_the_table_has_get_pages_and_static_files_to_check():

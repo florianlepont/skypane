@@ -1471,6 +1471,18 @@ def set_pending_claim(
     return cur.rowcount == 1
 
 
+def pending_id_for_claim(conn: sqlite3.Connection, claim_sha256: str) -> str | None:
+    """The id of the pending (unclaimed) frame whose claim token hashes to
+    `claim_sha256`, or None. A malformed hash matches nothing."""
+    if not isinstance(claim_sha256, str) or not _SHA256_RE.fullmatch(claim_sha256):
+        return None
+    row = conn.execute(
+        "SELECT id FROM pending_devices WHERE claim_sha256 = ? AND status = ?",
+        (claim_sha256, PENDING_STATUS_PENDING),
+    ).fetchone()
+    return None if row is None else row["id"]
+
+
 # The code columns are included for single-row lookups (the pairing check
 # needs the salt and hash); the secret hash and token never are.
 _PENDING_GET_COLS = _PENDING_LIST_COLS + ", code_salt, code_hash"
