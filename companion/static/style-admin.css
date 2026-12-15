@@ -3788,8 +3788,7 @@ a.modal__dismiss--button {
   font-weight: var(--weight-semibold);
 }
 
-.fleet-prepare-button,
-a.fleet-action-button {
+.fleet-prepare-button {
   display: inline-flex;
   flex: none;
   align-items: center;

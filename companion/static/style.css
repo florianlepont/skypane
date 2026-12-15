@@ -1032,6 +1032,7 @@ a:hover {
   }
 
   .home-state__dot--pulse,
+  .home-ring__halo,
   .is-breathing {
     animation: none !important;
   }
@@ -5456,8 +5457,9 @@ a.btn[aria-disabled="true"] {
   text-decoration: underline;
 }
 
-/* A link that stands alone under a page is a 44px target. */
-.credits-back .text-link {
+/* A link that stands alone under a page or a credits card is a 44px target. */
+.credits-back .text-link,
+.credits-source > .text-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -8399,38 +8401,111 @@ html.is-picture-transition .preview-frame__image {
   z-index: 3;
 }
 
-/* The "i" button after the name of a Console setting or tool, and the bubble that holds its
- * description (console_only.info_tip_html). Hidden until a Console sheet shows it. The bubble
- * takes the toast's colours, which flip with the theme. */
-/* Above the stretched hit area of a row's own button, so a tap on it opens the bubble only. */
+/* The description of a Console setting or tool (console_only.info_tip_html): its name opens it,
+ * on a hover with a mouse (modal.js) or a tap. Hidden until a Console sheet shows it. The
+ * summary is laid invisibly over the name's line, above the stretched hit area of a row's own
+ * control, so a tap on the name opens the bubble and a tap elsewhere still reaches the control.
+ * The bubble takes the toast's colours, which flip with the theme. */
 .console-tip {
-  position: relative;
-  z-index: 2;
   display: inline-block;
-  margin-inline-start: 6px;
-  vertical-align: -2px;
+  width: 0;
+  margin: 0;
   font-weight: var(--weight-regular);
 }
 
-/* A row's label clips its overflow, so the button follows the label instead of sitting in it. */
+/* The name's line is only as wide as the name, so the summary laid over it never reaches the
+ * row's own control. */
+.fleet-tile__head:has(> .console-tip) {
+  position: relative;
+  max-width: max-content;
+}
+
+/* A row's label clips its overflow, so the bubble's anchor follows the label in a row. */
 .row__text:has(> .console-tip) {
+  position: relative;
+  flex: 0 1 auto;
+  max-width: max-content;
   flex-direction: row;
   align-items: center;
 }
 
-/* A 44px button round the 16px mark; the negative margin keeps the line at the mark's size. */
+/* At least a Console control's height, centred on the name's line. */
 .console-tip__button {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  min-height: 0;
-  margin: -14px;
-  border-radius: 50%;
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: 0;
+  left: 0;
+  min-height: var(--console-control-h, 30px);
+  height: 100%;
+  translate: 0 -50%;
   list-style: none;
-  color: var(--frame-muted, var(--color-text));
   cursor: pointer;
+}
+
+@media (hover: hover) {
+  .console-tip__button {
+    cursor: help;
+  }
+}
+
+/* A finger needs the full 44px: an invisible band round the name's line, drawn as before. */
+@media (pointer: coarse) {
+  .console-tip__button::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 22px);
+    left: 0;
+    width: max(100%, 44px);
+    height: 44px;
+  }
+}
+
+/* On a narrow screen, where a row's control spans the whole row, the description is a small muted
+ * line under the name instead (modal.js keeps the disclosure open there): a tap anywhere on a
+ * row still reaches its own control. */
+@media (max-width: 959.98px) {
+  html .console-tip,
+  html .console-tip[data-console-tip][hidden] {
+    display: block;
+    flex-basis: 100%;
+    width: auto;
+  }
+
+  html .console-tip__button {
+    display: none;
+  }
+
+  html .console-tip__text {
+    position: static;
+    display: block;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--frame-muted, color-mix(in srgb, var(--color-text) 70%, transparent));
+    font-size: var(--font-caption-size);
+  }
+
+  /* The icon, then the name with its description under it in the same column. */
+  html .fleet-tile__head:has(> .console-tip) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    max-width: none;
+  }
+
+  html .fleet-tile__head > .console-tip {
+    grid-column: 2;
+  }
+
+  html .row__text:has(> .console-tip) {
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: none;
+  }
 }
 
 .console-tip__button::-webkit-details-marker {
@@ -8442,15 +8517,11 @@ html.is-picture-transition .preview-frame__image {
   content: none;
 }
 
-.console-tip[open] .console-tip__button {
-  color: var(--color-text);
-}
-
 .console-tip__text {
   position: absolute;
   z-index: 30;
-  top: calc(100% + 6px);
-  left: -10px;
+  top: calc(100% + 4px);
+  left: 0;
   width: max-content;
   max-width: min(17rem, 70vw);
   padding: var(--space-sm) var(--space-12);

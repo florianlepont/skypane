@@ -218,7 +218,8 @@ def test_health_markup_builds_only_on_the_fleet_page(app_server_in_process, monk
 def test_nav_dot_shows_warn_on_the_frame_and_the_system_view_carries_none(app_server_in_process):
     """seeded stale-device (warn) scenario: the Console nav dot on /fleet shows the warn state
     while the personal /flights navigation carries none, and on
-    the System view of /fleet neither the nav dot nor the banner reports the frame's fault"""
+    the System view of /fleet the banner does not report the frame's fault, while the Fleet
+    tab keeps the fleet's dot"""
     server = app_server_in_process
     _seed_warn_scenario(server.frame_dir)
     session = login(server)
@@ -237,9 +238,9 @@ def test_nav_dot_shows_warn_on_the_frame_and_the_system_view_carries_none(app_se
 
     status2, _headers2, body2 = http_request(server.url("/fleet?view=system"), cookie=session)
     assert status2 == 200, "expected 200 from GET /fleet?view=system, got %d" % status2
-    # A silent frame is that frame's fault: the System view carries neither a
-    # dot nor a banner for it, so the two agree (both absent).
-    assert _NAV_DOT_RE.search(body2) is None
+    # A silent frame is that frame's fault: the System view carries no banner
+    # for it, while the Fleet tab keeps the fleet's own dot there too.
+    assert _NAV_DOT_RE.search(body2).group(1) == b"dot--warn"
     assert _BANNER_RE.search(body2) is None
 
 

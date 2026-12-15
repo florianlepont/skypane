@@ -1127,6 +1127,8 @@ button.rule-suggestion-chip {
   margin-top: var(--space-md);
 }
 
+/* A thin visible edge in either theme: the glass edge is white, which a white card swallows
+ * in the light theme. */
 .look-pick__card {
   display: flex;
   flex: none;
@@ -1134,6 +1136,7 @@ button.rule-suggestion-chip {
   align-items: flex-start;
   gap: var(--space-xs);
   padding: var(--space-sm);
+  border-color: var(--color-border);
 }
 
 .look-pick__preview {

@@ -35,6 +35,8 @@ DEPARTURES_ONE = i18n.msg("home.stats_departure", "%d departure")
 MOST_SEEN_TEXT = i18n.msg("home.stats_most_seen", "most seen · %d")
 NEW_AIRLINES_MANY = i18n.msg("home.stats_new_airlines", "new airlines")
 NEW_AIRLINES_ONE = i18n.msg("home.stats_new_airline", "new airline")
+# Today's bar, the dark one, is named in place of its weekday: the week's legend.
+TODAY_TEXT = i18n.msg("home.stats_today", "Today")
 TIMELINE_LABEL = i18n.msg("home.stats_timeline_label", "Flights by hour of the day")
 WEEKDAY_TEXTS = (
     i18n.msg("home.stats_mon", "Mon"), i18n.msg("home.stats_tue", "Tue"),
@@ -63,19 +65,28 @@ def _plural(count, one, many):
     return one if singular else many
 
 
-def _split_html(arriving, departing):
-    return "%s<br>%s" % (
+def _key_html(kind):
+    """A small mark in the colour of the chart's `kind` of bar: its legend."""
+    return '<span class="home-stats__key home-stats__key--%s" aria-hidden="true"></span>' % kind
+
+
+def _split_html(arriving, departing, keyed=False):
+    """The arrivals and departures counts; `keyed` puts before each the mark of its ticks
+    on the day's timeline, so the counts are also the timeline's legend."""
+    return "%s%s<br>%s%s" % (
+        _key_html("arriving") if keyed else "",
         escape_html(i18n.t(_plural(arriving, ARRIVALS_ONE, ARRIVALS_MANY)) % arriving),
+        _key_html("departing") if keyed else "",
         escape_html(i18n.t(_plural(departing, DEPARTURES_ONE, DEPARTURES_MANY)) % departing))
 
 
-def _head_html(total, caption, arriving, departing):
+def _head_html(total, caption, arriving, departing, keyed=False):
     return (
         '<div class="home-stats__head"><div>'
         '<div class="home-stats__big tnum">%d</div>'
         '<div class="home-stats__caption">%s</div></div>'
         '<div class="home-stats__split tnum">%s</div></div>'
-    ) % (total, escape_html(caption), _split_html(arriving, departing))
+    ) % (total, escape_html(caption), _split_html(arriving, departing, keyed))
 
 
 def _quiet_rects(quiet_windows):
@@ -132,12 +143,12 @@ def _day_panel_html(timeline, now_hour, quiet_windows):
     caption = i18n.t(_plural(total, FLIGHTS_TODAY_ONE, FLIGHTS_TODAY_MANY))
     return (
         '<div class="home-stats__panel home-stats__panel--day">%s%s%s</div>' % (
-            _head_html(total, caption, timeline["arriving"], timeline["departing"]),
+            _head_html(total, caption, timeline["arriving"], timeline["departing"], keyed=True),
             _timeline_html(timeline["ticks"], now_hour, quiet_windows), _hours_html()))
 
 
 def _bar_html(entry, tallest, is_today):
-    weekday = WEEKDAY_TEXTS[date.fromisoformat(entry["day"]).weekday()]
+    weekday = TODAY_TEXT if is_today else WEEKDAY_TEXTS[date.fromisoformat(entry["day"]).weekday()]
     height = max(_BAR_MIN_PX, round(entry["total"] / tallest * _BAR_MAX_PX)) if tallest else _BAR_MIN_PX
     return (
         '<div class="home-stats__bar-col%s"><span class="home-stats__value tnum">%d</span>'

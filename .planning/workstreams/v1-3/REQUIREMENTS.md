@@ -40,8 +40,8 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Getting-started wizard (SEED-013 item 4)
 
-- [ ] **WIZ-01**: A new owner follows resumable steps (sign up, switch on, Wi-Fi, place, look, first image), derived from the frame's state.
-- [ ] **WIZ-02**: A prepared frame ships with a welcome QR code and no owner; the first person to sign up from it becomes the owner.
+- [ ] **WIZ-01**: A new owner follows resumable steps (email of the invited account, switch on, Wi-Fi, place, look, first image), derived from the frame's state.
+- [ ] **WIZ-02**: A prepared frame ships with a welcome QR code and no owner; the first invited person to sign in from it becomes the owner.
 - [ ] **WIZ-03**: The wizard is in English and French and follows the user's role.
 
 ### Frame preparation from the console (SEED-014)

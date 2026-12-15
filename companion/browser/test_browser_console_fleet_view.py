@@ -153,7 +153,7 @@ def test_a_list_row_is_a_plain_link_that_selects_the_frame_on_desktop(
         # No frame chosen: the list and the neutral pane side by side.
         assert page.evaluate(_VISIBLE, ".fleet-list")
         assert page.evaluate(_VISIBLE, ".fleet-empty")
-        assert page.locator("section.fleet-block").count() == 0
+        assert page.locator("section.fleet-block--settings").count() == 0
         assert not page.evaluate(_VISIBLE, ".fleet-switch")
         assert page.locator("main h1:visible").count() == 1
         assert page.locator("main h1:visible").inner_text() == "Select a frame"
@@ -188,14 +188,14 @@ def test_a_retired_and_a_pending_frame_open_their_own_page_from_the_list(
             ".fleet-list a[href='/fleet?frame=%s']" % seed.retired_id).click()
         page.wait_for_url("**/fleet?frame=%s" % seed.retired_id)
         assert page.locator("main h1").inner_text() == fx.MAC_RETIRED
-        assert page.locator("section.fleet-block").count() == 0
-        page.locator(".fleet-other a.fleet-action-button").click()
+        assert page.locator("section.fleet-block--settings").count() == 0
+        page.locator(".fleet-other .fleet-option--main .fleet-option__button").click()
         page.locator("dialog[open] .btn--danger").wait_for(state="visible")
         page.keyboard.press("Escape")
         page.locator(
             ".fleet-list a[href='/fleet?frame=%s']" % seed.pending_id).click()
         page.wait_for_url("**/fleet?frame=%s" % seed.pending_id)
-        assert page.locator(".fleet-other a.fleet-action-button").inner_text() == "Pair frame"
+        assert page.locator(".fleet-other .fleet-option--main .fleet-option__button").inner_text() == "Pair frame"
         page.locator(
             ".fleet-list a[href='/fleet?frame=%s']" % seed.owned_id).click()
         page.wait_for_url("**/fleet?frame=%s" % seed.owned_id)

@@ -334,7 +334,7 @@ def test_reactivate_from_the_retired_frames_page(new_context, app_server_in_proc
     context, page, seed = _open(new_context, server)
     try:
         page.locator(".fleet-list a[href='/fleet?frame=%s']" % seed.retired_id).click()
-        page.locator(".fleet-other a.fleet-action-button").click()
+        page.locator(".fleet-other .fleet-option--main .fleet-option__button").click()
         dialog = page.locator("#dlg-reactivate-%s" % _slug(seed.retired_id))
         assert dialog.evaluate("d => d.open")
         assert page.evaluate(_ACTIVE) == "Keep retired"
@@ -368,7 +368,7 @@ def test_the_reactivation_question_sits_close_and_the_confirmation_explains_the_
     try:
         page.goto(server.url("/fleet?frame=" + seed.retired_id))
         page.locator("main").wait_for(state="visible")
-        page.locator(".fleet-other a.fleet-action-button").click()
+        page.locator(".fleet-other .fleet-option--main .fleet-option__button").click()
         dialog = page.locator("#dlg-reactivate-%s" % _slug(seed.retired_id))
         assert dialog.evaluate("d => d.open")
         animation_settle.wait_settled(page, "#dlg-reactivate-%s" % _slug(seed.retired_id))

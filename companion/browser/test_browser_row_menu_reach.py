@@ -15,7 +15,7 @@ pytestmark = pytest.mark.browser
 
 DESKTOP = {"width": 1280, "height": 800}
 PHONE = {"width": 390, "height": 844}
-_ACTION = ".fleet-other a.fleet-action-button"
+_ACTION = ".fleet-other .fleet-option--main .fleet-option__button"
 _SETTLED = animation_settle.SETTLED
 # Per button: every sample point (centre and the four corners, inset 16px: the radius) is inside the
 # viewport and the element found there is the option or one of its descendants.

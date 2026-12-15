@@ -212,19 +212,14 @@ def test_the_tab_bar_of_an_unknown_frame_keeps_cells_of_one_size(new_context, ri
 
 @pytest.mark.parametrize("lang", LANGS)
 @pytest.mark.parametrize("viewport", PHONES)
-def test_no_audit_chip_is_stretched_across_the_row(new_context, rig, viewport, lang):
-    """Chips that wrap onto a second row keep widths close to the first row's."""
+def test_the_audit_categories_are_one_show_row_that_fits(new_context, rig, viewport, lang):
+    """A phone has one Show row for the audit categories, not a row of chips."""
     context, page = _admin(new_context, rig, viewport, "/audit", lang)
     try:
-        chips = page.evaluate(
-            "() => [...document.querySelectorAll('[data-tabs=\"audit\"] a.filter-chip')]"
-            ".map((chip) => { const box = chip.getBoundingClientRect();"
-            " const text = chip.querySelector('.filter-chip__text').getBoundingClientRect();"
-            " return {text: chip.textContent.trim(), width: box.width, slack: box.width"
-            " - text.width, height: box.height}; })")
-        assert len(chips) >= 6, chips
-        assert all(chip["height"] >= 44 for chip in chips), chips
-        assert max(chip["slack"] for chip in chips) <= 80, chips
+        assert page.locator('[data-tabs="audit"]').is_hidden()
+        box = page.locator(".filter-pick").bounding_box()
+        assert box["height"] >= 44 and box["x"] >= 0
+        assert box["x"] + box["width"] <= viewport["width"]
         assert not _assert_no_page_overflow(page, "Audit", viewport["width"])
     finally:
         context.close()

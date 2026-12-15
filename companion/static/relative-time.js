@@ -245,6 +245,68 @@
     ring.classList.add(RING_DONE_CLASS);
   }
 
+  // The server draws the bar as a <rect>, whose stroke starts at its
+  // top-left corner. Once the ring is laid out, the bar is redrawn as a
+  // <path> round the same box that starts at the middle of the top edge
+  // and runs clockwise, like a clock hand. Its pathLength stays 100, so
+  // the dashoffset still is 100 x the share still to come. A head (a dot
+  // and its breathing halo) rides the bar's tip, and a spark copy of the
+  // path runs once round the ring at 100% (style-home.css).
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
+  function svgNode(tag, cls, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    node.setAttribute("class", cls);
+    for (var name in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, name)) {
+        node.setAttribute(name, attrs[name]);
+      }
+    }
+    return node;
+  }
+
+  function ringPathData(width, height, radius) {
+    var w = width, h = height, r = Math.min(radius, w / 2, h / 2);
+    var arc = " A " + r + " " + r + " 0 0 1 ";
+    return "M " + w / 2 + " 0 H " + (w - r) + arc + w + " " + r +
+      " V " + (h - r) + arc + (w - r) + " " + h + " H " + r + arc + "0 " + (h - r) +
+      " V " + r + arc + r + " 0 Z";
+  }
+
+  function shapeRing(ring) {
+    var rect = ring.querySelector("rect.home-ring__bar");
+    var box = ring.getBoundingClientRect();
+    if (!rect || !box.width || !box.height) {
+      return;
+    }
+    var radius = parseFloat(window.getComputedStyle(rect).rx) || 0;
+    var d = ringPathData(box.width, box.height, radius);
+    var bar = svgNode("path", "home-ring__bar", {
+      d: d, pathLength: "100", "stroke-dasharray": "100 100",
+      "stroke-dashoffset": rect.getAttribute("stroke-dashoffset") || "100"
+    });
+    rect.parentNode.replaceChild(bar, rect);
+    ring.appendChild(svgNode("path", "home-ring__spark", {d: d, pathLength: "100"}));
+    var head = svgNode("g", "home-ring__head", {});
+    head.appendChild(svgNode("circle", "home-ring__halo", {r: "4"}));
+    head.appendChild(svgNode("circle", "home-ring__dot", {r: "3.5"}));
+    ring.appendChild(head);
+  }
+
+  // The head sits on the bar's tip; hidden before the cycle has begun.
+  function placeHead(ring, bar, progress) {
+    var head = ring.querySelector(".home-ring__head");
+    if (!head || !bar.getTotalLength) {
+      return;
+    }
+    var point = bar.getPointAtLength(bar.getTotalLength() * progress);
+    var dots = head.querySelectorAll("circle");
+    for (var i = 0; i < dots.length; i += 1) {
+      dots[i].setAttribute("cx", point.x.toFixed(2));
+      dots[i].setAttribute("cy", point.y.toFixed(2));
+    }
+  }
+
   function repaintRing(ring, nowMs) {
     var progress = ringProgress(ring, nowMs);
     var bar = ring.querySelector(".home-ring__bar");
@@ -252,13 +314,31 @@
       return;
     }
     ringFlourish(ring, nowMs, progress);
-    var offset = (100 * (1 - progress)).toFixed(2);
+    var offset = (100 * (1 - progress)).toFixed(3);
     if (bar.getAttribute("stroke-dashoffset") !== offset) {
       bar.setAttribute("stroke-dashoffset", offset);
+      placeHead(ring, bar, progress);
+    }
+  }
+
+  // Each ring is reshaped once; under reduced motion the head is placed
+  // once where the server drew the bar and nothing moves after that.
+  function shapeRings() {
+    var rings = document.querySelectorAll(RING_SELECTOR + ":not([data-ring-shaped])");
+    var i, bar;
+    for (i = 0; i < rings.length; i += 1) {
+      rings[i].setAttribute("data-ring-shaped", "");
+      shapeRing(rings[i]);
+      bar = rings[i].querySelector("path.home-ring__bar");
+      if (bar) {
+        placeHead(rings[i], bar,
+          1 - Number(bar.getAttribute("stroke-dashoffset")) / 100);
+      }
     }
   }
 
   function repaintRings(nowMs) {
+    shapeRings();
     if (REDUCED_MOTION) {
       return;
     }
@@ -269,9 +349,32 @@
     }
   }
 
+  // Between the once-a-second ticks the ring is repainted on every
+  // animation frame, so the bar glides instead of stepping. The loop stops
+  // in a hidden tab and when no ring is left.
+  var ringFrame = null;
+
+  function ringLoop() {
+    ringFrame = null;
+    if (document.hidden || !document.querySelector(RING_SELECTOR)) {
+      return;
+    }
+    repaintRings(Date.now());
+    ringFrame = window.requestAnimationFrame(ringLoop);
+  }
+
+  function startRingLoop() {
+    if (REDUCED_MOTION || ringFrame !== null || !window.requestAnimationFrame ||
+        !document.querySelector(RING_SELECTOR)) {
+      return;
+    }
+    ringFrame = window.requestAnimationFrame(ringLoop);
+  }
+
   // A refresh swaps in a freshly drawn ring and repaints at once.
   document.addEventListener("skypane-regions-swapped", function () {
     repaintAll();
+    startRingLoop();
   });
 
   // Looked up fresh on every pass, never cached: several of these
@@ -326,12 +429,14 @@
     // away for a whole further tick.
     repaintAll();
     startTicking();
+    startRingLoop();
   });
 
   // A page that loads in a background tab starts stopped and costs
   // nothing until it is looked at.
   if (!document.hidden) {
     startTicking();
+    startRingLoop();
   }
 
   // No DOMContentLoaded wrapper needed: the <script> tag carries defer,

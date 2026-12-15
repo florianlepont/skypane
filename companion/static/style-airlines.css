@@ -1168,7 +1168,11 @@ dialog.modal .airlines-remove {
   padding: var(--space-xs);
 }
 
+/* A menu item is its icon, then its words. */
 .airlines-table .row-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
   border-radius: var(--radius-control);
 }
 
