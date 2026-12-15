@@ -1,7 +1,7 @@
 # Phase 77: Getting-Started Wizard and Gift Frames - Context
 
 **Gathered:** 2026-12-15
-**Status:** D-01 to D-07 settled by the owner on 2026-12-15; D-08 onwards proposed, to confirm with the mockups
+**Status:** D-01 to D-14 settled by the owner on 2026-12-15 (D-08 to D-14 proposed and accepted the same morning)
 
 <domain>
 ## Phase Boundary
@@ -54,7 +54,7 @@ any change to the `/frame-data` page text.
   often than the old 1 min idea while the wizard waits for it (owner: "it can
   wake more often").
 
-### Proposed (to confirm with the mockups)
+### Accepted by the owner (2026-12-15)
 
 - **D-08 Claim token.** Each prepared frame gets a random claim token,
   generated on the administrator's machine with the enrolment secret (Phase 74
@@ -108,7 +108,6 @@ any change to the `/frame-data` page text.
   shows (Wi-Fi setup screen directly): confirmed in research on the EE02 power
   switch and the EE04.
 - Whether a claim token expires.
-- Roadmap and requirements text: WIZ-01 drops "pair", WIZ-02 becomes "the first
-  person who signs up from the welcome QR code becomes the owner", success
-  criterion 2 rewritten accordingly (to change once D-08 to D-13 are confirmed).
+- Welcome screen look: grey like the Wi-Fi screen (A) or blue band (B),
+  mockups in project files phase-77/maquettes/accueil-*.png.
 </open>

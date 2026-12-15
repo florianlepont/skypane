@@ -56,7 +56,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 74.2: Per-Frame Screen Calibration** (INSERTED) - Each frame keeps its own visible window behind its mat, set from a calibration screen during preparation and adjustable from the console, so text is never cut by the mat. (completed 2026-12-14)
 - [x] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
-- [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
+- [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A person who receives a frame goes from the box to the first plane with a phone only: a welcome QR code on the frame, sign-up, Wi-Fi, place, look, first image; the first person to sign up from that code owns the frame.
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
 - [x] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 14px text), while the personal pages and the phone layout stay exactly as they are.
 - [x] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
@@ -321,13 +321,13 @@ Plans:
 **Requirements**: WIZ-01, WIZ-02, WIZ-03
 **Success Criteria** (what must be TRUE):
 
-  1. A new owner follows resumable steps (Wi-Fi guidance, pair, name, location or runway, first image); each step's state comes from the frame's real state, so leaving and coming back resumes at the right step, and the Wi-Fi step appears only for a frame whose firmware has setup mode.
-  2. An administrator can prepare a gift frame: pair it and invite the recipient before shipping, and the recipient's wizard starts at the steps that remain.
+  1. A new owner follows resumable steps (sign up, switch the frame on, Wi-Fi, place, look, first image); each step's state comes from the frame's real state, so leaving and coming back resumes at the right step. There is no pairing-code step.
+  2. A prepared frame has no owner and ships switched off showing a welcome screen with a QR code; the first person who signs up from that code becomes its owner, the code then no longer gives ownership, and without such a code the sign-in stays invitation-only (owner decision 2026-12-15, replaces the pre-shipping gift pairing).
   3. The wizard works in English and French and at phone width, and follows the user's role: an ordinary owner or co-manager meets no administrator concept.
   4. In an owner-run rehearsal, a frame prepared from the console with no network is handed to a test recipient who, with a phone and the wizard only, puts it on their network and sees its first image.
   5. Before the first image, the wizard points the recipient to the signed-in `/frame-data` page (what the frame reports, who sees it, how long it is kept), as decided in Phase 72; the frame's label (Phase 74) points to the same page. The page's own text is not changed here.
 
-**Open decisions** (settled at discuss-phase): the step list and its order; the bounded fast first-contact cadence while the wizard waits for a sleeping frame; what each role sees.
+**Decisions**: settled at discuss-phase on 2026-12-15, see `77-CONTEXT.md`.
 **Not in this phase**: the photo-mode steps (mode, orientation, first photos), which belong to v1.4; the step registry only has to accept them later without a rewrite.
 **Must not break**: the pairing page and its rules, the access matrix, the design system (`sketch-findings-skypane`).
 **Research**: standard patterns (existing settings forms and the existing two-step pairing page).
