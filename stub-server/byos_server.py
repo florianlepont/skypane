@@ -559,24 +559,26 @@ def _due_band(state_dir):
 
 
 def _result_band(root_state_dir, ctx, headers, hardware_type, image, mode):
-    """(panel bytes, callable that marks the band shown, or None) after a
+    """(panel bytes, callable that marks the band shown or None, band kind
+    or None) after a
     Wi-Fi setup or a firmware installation: this check-in's reports are
     stored first, then the picture gets the band that is due
     (`server.result_band`), drawn in the frame's own window. The plain
-    picture, and None, when no band is due, while the calibration screen is
-    up, or on any error: a band never costs the frame its picture."""
+    picture, and None twice, when no band is due, while the calibration
+    screen is up, or on any error: a band never costs the frame its
+    picture."""
     _note_results(ctx, headers)
     due = _due_band(ctx.state_dir)
     if due is None or mode.state != byos_calibration.MODE_OFF:
-        return image, None
+        return image, None, None
     profile = byos_calibration.drawn_profile(root_state_dir, ctx.mac, hardware_type)
     if profile is None:
-        return image, None
+        return image, None, None
     kind, lang, mark = due
     try:
-        return result_band.apply(image, profile, kind, lang), mark
+        return result_band.apply(image, profile, kind, lang), mark, kind
     except (ValueError, OSError):
-        return image, None
+        return image, None, None
 
 
 SETUP_PANEL_CAPABILITY = "setup_panel"
@@ -1248,7 +1250,7 @@ class Handler(BaseHTTPRequestHandler):
         if contradiction:
             announced = None
             _log_claim_mismatch_once(ctx.mac, self.headers.get("X-Hw-Type"))
-        image, mark_banded = _result_band(
+        image, mark_banded, band = _result_band(
             self.args.state_dir, ctx, self.headers, resolved, image, mode)
         served = _served_image(announced, image, ctx.width, ctx.height)
         digest = hashlib.sha256(served).hexdigest()
@@ -1276,8 +1278,8 @@ class Handler(BaseHTTPRequestHandler):
             "image_url": "%s://%s%s" % (
                 self.args.image_url_scheme, host, image_path),
             "image_hash": "sha256:" + digest,
-            "sleep_s": _composed_sleep_s(
-                ctx, self.args.sleep, battery_mv, mode),
+            "sleep_s": wifi_setup_result.band_sleep_s(
+                band, _composed_sleep_s(ctx, self.args.sleep, battery_mv, mode)),
             # The offered release, decided by
             # server/firmware/offer_policy.py's decide_offer(): the
             # operator's scheduled release (which reaches the frame at its

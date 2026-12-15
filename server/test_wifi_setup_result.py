@@ -65,3 +65,11 @@ def test_a_new_request_forgets_the_last_result_and_keeps_its_language(tmp_path):
     wifi_setup_request.request(str(tmp_path), "owner@example.test", now=NOW, lang="en")
     assert result.read(str(tmp_path)) is None
     assert wifi_setup_request.read(str(tmp_path)).lang == "en"
+
+
+def test_only_the_green_band_shortens_the_sleep():
+    short = result.JOINED_BAND_SLEEP_S
+    assert result.band_sleep_s(result.JOINED, 300) == short
+    assert result.band_sleep_s(result.JOINED, 30) == 30
+    assert result.band_sleep_s(result.REFUSED, 300) == 300
+    assert result.band_sleep_s(None, 300) == 300

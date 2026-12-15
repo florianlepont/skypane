@@ -30,6 +30,10 @@ DEFAULT_LANG = "fr"
 REFUSED_BAND_S = 24 * 3600
 # How long the site still says the frame joined its new network.
 JOINED_SHOWN_S = 3600
+# The picture with the green band is replaced this soon by a plain one: it
+# only confirms what the person just did. The red band keeps the frame's
+# usual rhythm, so it stays up long enough to be seen.
+JOINED_BAND_SLEEP_S = 90
 
 _REASON_MAX = 255
 
@@ -105,6 +109,12 @@ def band_due(result: Result | None, now: float | None = None) -> str | None:
     if result.kind == REFUSED:
         return REFUSED if now - result.at < REFUSED_BAND_S else None
     return None if result.banded else JOINED
+
+
+def band_sleep_s(kind: str | None, sleep_s: int) -> int:
+    """sleep_s for the answer whose picture carries band kind: at most
+    JOINED_BAND_SLEEP_S under the green band, unchanged otherwise."""
+    return min(sleep_s, JOINED_BAND_SLEEP_S) if kind == JOINED else sleep_s
 
 
 def mark_banded(state_dir: str, result: Result) -> None:
