@@ -79,6 +79,7 @@ if REPO_ROOT not in sys.path:
 from PIL import Image  # noqa: E402
 
 import server.panel_format as pf  # noqa: E402
+from server import hardware  # noqa: E402
 from server.plane.render.giant import setup_screen, status  # noqa: E402
 
 HEADER_PATH = os.path.join(HERE, "..", "main", "fault_screen_mask.h")
@@ -91,8 +92,6 @@ DEFAULT_PREVIEW_PATH = os.path.join(
 )
 
 UPDATING_HEADER_PATH = os.path.join(HERE, "..", "main", "updating_screen_mask.h")
-SETUP_HEADER_PATH = os.path.join(HERE, "..", "main", "setup_screen_mask.h")
-SETUP_HINT_HEADER_PATH = os.path.join(HERE, "..", "main", "setup_hint_mask.h")
 SETUP_LAYOUT_HEADER_PATH = os.path.join(HERE, "..", "main", "setup_screen_layout.h")
 # Deliberately outside the repo tree (the system temp dir), unlike the
 # no-connection preview's historical path above - this screen's own
@@ -147,32 +146,38 @@ _SCREENS = {
         "regen_suffix": " --screen updating",
         "default_preview_path": DEFAULT_UPDATING_PREVIEW_PATH,
     },
-    "setup": {
-        "flat_canvas_fn": lambda size: setup_screen.build_setup(size, flat=True),
-        "preview_canvas_fn": lambda size: setup_screen.build_setup(
-            size, ssid_suffix="A1B2", passphrase="KXR7M2QP"),
-        "header_path": SETUP_HEADER_PATH,
-        "include_guard": "FP_SETUP_SCREEN_MASK_H",
-        "macro_prefix": "FP_SETUP_MASK_",
-        "bits_symbol": "fp_setup_mask_bits",
-        "source_comment": "server/plane/render/giant/setup_screen.py build_setup(flat=True)",
-        "regen_suffix": " --screen setup",
-        "default_preview_path": os.path.join(
-            tempfile.gettempdir(), "skypane-setup-preview.png"),
-    },
-    "setup-hint": {
-        "flat_canvas_fn": lambda size: setup_screen.build_setup_hint(size, flat=True),
-        "preview_canvas_fn": lambda size: setup_screen.build_setup_hint(size),
-        "header_path": SETUP_HINT_HEADER_PATH,
-        "include_guard": "FP_SETUP_HINT_SCREEN_MASK_H",
-        "macro_prefix": "FP_SETUP_HINT_MASK_",
-        "bits_symbol": "fp_setup_hint_mask_bits",
-        "source_comment": "server/plane/render/giant/setup_screen.py build_setup_hint(flat=True)",
-        "regen_suffix": " --screen setup-hint",
-        "default_preview_path": os.path.join(
-            tempfile.gettempdir(), "skypane-setup-hint-preview.png"),
-    },
 }
+
+
+def _setup_screen(part, lang):
+    """The `_SCREENS` entry of one fixed part of the Wi-Fi setup screens
+    (`setup_screen.PARTS`); `lang` is None for the shared Wi-Fi mark."""
+    name = part if lang is None else "%s_%s" % (part, lang)
+    key = "setup-" + name.replace("_", "-")
+    upper = name.upper()
+    call = "part_canvas(size, %r%s)" % (part, "" if lang is None else ", %r" % (lang,))
+    return key, {
+        "flat_canvas_fn": lambda size: setup_screen.part_canvas(
+            size, part, lang or setup_screen.DEFAULT_LANG),
+        "preview_canvas_fn": lambda size: setup_screen.build_setup(
+            size, lang=lang or setup_screen.DEFAULT_LANG, failed=part == "band",
+            ssid_suffix="A1B2", passphrase="KXR7M2QP"),
+        "header_path": os.path.join(HERE, "..", "main", "setup_%s_mask.h" % (name,)),
+        "include_guard": "FP_SETUP_%s_MASK_HEADER_H" % (upper,),
+        "macro_prefix": "FP_SETUP_%s_MASK_" % (upper,),
+        "bits_symbol": "fp_setup_%s_mask_bits" % (name,),
+        "source_comment": "server/plane/render/giant/setup_screen.py %s" % (call,),
+        "regen_suffix": " --screen %s" % (key,),
+        "default_preview_path": os.path.join(
+            tempfile.gettempdir(), "skypane-%s-preview.png" % (key,)),
+    }
+
+
+SETUP_SCREENS = dict(
+    [_setup_screen("icon", None)]
+    + [_setup_screen(part, lang)
+       for part in setup_screen.LANG_PARTS for lang in setup_screen.LANGS])
+_SCREENS.update(SETUP_SCREENS)
 
 
 def _panel_size(panel):
@@ -292,6 +297,18 @@ def setup_layout_header_path(panel=DEFAULT_PANEL):
     return root + suffix + ext
 
 
+def default_window(panel=DEFAULT_PANEL):
+    """(x, y, w, h) a frame of `panel`'s size draws its setup screens into
+    before the server sent its own window: the visible window of the
+    production type with that panel, else the whole panel."""
+    size = _panel_size(panel)
+    for profile in hardware.REGISTRY.values():
+        win = profile.visible_window
+        if win is not None and (profile.width, profile.height) == size:
+            return (win.x, win.y, win.width, win.height)
+    return (0, 0) + tuple(size)
+
+
 def _c_string(text):
     return '"%s"' % text.replace("\\", "\\\\").replace('"', '\\"')
 
@@ -304,6 +321,7 @@ def render_setup_layout_header_text(panel=DEFAULT_PANEL):
     size = _panel_size(panel)
     lay = setup_screen.setup_layout(size)
     atlas = setup_screen.glyph_atlas(size)
+    window = default_window(panel)
     guard = "FP_SETUP_SCREEN_LAYOUT" + _PANELS[panel]["guard_suffix"] + "_H"
     regen = " --setup-layout" + ("" if panel == DEFAULT_PANEL else " --panel %s" % (panel,))
     out = [
@@ -334,6 +352,18 @@ def render_setup_layout_header_text(panel=DEFAULT_PANEL):
         "#define FP_SETUP_SUFFIX_Y %d" % (lay.value_y,),
         "#define FP_SETUP_PASS_X %d" % (lay.pass_x,),
         "#define FP_SETUP_PASS_Y %d" % (lay.value_y,),
+        "",
+        "#define FP_SETUP_BAND_X %d" % (lay.band[0],),
+        "#define FP_SETUP_BAND_Y %d" % (lay.band[1],),
+        "#define FP_SETUP_BAND_W %d" % (lay.band[2],),
+        "#define FP_SETUP_BAND_H %d" % (lay.band[3],),
+        "#define FP_SETUP_FAIL_SHIFT %d" % (lay.fail_shift,),
+        "#define FP_SETUP_FAIL_QR_SHIFT %d" % (lay.fail_qr_shift,),
+        "",
+        "#define FP_SETUP_DEFAULT_WINDOW_X %d" % (window[0],),
+        "#define FP_SETUP_DEFAULT_WINDOW_Y %d" % (window[1],),
+        "#define FP_SETUP_DEFAULT_WINDOW_W %d" % (window[2],),
+        "#define FP_SETUP_DEFAULT_WINDOW_H %d" % (window[3],),
         "",
         "#define FP_SETUP_GLYPH_COUNT %d" % (len(atlas),),
         "",
@@ -467,7 +497,24 @@ def main():
         help="Write the setup screen's run-time layout and glyph header "
         "for --panel instead of a mask",
     )
+    parser.add_argument(
+        "--setup-all", action="store_true",
+        help="Write every Wi-Fi setup mask and layout header, both panels",
+    )
     args = parser.parse_args()
+
+    if args.setup_all:
+        for panel in sorted(_PANELS):
+            for screen in SETUP_SCREENS:
+                path = os.path.normpath(_header_path(screen, panel))
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(render_header_text(screen, panel))
+                print("wrote %s" % (path,))
+            path = os.path.normpath(setup_layout_header_path(panel))
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(render_setup_layout_header_text(panel))
+            print("wrote %s" % (path,))
+        return
 
     if args.setup_layout:
         path = os.path.normpath(setup_layout_header_path(args.panel))

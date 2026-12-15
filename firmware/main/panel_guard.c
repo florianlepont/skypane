@@ -2,6 +2,15 @@
  * SPDX-License-Identifier: Apache-2.0 */
 #include "panel_guard.h"
 
+/* Set for the one draw a person is standing in front of; any plan clears
+ * it, so it never outlives that draw. */
+static bool s_skip_spacing;
+
+void fp_panel_guard_skip_spacing_once(void)
+{
+    s_skip_spacing = true;
+}
+
 fp_panel_draw_plan_t fp_panel_guard_plan(uint32_t remaining_s, bool drawing,
                                          uint32_t max_wait_s,
                                          uint32_t *wait_s)
@@ -12,10 +21,12 @@ fp_panel_draw_plan_t fp_panel_guard_plan(uint32_t remaining_s, bool drawing,
     /* A blit takes tens of seconds and drives the panel's rails through a
      * strict power sequence. Starting a second one over the top of it is the
      * one thing that must never happen, so it outranks the spacing check. */
+    bool skip = s_skip_spacing;
+    s_skip_spacing = false;
     if (drawing) {
         return FP_PANEL_DRAW_BUSY;
     }
-    if (remaining_s == 0) {
+    if (remaining_s == 0 || skip) {
         return FP_PANEL_DRAW_NOW;
     }
     if (wait_s) {

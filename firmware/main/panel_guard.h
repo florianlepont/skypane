@@ -35,6 +35,13 @@ fp_panel_draw_plan_t fp_panel_guard_plan(uint32_t remaining_s, bool drawing,
                                          uint32_t max_wait_s,
                                          uint32_t *wait_s);
 
+/* The next plan answers FP_PANEL_DRAW_NOW whatever spacing is left (a
+ * running blit still answers BUSY), for a screen a person is waiting in
+ * front of: the Wi-Fi setup screen opened with a key or from the site.
+ * The spacing is this project's own margin, not a panel limit, and it
+ * restarts after that draw. Cleared by the next plan either way. */
+void fp_panel_guard_skip_spacing_once(void);
+
 /* Guard left after `elapsed_s` of being awake. Saturates at zero. */
 uint32_t fp_panel_guard_after_awake(uint32_t remaining_s, uint32_t elapsed_s);
 

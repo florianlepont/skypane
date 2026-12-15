@@ -16,21 +16,23 @@ Security invariants:
   text.
 - The only request field read is `from`, compared with one literal, and only
   an administrator is sent back to the Console.
-- Both actions are audited (who, which frame, outcome), nothing else; a
-  cancellation with nothing pending writes no row.
+- Every action is audited (who, which frame, outcome), nothing else; a
+  cancellation with nothing pending, or an acknowledgement with nothing to
+  clear, writes no row.
 """
 import datetime
 
 from companion import access, audit, firmware_frames, fleet_moves, layout, prefs, route_types
 from companion.console import flash as console_flash
 from companion.pages import co_managers_card, wifi_change_card as card
-from server import wake, wifi_setup_request
+from server import diag_codes, wake, wifi_setup_request, wifi_setup_result
 from server.firmware import versions
 
 OWNER_DEVICE = route_types.OWNER_DEVICE
 
 AUDIT_REQUEST = "device.wifi_change_request"
 AUDIT_CANCEL = "device.wifi_change_cancel"
+AUDIT_ACK = "device.wifi_change_ack"
 
 _SETTINGS_SECTION = "settings"
 
@@ -87,6 +89,31 @@ def _after_handover(ctx, device):
     return card.STATE_READY, _clock(ctx.last_checkin_ts, ctx.now)
 
 
+def _reason_text(code):
+    """A Wi-Fi reason for the Console: its number, and its name when known."""
+    if code is None:
+        return ""
+    name = diag_codes.wifi_reason_name(code)
+    return str(code) if name == str(code) else "%d (%s)" % (code, name)
+
+
+def _result_view(ctx, device, next_clock):
+    """The refused or joined `card.View` when the last setup's outcome is
+    newer than the last handover and still shown, else None."""
+    result = wifi_setup_result.read(device.state_dir)
+    state = wifi_setup_result.site_state(result, _epoch(ctx.now))
+    if result is None or state is None:
+        return None
+    handed = wifi_setup_request.handed_at(device.state_dir)
+    if handed is not None and result.at < handed:
+        return None
+    return card.View(
+        device.id, card.STATE_REFUSED if state == wifi_setup_result.REFUSED
+        else card.STATE_JOINED, next_clock,
+        result_clock=_clock(_iso_of(result.at), ctx.now),
+        reason=_reason_text(result.reason))
+
+
 def view_for(ctx, device, facts):
     """The `card.View` of `device`, from its page context `ctx` and its
     update `facts` (`firmware_frames.frame_update_for`)."""
@@ -99,6 +126,9 @@ def view_for(ctx, device, facts):
         return card.View(
             device.id, card.STATE_PENDING, next_clock, pending.requested_by,
             (layout.local_clock_text(at, now) or "") if at is not None else "")
+    result = _result_view(ctx, device, next_clock)
+    if result is not None:
+        return result
     handed = _after_handover(ctx, device)
     if handed is not None and handed[0] == card.STATE_SETUP:
         return card.View(device.id, card.STATE_SETUP, next_clock)
@@ -145,7 +175,8 @@ def handle_request(h, m):
         audit.record_standalone(h, AUDIT_REQUEST, "device", m.device.id, "denied")
         return _back(h, m.device, form)
     try:
-        wifi_setup_request.request(m.device.state_dir, audit.actor_for(h).label)
+        wifi_setup_request.request(
+            m.device.state_dir, audit.actor_for(h).label, lang=prefs.current_lang())
     except OSError:
         audit.record_standalone(h, AUDIT_REQUEST, "device", m.device.id, "failed")
         return _back(h, m.device, form)
@@ -166,9 +197,26 @@ def handle_cancel(h, m):
     return _back(h, m.device, form)
 
 
+def handle_ack(h, m):
+    """"Got it" on a refused network: the site's alert and the frame's red
+    band go away. Audited when there was something to clear."""
+    prefs.set_request_prefs(lang=h._lang_from_request())
+    form = h.read_form()
+    try:
+        cleared = wifi_setup_result.clear(m.device.state_dir)
+    except OSError:
+        cleared = None
+    if cleared is not False:
+        audit.record_standalone(
+            h, AUDIT_ACK, "device", m.device.id, "ok" if cleared else "failed")
+    return _back(h, m.device, form)
+
+
 ROUTES = (
     route_types.Route(
         "POST", route_types.Exact(card.ROUTE), handle_request, OWNER_DEVICE, csrf=True),
     route_types.Route(
         "POST", route_types.Exact(card.CANCEL_ROUTE), handle_cancel, OWNER_DEVICE, csrf=True),
+    route_types.Route(
+        "POST", route_types.Exact(card.ACK_ROUTE), handle_ack, OWNER_DEVICE, csrf=True),
 )

@@ -115,6 +115,8 @@ ACTION_LABELS = {
         "admin_lifecycle.action_device_wifi_change_request", "Wi-Fi change requested"),
     "device.wifi_change_cancel": i18n.msg(
         "admin_lifecycle.action_device_wifi_change_cancel", "Wi-Fi change cancelled"),
+    "device.wifi_change_ack": i18n.msg(
+        "admin_lifecycle.action_device_wifi_change_ack", "Refused Wi-Fi acknowledged"),
     "device.history_archive": i18n.msg(
         "admin_lifecycle.action_device_history_archive", "History archived"),
     "device.history_export": i18n.msg(

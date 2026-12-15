@@ -69,6 +69,7 @@ int main(void) {
     d.psram_min = 4294967295LL; d.wifi_reason = 4294967295LL;
     d.wifi_channel = 4294967295LL; d.panel_busy = 4294967295LL;
     d.panel_driver = 4294967295LL;
+    d.wifi_refused = 4294967295LL; d.wifi_new = 4294967295LL;
     d.ring_len = 4;
     for (i = 0; i < 4; i++) {
         d.ring_step[i] = (i % 2 == 0) ? "deadline" : "download";
@@ -174,9 +175,9 @@ def test_crash_header_is_accepted_with_its_ring(c_headers):
     assert report.failed_wakes == (("wifi", 1), ("http", 2))
 
 
-def test_clamped_worst_case_is_147_bytes_and_accepted(c_headers):
+def test_clamped_worst_case_is_159_bytes_and_accepted(c_headers):
     worst = c_headers[2]
-    assert len(worst) == _worst_case_length() == 147 <= DIAG_MAX_BYTES
+    assert len(worst) == _worst_case_length() == 159 <= DIAG_MAX_BYTES
     report = parse_diag(worst)
     assert report is not None
     assert report.columns["diag_reset_reason"] == 31

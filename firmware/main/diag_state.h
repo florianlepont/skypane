@@ -43,11 +43,19 @@ void fp_diag_ring_record_failure(const char *step, uint32_t backoff);
  * spacing. The code is kept for the next report. */
 void fp_diag_note_panel_fault(esp_err_t err);
 
+/* A network entered on the setup page was refused: keeps its Wi-Fi reason
+ * for the next report (one write, overwrites an older one). */
+void fp_diag_note_wifi_refused(int reason);
+
+/* True while a refusal waits to be reported: the frame has not reached
+ * the server since, so its next setup screen says the password was wrong. */
+bool fp_diag_wifi_refused_pending(void);
+
 /* Fills a snapshot for this wake's X-Diag header. */
 void fp_diag_snapshot(fp_diag_t *d);
 
 /* The server answered a report with 200: clears what it delivered once
- * (crash record, ring, Wi-Fi reason, panel fault). */
+ * (crash record, ring, Wi-Fi reason, refused setup network, panel fault). */
 void fp_diag_delivered(void);
 
 /* At the deep-sleep exit: keeps this wake's heap low-water marks in RTC

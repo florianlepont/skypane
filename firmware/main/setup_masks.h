@@ -1,0 +1,35 @@
+/* SPDX-FileCopyrightText: 2026 Florian Lepont
+ * SPDX-License-Identifier: Apache-2.0 */
+/* The fixed parts of the Wi-Fi setup screens, one ink mask each, in the
+ * frame's companion language: the Wi-Fi mark (shared), the fallback block,
+ * the sentence, the refused band's words and the hint's sentence. Masks
+ * are generated together by firmware/tools/gen_fault_screen.py --setup-all
+ * from server/plane/render/giant/setup_screen.py part_canvas(). Pure C11,
+ * no ESP-IDF. */
+#pragma once
+
+#include <stdint.h>
+
+#include "hold_screen.h"
+
+typedef enum {
+    FP_SETUP_LANG_FR = 0,
+    FP_SETUP_LANG_EN = 1,
+} fp_setup_lang_t;
+
+typedef enum {
+    FP_SETUP_PART_ICON = 0,
+    FP_SETUP_PART_FALLBACK,
+    FP_SETUP_PART_LINES,
+    FP_SETUP_PART_BAND,
+    FP_SETUP_PART_HINT,
+} fp_setup_part_t;
+
+/* The mask of `part` in `lang` (any value but FP_SETUP_LANG_EN reads as
+ * French, the language of a frame the server never answered). */
+const fp_hold_mask_t *fp_setup_mask(fp_setup_part_t part, fp_setup_lang_t lang);
+
+/* Sets White every pixel of buf (the packed panel format of hold_screen.h)
+ * under a 1 bit of `mask`, moved down by dy pixels; pixels past the panel
+ * are skipped. */
+void fp_setup_mask_stamp(uint8_t *buf, const fp_hold_mask_t *mask, int dy);

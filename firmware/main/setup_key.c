@@ -14,6 +14,7 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
+#include "led.h"
 #include "wake_guard.h"
 
 /* The three keys under the enclosure's A, B and C: any of them opens
@@ -28,6 +29,8 @@ static const gpio_num_t KEYS[] = {
 #define KEY_MASK ((1ULL << CONFIG_FP_PIN_KEY0) | (1ULL << CONFIG_FP_PIN_KEY1) | \
                   (1ULL << CONFIG_FP_PIN_KEY2))
 #define POLL_MS 20
+#define BLINKS 3
+#define BLINK_MS 120
 
 _Static_assert(CONFIG_FP_PIN_KEY0 <= 21 && CONFIG_FP_PIN_KEY1 <= 21 &&
                    CONFIG_FP_PIN_KEY2 <= 21,
@@ -85,6 +88,18 @@ void fp_setup_key_arm(void)
     }
 }
 
+/* Tells the person holding the key that they can let go: the setup
+ * screen takes a refresh to appear. Ends lit, as the wake started. */
+static void blink(void)
+{
+    for (int i = 0; i < BLINKS; i++) {
+        fp_led_off();
+        vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+        fp_led_on();
+        vTaskDelay(pdMS_TO_TICKS(BLINK_MS));
+    }
+}
+
 bool fp_setup_key_held(void)
 {
     if (esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_EXT1 ||
@@ -96,6 +111,7 @@ bool fp_setup_key_held(void)
     while (any_key_low()) {
         if (esp_timer_get_time() >= hold_us) {
             ESP_LOGI(TAG, "setup key held");
+            blink();
             return true;
         }
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));

@@ -95,6 +95,25 @@ def mode_for(state_dir, mac, now):
         conn.close()
 
 
+def drawn_profile(state_dir, mac, hardware_type):
+    """The profile a registered frame's picture is drawn with: its type's,
+    with the frame's own window when it has valid margins. None for an
+    unknown type and on any database error."""
+    profile = hardware.REGISTRY.get(hardware_type) if hardware_type else None
+    if profile is None:
+        return None
+    try:
+        conn = fleet_db.connect_readonly(state_dir)
+    except _DB_ERRORS:
+        return None
+    try:
+        return frame_window.resolve_profile(profile, frame_calibration.margins_for(conn, mac))
+    except _DB_ERRORS:
+        return None
+    finally:
+        conn.close()
+
+
 def calibration_panel(profile):
     """The calibration screen of `profile`'s type, rendered once per type and
     kept in memory."""

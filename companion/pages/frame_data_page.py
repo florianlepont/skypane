@@ -177,12 +177,13 @@ HEALTH_ITEMS = (
                 "frame_data.memory_purpose",
                 "The lowest level it reached, to spot a slow memory problem."),
             "icon-server"),
-    _health("wifi", ("diag_wifi_reason", "diag_wifi_channel"), (),
+    _health("wifi", ("diag_wifi_reason", "diag_wifi_channel", "diag_wifi_refused",
+                     "diag_wifi_new"), (),
             i18n.msg("frame_data.wifi_label", "Why its Wi-Fi last dropped"),
             i18n.msg(
                 "frame_data.wifi_purpose",
                 "The reason code and the Wi-Fi channel it used, to tell a wrong password "
-                "from a weak signal."),
+                "from a weak signal, and whether a new network was refused or joined."),
             "icon-radio"),
     _health("failed_wakes", (), (history_diag.EVENT_FAILED_WAKE,),
             i18n.msg("frame_data.failed_label", "Last failed wakes"),

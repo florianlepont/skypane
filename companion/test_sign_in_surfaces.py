@@ -227,9 +227,9 @@ def test_new_login_surfaces_render_the_approved_french():
 # (Home, Flights, Airlines, Style, Location; French Vols, Airlines, Lieu).
 _LOGIN_BASELINE = {
     "en": {
-        "nf": "3870a7898970f126dc3819a0f1813a435e6bd6e9747f1198543227f11629756c",
-        "nf2": "3870a7898970f126dc3819a0f1813a435e6bd6e9747f1198543227f11629756c",
-        "forb": "8cfd7f4ccf6d13aa473d1bcdddb15a261b883d59674051d96f1498ecb1001027",
+        "nf": "d79b6b9119bec26cfaa56b317323a7dc825173cb1da19e040697b80bb9a99846",
+        "nf2": "d79b6b9119bec26cfaa56b317323a7dc825173cb1da19e040697b80bb9a99846",
+        "forb": "df7db66d8cb4b104b8483a4e184296ce44b1041ace80a5176cefaeddb4377657",
     },
 }
 
@@ -356,7 +356,7 @@ def test_unrecognised_principal_clears_to_default():
 # theme-color tags, which carry the flat Console page colours, and the phone More sheet, which no
 # longer holds the Theme and Language group (the Account page has them).
 _SHELL_BASELINE_DIGEST = (
-    "128adf89ead2f8aac3d3ae0207aa727339406cefebbb95b2c57048b9bc9a0f0e")
+    "dc15785d26600c67fce2ddeb5d0e5fb1761c8b22841fb84baec168d0b6e66e44")
 
 
 def test_shell_without_a_principal_is_byte_identical_to_before():

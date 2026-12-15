@@ -1,13 +1,16 @@
 /* SPDX-FileCopyrightText: 2026 Florian Lepont
  * SPDX-License-Identifier: Apache-2.0 */
 /* The Wi-Fi setup screen, drawn entirely on the device: the frame shows it
- * exactly when it has no network to fetch anything with. The fixed text is
- * a committed ink mask stamped on the shared dithered field (hold_screen.h);
+ * exactly when it has no network to fetch anything with. The fixed parts
+ * are committed ink masks (setup_masks.h) stamped on the shared dithered
+ * field (hold_screen.h);
  * the parts that change each session are drawn on top: the join QR code
  * (WIFI:T:WPA;S:<ssid>;P:<passphrase>;;) and, as the fallback for a phone
  * that does not read it, the access point name's four hex digits and the
- * passphrase, from a committed glyph atlas. Masks, positions and glyphs are generated together
- * by firmware/tools/gen_fault_screen.py from
+ * passphrase, from a committed glyph atlas. The whole screen is then
+ * fitted into the frame's visible window (setup_window.h). Masks,
+ * positions and glyphs are generated together by
+ * firmware/tools/gen_fault_screen.py --setup-all from
  * server/plane/render/giant/setup_screen.py, which also renders the same
  * screen for the byte-for-byte agreement test
  * (server/test_setup_screen_agreement.py). Pure C11, no ESP-IDF. */
@@ -18,6 +21,8 @@
 #include <stdint.h>
 
 #include "hold_screen.h"
+#include "setup_masks.h"
+#include "setup_window.h"
 
 /* Stored in FP_NVS_IMAGE_HASH after the setup screen is drawn. Shaped
  * unlike any server hash, so the first healthy poll after setup always
@@ -67,9 +72,19 @@ bool fp_setup_ssid(char *out, size_t cap, const char *suffix);
 bool fp_setup_join_payload(char *out, size_t cap, const char *suffix,
                            const char *pass);
 
+/* How a setup screen is drawn: in the frame's companion language, with
+ * the red "wrong password" band after a refused password, fitted into the
+ * frame's visible window. */
+typedef struct {
+    fp_setup_lang_t lang;
+    bool failed;
+    fp_setup_window_t window;
+} fp_setup_screen_t;
+
 /* Renders the whole setup screen into buf (FP_FAULT_SCREEN_BYTES, the
  * packed panel format of hold_screen.h). False, with buf untouched, when
- * the suffix or passphrase is invalid or the QR code does not come out at
- * the size the layout reserves. tick may be NULL. */
-bool fp_setup_screen_render(uint8_t *buf, const char *suffix, const char *pass,
+ * screen is NULL, the suffix or passphrase is invalid or the QR code does
+ * not come out at the size the layout reserves. tick may be NULL. */
+bool fp_setup_screen_render(uint8_t *buf, const fp_setup_screen_t *screen,
+                            const char *suffix, const char *pass,
                             fp_hold_screen_tick_fn tick);
