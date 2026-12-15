@@ -351,3 +351,25 @@ def test_no_ring_while_the_frame_rests_or_is_out_of_contact(new_context, make_ap
             assert page.locator(".home-ring").count() == 0
         finally:
             context.close()
+
+
+_RING_SHAPE = (
+    "() => { const r = document.querySelector('%s'); const bar = r.querySelector('.home-ring__bar');"
+    " const box = r.getBoundingClientRect(); const start = bar.getPointAtLength(0);"
+    " const head = r.querySelector('.home-ring__head');"
+    " return {tag: bar.tagName, startX: start.x / box.width, startY: start.y,"
+    " head: !!head, halo: r.querySelector('.home-ring__halo').getAnimations().length}; }" % RING)
+
+
+def test_ring_starts_at_the_top_middle_with_a_breathing_head(new_context, make_app_server):
+    """the bar runs clockwise from the middle of the top edge, and a head with a breathing
+    halo rides its tip, so the ring reads as running"""
+    server = make_app_server(seed=_seed_checkin(2), fake_providers=True)
+    context, page = _open_home(new_context, server, VIEWPORT_PHONE)
+    try:
+        page.wait_for_function("() => !!document.querySelector('%s path.home-ring__bar')" % RING)
+        shape = page.evaluate(_RING_SHAPE)
+        assert shape["tag"] == "path" and abs(shape["startX"] - 0.5) < 0.01, shape
+        assert shape["startY"] == 0 and shape["head"] and shape["halo"] == 1, shape
+    finally:
+        context.close()

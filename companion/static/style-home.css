@@ -223,9 +223,11 @@
 
 /* The frame cycle (wake, poll, display, sleep) as a thin ring 5px outside
  * the picture: the bar's stroke-dashoffset is the share of the cycle still
- * to come (relative-time.js sets it once a second; no transition, so the
- * page never has a running animation to wait out). It takes no room and no
- * pointer; the card's padding keeps its stroke inside the card. */
+ * to come. relative-time.js redraws the bar to start at the middle of the
+ * top edge, repaints it on every animation frame so it glides, and puts a
+ * head on its tip whose halo breathes, so the ring reads as running. It
+ * takes no room and no pointer; the card's padding keeps its stroke inside
+ * the card. */
 .home-ring {
   position: absolute;
   inset: -5px;
@@ -246,26 +248,75 @@
 }
 
 .home-ring__bar {
+  fill: none;
   stroke: var(--color-accent);
-  stroke-width: 2;
+  stroke-width: 2.5;
   stroke-linecap: round;
 }
 
-/* The done flourish: when the countdown reaches 100% the bar turns the
- * success colour for a moment (relative-time.js sets and removes the class).
- * A ring re-rendered mid-flourish carries is-ring-resumed and stays green
- * without replaying the animation. Not played under reduced motion. */
+.home-ring__dot {
+  fill: var(--color-accent);
+}
+
+/* The halo breathes out from the head like the status dot's (style.css switches it off
+ * under reduced motion). */
+.home-ring__halo {
+  --dot-halo-alpha: 0.4;
+  --dot-halo-scale: 2.6;
+  fill: var(--color-accent);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: skypane-dot-halo var(--motion-slow) var(--ease-out) infinite;
+}
+
+.home-ring__spark {
+  fill: none;
+  stroke: var(--color-status-ok);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0 100;
+  opacity: 0;
+}
+
+/* The done flourish: when the countdown reaches 100% the ring turns the
+ * success colour for a moment and a spark runs once round it
+ * (relative-time.js sets and removes the class). A ring re-rendered
+ * mid-flourish carries is-ring-resumed and stays green without replaying
+ * the animation. Not played under reduced motion. */
 .home-ring.is-ring-done .home-ring__bar {
   stroke: var(--color-status-ok);
+}
+
+.home-ring.is-ring-done :is(.home-ring__dot, .home-ring__halo) {
+  fill: var(--color-status-ok);
 }
 
 .home-ring.is-ring-done:not(.is-ring-resumed) .home-ring__bar {
   animation: skypane-ring-done var(--motion-slow) var(--ease-out);
 }
 
+.home-ring.is-ring-done:not(.is-ring-resumed) .home-ring__spark {
+  animation: skypane-ring-spark var(--motion-slow) var(--ease-out);
+}
+
 @keyframes skypane-ring-done {
   15% {
     stroke-width: 4;
+  }
+}
+
+@keyframes skypane-ring-spark {
+  from {
+    opacity: 0.7;
+    stroke-dasharray: 18 82;
+    stroke-dashoffset: 0;
+  }
+
+  to {
+    opacity: 0;
+    stroke-dasharray: 18 82;
+    stroke-dashoffset: -100;
   }
 }
 
@@ -606,6 +657,21 @@
 .home-stats__bar-col--today .home-stats__bar {
   border-color: var(--color-accent);
   background: var(--color-accent);
+}
+
+/* The charts' legend: a small mark in the colour of a kind of bar. On the day's timeline the
+ * counts carry it (departures in full ink above the axis, arrivals lighter below). */
+.home-stats__key {
+  display: inline-block;
+  width: 4px;
+  height: 10px;
+  margin-inline-end: 6px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+
+.home-stats__key--arriving {
+  opacity: 0.55;
 }
 
 .home-stats__facts {
