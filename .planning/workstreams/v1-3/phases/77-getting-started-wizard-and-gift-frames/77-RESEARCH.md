@@ -134,6 +134,8 @@ Bench questions (EE04, iPhone and Android, as the 76 phone matrix):
   administrator dissociates it in the Console, which issues a new token on
   the next preparation (needs the USB flow), or a Console action "new welcome
   code" that the frame fetches at its next check-in (firmware change).
-- O-4: a person who closed the frame's page before Continuer has no link
-  left (77-CONTEXT, Still open); a small address on the POURSUIVEZ panel is
-  the candidate, mockup first.
+- O-4 (settled by D-28): resume QR on the POURSUIVEZ panel. Server side:
+  while a frame has joined Wi-Fi and is unclaimed, each POURSUIVEZ render
+  uses a resume code (random, single use, hash stored on the frame row,
+  replaced at each render, gone at claim) at `/r/<code>`, which accepts it
+  like a claim token; once claimed, the QR points to `/start` with no secret.

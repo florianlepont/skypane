@@ -190,6 +190,19 @@ second QR code to scan.
 - **D-26 Retour.** Every step page has a "‹ Retour" link to the previous page
   (inside Quels avions afficher it goes back through the sub-pages), except
   the email page and a Connecté page.
+- **D-28 Closing the page midway (owner OK 2026-12-15 11:19, canvas board
+  "Si on ferme la page").**
+  1. Closed on the frame's pages before the Wi-Fi password: the frame still
+     shows its Wi-Fi QR; scanning it again starts over at Bienvenue.
+  2. Closed after the Wi-Fi join, before signing in: the POURSUIVEZ panel
+     carries a small QR code at the bottom with "Page fermée ? Scannez ce
+     code." (project files phase-77/maquettes/poursuivez-secours-*.png). It
+     opens the email page. The server draws it with a single-use resume code
+     of its own; the frame's claim token never leaves the frame.
+  3. Closed after signing in: the same QR code, or the site itself, signs
+     the person in if needed and opens the first unfinished step.
+  4. Left for days: the panel keeps POURSUIVEZ with its QR until the wizard
+     ends; the frame is back on its normal cadence after the 10 min window.
 - **D-27 Fallback text.** None on the phone pages; mockup annotations never
   appear on real screens.
 
@@ -212,10 +225,6 @@ second QR code to scan.
 - What an owner does if someone else claimed their frame first (likely: the
   administrator dissociates it from the Console and prepares it again).
 - Whether a claim token expires.
-- What the person does if they closed the frame's page before tapping
-  Continuer (the frame is already on their Wi-Fi and its network is gone):
-  candidate, a small address at the bottom of the POURSUIVEZ panel; to show
-  the owner as a mockup first.
 - Bench answers listed in 77-RESEARCH section 6 (trial join with the frame's
   network up, the iPhone captive sheet and the Continuer link).
 </open>
