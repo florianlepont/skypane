@@ -141,7 +141,8 @@ time by `firmware/main/panel_driver.h`.
    when someone asked the frame to open its setup page and its firmware can
    (`server/firmware/versions.py` `CAPABILITIES`), and for a firmware that
    draws them, a `panel` object with the language and visible window of the
-   setup screens the frame draws by itself (kept in NVS by
+   setup screens the frame draws by itself, and whether a refused network
+   is still unacknowledged (the setup screen is then the red one) (kept in NVS by
    `firmware/main/setup_prefs.c`). The request carries the
    battery reading, the previous wake's timing record (`X-Wake-Stats`), the
    hardware type, and any pending OTA outcome (`X-Ota-Result`). A second,

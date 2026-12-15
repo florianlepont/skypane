@@ -614,11 +614,15 @@ def _panel_prefs(root_state_dir, ctx, hardware_type):
     window a frame draws its own Wi-Fi setup screens with. The language is
     the one of whoever asked for the pending or last Change Wi-Fi (French
     when nobody did); the window is the frame's calibrated one, or its
-    type's, and absent for a type drawn on the whole panel."""
+    type's, and absent for a type drawn on the whole panel; `refused` is
+    true while a refused network is not acknowledged on the site, so the
+    frame's setup screen stays the red one until then."""
     pending = wifi_setup_request.read(ctx.state_dir)
     lang = pending.lang if pending is not None else wifi_setup_request.handed_lang(
         ctx.state_dir)
-    panel: dict[str, object] = {"lang": lang}
+    refused = wifi_setup_result.site_state(
+        wifi_setup_result.read(ctx.state_dir)) == wifi_setup_result.REFUSED
+    panel: dict[str, object] = {"lang": lang, "refused": refused}
     profile = byos_calibration.drawn_profile(root_state_dir, ctx.mac, hardware_type)
     window = profile.visible_window if profile is not None else None
     if window is not None:

@@ -136,7 +136,9 @@ static bool draw_screen(const char *suffix, const char *pass)
     }
     fp_setup_screen_t screen = {
         .lang = fp_setup_prefs_lang(),
-        .failed = fp_diag_wifi_refused_pending(),
+        /* Red from the refusal until the person acknowledges it on the
+         * site, not only until the refusal is reported. */
+        .failed = fp_diag_wifi_refused_pending() || fp_setup_prefs_refused(),
         .window = fp_setup_prefs_window(),
     };
     bool ok = fp_setup_screen_render(buf, &screen, suffix, pass, fp_wake_feed);

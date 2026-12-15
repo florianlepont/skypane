@@ -108,10 +108,10 @@ def test_the_setup_screens_language_goes_only_to_a_firmware_that_draws_it(tmp_pa
         harness.start()
         assert _panel(harness, CAPABLE) is None
         panel_version = versions.CAPABILITIES["setup_panel"]
-        assert _panel(harness, panel_version) == {"lang": "fr"}
+        assert _panel(harness, panel_version) == {"lang": "fr", "refused": False}
         wifi_setup_request.request(harness.frame_dir, "owner@example.test", lang="en")
-        assert _panel(harness, panel_version) == {"lang": "en"}
-        assert _panel(harness, panel_version) == {"lang": "en"}
+        assert _panel(harness, panel_version) == {"lang": "en", "refused": False}
+        assert _panel(harness, panel_version) == {"lang": "en", "refused": False}
     finally:
         harness.stop()
 
@@ -128,6 +128,22 @@ def test_the_window_is_the_frames_drawn_window(tmp_path, monkeypatch):
     ctx = types.SimpleNamespace(state_dir=str(tmp_path), mac="aa:bb:cc:dd:ee:ff")
     win = ee04.visible_window
     assert byos_server._panel_prefs(str(tmp_path), ctx, ee04.key) == {
-        "lang": "fr", "window": [win.x, win.y, win.width, win.height]}
+        "lang": "fr", "refused": False,
+        "window": [win.x, win.y, win.width, win.height]}
     monkeypatch.setattr(byos_calibration, "drawn_profile", lambda *_a: None)
-    assert byos_server._panel_prefs(str(tmp_path), ctx, None) == {"lang": "fr"}
+    assert byos_server._panel_prefs(str(tmp_path), ctx, None) == {
+        "lang": "fr", "refused": False}
+
+
+def test_the_setup_screen_stays_red_until_the_refusal_is_acknowledged(tmp_path):
+    harness = ota.Harness(str(tmp_path))
+    try:
+        harness.start()
+        panel_version = versions.CAPABILITIES["setup_panel"]
+        _display(harness, "v=1;wf=15")
+        assert _panel(harness, panel_version)["refused"] is True
+        assert _panel(harness, panel_version)["refused"] is True
+        wifi_setup_result.clear(harness.frame_dir)
+        assert _panel(harness, panel_version)["refused"] is False
+    finally:
+        harness.stop()
