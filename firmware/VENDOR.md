@@ -285,8 +285,9 @@ Files in `firmware/` that are not vendored from upstream at all:
   sends the calibrated one) and the in-place nearest-pixel fit of a whole
   screen into it, the same formula as the server's `fit_window()`.
 - `main/setup_prefs.h` / `main/setup_prefs.c` — new files of this project:
-  the language and window of the setup screens, kept in NVS from the
-  display response's optional `panel` object, written only on a change.
+  the language, window and refused flag of the setup screens, kept in NVS
+  from the display response's optional `panel` object, written only on a
+  change.
 - `main/setup_gate.h` / `main/setup_gate.c` — new files of this project:
   the pure rule for when the frame may open its Wi-Fi setup access point
   on its own (no network at all, or association failures in a row, within

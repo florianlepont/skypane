@@ -69,6 +69,9 @@
  * French and the type's default window. */
 #define FP_NVS_PANEL_LANG "panel_lang"
 #define FP_NVS_PANEL_WINDOW "panel_win"
+/* A u8, 1 while the server says a refused network is not acknowledged
+ * yet: the setup screen is then the red refused one. Absent = 0. */
+#define FP_NVS_PANEL_REFUSED "panel_refused"
 
 /* The failed-wake ring sent as X-Diag fw: a versioned, CRC-checked blob
  * (diag_ring.c), written on a failed wake and erased after a check-in the
