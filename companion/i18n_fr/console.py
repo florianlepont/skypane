@@ -9,10 +9,9 @@ non-breaking space (U+00A0) before ":" ";" "?" "!" and before "%".
 """
 
 MESSAGES = {
-    "console.brief_wake_interval":
-        "Quand le cadre se connecte au serveur pour récupérer l’image",
+    "console.brief_wake_interval": "Récupération de l’image",
     "console.brief_image_refresh": "Redessin de l’image",
-    "console.brief_led": "S’allume à chaque vérification",
+    "console.brief_led": "À chaque connexion",
     "console.info_tip": "À propos : %s",
     "console.brief_updates_off":
         "Désactivé\u00a0: la mise à jour reste proposée sur cette page.",

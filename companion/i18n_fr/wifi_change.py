@@ -21,10 +21,8 @@ MESSAGES = {
         "Le cadre affichera son écran Wi-Fi à sa prochaine connexion.",
     "wifi_change.cancel": "Annuler la demande",
     "wifi_change.unsupported": "Ce cadre doit d’abord être mis à jour.",
-    "wifi_change.console_detail_at":
-        "Le cadre ouvre son écran de configuration à sa prochaine connexion (vers %s).",
-    "wifi_change.console_detail":
-        "Le cadre ouvre son écran de configuration à sa prochaine connexion.",
+    "wifi_change.console_detail_at": "À la prochaine connexion (vers %s)",
+    "wifi_change.console_detail": "À la prochaine connexion",
     "wifi_change.console_pending_at":
         "Demandé par %s à %s · écran de configuration vers %s.",
     "wifi_change.console_pending":

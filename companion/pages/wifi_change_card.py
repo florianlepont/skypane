@@ -64,9 +64,9 @@ _UNSUPPORTED = i18n.msg(
 
 _CONSOLE_DESC_AT = i18n.msg(
     "wifi_change.console_detail_at",
-    "The frame opens its setup screen at its next check-in (around %s).")
+    "At the next check-in (around %s)")
 _CONSOLE_DESC = i18n.msg(
-    "wifi_change.console_detail", "The frame opens its setup screen at its next check-in.")
+    "wifi_change.console_detail", "At the next check-in")
 _CONSOLE_PENDING_AT = i18n.msg(
     "wifi_change.console_pending_at",
     "Requested by %s at %s · setup screen around %s.")

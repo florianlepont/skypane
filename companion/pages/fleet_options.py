@@ -29,7 +29,7 @@ HEADING = i18n.msg("frame_options.heading", "Tools")
 _RESET_KEY = i18n.msg("frame_options.reset_settings", "Reset settings")
 _RESET_DESC = i18n.msg(
     "frame_options.reset_settings_description",
-    "Puts the connection frequency, the image refresh and the LED back to their defaults.")
+    "Back to the default settings")
 _RESET_BUTTON = i18n.msg("frame_options.reset_settings_button", "Reset…")
 _RESET_TITLE = i18n.msg("frame_options.reset_settings_title", "Reset the settings of “%s”?")
 _RESET_WARN = i18n.msg(
@@ -43,7 +43,7 @@ _RESET_CONFIRM = i18n.msg("frame_options.reset_settings_confirm", "Reset")
 _DELETE_KEY = i18n.msg("frame_options.delete_history", "Delete history")
 _DELETE_DESC = i18n.msg(
     "frame_options.delete_history_description",
-    "Erases the flights seen, the battery and the airline collection.")
+    "Flights, battery and collection")
 _DELETE_BUTTON = i18n.msg("frame_options.delete_history_button", "Delete…")
 _DELETE_TITLE = i18n.msg("frame_options.delete_history_title", "Delete the history of “%s”?")
 _DELETE_WARN = i18n.msg(
@@ -58,7 +58,7 @@ _DELETE_CONFIRM = i18n.msg("frame_options.delete_history_confirm", "Delete histo
 _FACTORY_KEY = i18n.msg("frame_options.factory_reset", "Factory reset")
 _FACTORY_DESC = i18n.msg(
     "frame_options.factory_reset_description",
-    "Erases everything and makes the frame blank, over USB.")
+    "Erases everything, over USB")
 _FACTORY_BUTTON = i18n.msg("frame_options.factory_reset_button", "Factory reset…")
 _FACTORY_TITLE = i18n.msg("frame_options.factory_reset_title", "Factory reset “%s”?")
 _FACTORY_WARN_ERASED = i18n.msg(
@@ -72,7 +72,7 @@ _FACTORY_CONFIRM = i18n.msg("frame_options.factory_reset_confirm", "Continue wit
 _UNPAIR_KEY = i18n.msg("frame_options.unpair", "Unpair")
 _UNPAIR_DESC = i18n.msg(
     "frame_options.unpair_description",
-    "The frame shows nothing more and frees its owner.")
+    "Frees its owner")
 _UNPAIR_BUTTON = i18n.msg("frame_options.unpair_button", "Unpair…")
 _UNPAIR_TITLE = i18n.msg("frame_options.unpair_title", "Unpair “%s”?")
 _UNPAIR_STOPS = i18n.msg(
@@ -85,7 +85,7 @@ _UNPAIR_CONFIRM = i18n.msg("frame_options.unpair_confirm", "Unpair frame")
 
 _LABEL_KEY = i18n.msg("frame_options.label", "Label")
 _LABEL_DESC = i18n.msg(
-    "frame_options.label_description", "Prints the frame's identity label again.")
+    "frame_options.label_description", "Prints it again")
 _LABEL_BUTTON = i18n.msg("frame_options.label_button", "Print…")
 _LABEL_ARIA = i18n.msg("frame_options.label_aria", "Print the label of %s")
 

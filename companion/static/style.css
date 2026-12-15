@@ -8486,7 +8486,8 @@ html.is-picture-transition .preview-frame__image {
     background: none;
     box-shadow: none;
     color: var(--frame-muted, color-mix(in srgb, var(--color-text) 70%, transparent));
-    font-size: var(--font-caption-size);
+    font-size: 12px;
+    line-height: 1.3;
   }
 
   /* The icon, then the name with its description under it in the same column. */
@@ -8494,6 +8495,8 @@ html.is-picture-transition .preview-frame__image {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
+    /* !important: the phone sheet spaces a tile's head with a wider gap. */
+    row-gap: 2px !important;
     max-width: none;
   }
 
