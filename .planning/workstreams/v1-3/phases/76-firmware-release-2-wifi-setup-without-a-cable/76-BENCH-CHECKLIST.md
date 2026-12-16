@@ -109,4 +109,5 @@ Recorded by the assistant from the live sessions; the boxes above stay for the o
 - Right password: green band on one picture, then the normal image; Connecté pill in the app and the Console.
 - Empty 10 min window: hint screen, then back on the working network.
 - Other screens seen live: quiet hours, display off, retired. HORS LIGNE is cropped by the mat (fault screen ignored the calibrated window): fixed in PR 1117 for fw-v1.2.9.
-- Not run when the owner closed the phase on 16 Dec: B4, B5, B6, B8 (13.3-inch glass), B9 by hand (covered by `stub-server/test_no_wifi_secret_in_logs.py`), B10, Android phones.
+- B8 13.3-inch: checked on the wall frame by the owner himself (said on 16 Dec).
+- Not run when the owner closed the phase on 16 Dec: B4, B5, B6, B9 by hand (covered by `stub-server/test_no_wifi_secret_in_logs.py`), B10, Android phones.
