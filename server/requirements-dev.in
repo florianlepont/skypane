@@ -20,7 +20,7 @@ playwright==1.65.3
 # coverage.py above, and pytest-socket is the non-loopback network guard
 # every test runs under.
 pytest==9.2.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 pytest-cov==7.1.0
 pytest-socket==0.8.1
 # pytest fixtures (`page`, `browser`) for the companion browser tests;
