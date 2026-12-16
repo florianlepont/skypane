@@ -218,9 +218,9 @@ CASES = {
 # danger style and no text input.
 GUARDED = ("delete-history", "reactivate", "leave", "remove-frame", "delete-user")
 SENTENCE_BREAK = re.compile(r"[.!?…]\s+\S")
-# The frame options' dialogs have no sentence and no disclosure: the title is the question and
-# a bordered box lists what is erased and what is kept.
-COMPACT = ("delete-history", "reassign")
+# The frame options' dialogs and Delete user have no sentence and no disclosure: the title is
+# the question and a bordered box lists what is erased and what is kept, one row each.
+COMPACT = {"delete-history": 2, "reassign": 2, "delete-user": 2}
 
 
 @pytest.fixture
@@ -248,7 +248,8 @@ def test_a_dialog_asks_one_question_in_one_sentence_with_detail_behind_a_44px_di
         assert not facts["sideways"], (where, facts)
         if case in COMPACT:
             assert facts["more"] == [], (where, facts["more"])
-            assert page.locator(dialog + " .modal__effects .modal__effect").count() == 2, where
+            assert page.locator(
+                dialog + " .modal__effects .modal__effect").count() == COMPACT[case], where
             assert page.locator(dialog + " .modal__body > p").count() == 0, where
             for ink, flat, name in page.evaluate(_PAIRS, dialog):
                 assert skypane_contrast_check.contrast_ratio(ink, flat) >= 4.5, (where, name, ink)
