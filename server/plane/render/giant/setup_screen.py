@@ -17,6 +17,7 @@ on solid red, titled REFUSÉ, with the same QR code. Every part is drawn on
 the full panel, then the whole screen is fitted into the frame's visible
 window (`fit_window`).
 """
+import os
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
@@ -75,17 +76,45 @@ RETRY_LINES: Dict[str, str] = {
 # Any of the three keys under the enclosure's letters A, B and C opens a
 # new window (firmware/main/setup_key.c).
 HINT_LINES: Dict[str, str] = {
-    "fr": "Maintenez A, B ou C 3 secondes.",
-    "en": "Hold A, B or C for 3 seconds.",
+    "fr": "Maintenez A, B ou C au dos, 3 secondes.",
+    "en": "Hold A, B or C on the back for 3 seconds.",
 }
 
 # The fixed parts, each cut into its own mask: the Wi-Fi mark and the
 # giant title (shared by both languages and by the hint screen), the
 # fallback block at the bottom, the line under the QR code, the refused
-# screen's title ("band") and line ("retry"), and the hint's line.
-PARTS = ("icon", "title", "fallback", "lines", "band", "retry", "hint")
+# screen's title ("band") and line ("retry"), the hint's line, and the
+# hint's picture of the frame's back: its white ("back") and black
+# ("back_ink") pixels and the red ring round the three keys ("keys").
+PARTS = ("icon", "title", "fallback", "lines", "band", "retry", "hint",
+         "back", "back_ink", "keys")
 LANG_PARTS = ("fallback", "lines", "band", "retry", "hint")
-SHARED_PARTS = ("icon", "title")
+SHARED_PARTS = ("icon", "title", "back", "back_ink", "keys")
+# The colour each part is stamped in; White when not listed.
+PART_INK: Dict[str, int] = {"back_ink": pf.IDX_BLACK, "keys": pf.IDX_RED}
+
+ASSET_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "setup")
+
+
+@dataclass(frozen=True)
+class Casing:
+    """Where the hint screen shows the frame's back (a two-colour render of
+    the enclosure from the CAD files, the one of the welcome screen,
+    server/assets/setup/casing-back-<size>.png), at (x, y)
+    on the full panel, and where its keys C, B, A sit in that picture, top
+    to bottom, with the drawing scale of the ring and the letters."""
+    x: int
+    y: int
+    keys_x: int
+    key_ys: Tuple[int, int, int]
+    scale: float
+
+
+CASINGS: Dict[Size, Casing] = {
+    (1200, 1600): Casing(110, 680, 256, (235, 263, 292), 1.0),
+    (800, 480): Casing(486, 52, 154, (142, 159, 177), 0.606),
+}
 
 
 @dataclass(frozen=True)
@@ -194,9 +223,48 @@ def _draw_fallback(draw: ImageDraw.ImageDraw, lay: SetupLayout, lang: str, ink: 
     _text(draw, lay.page_x, lay.value_y, PORTAL_ADDRESS, value_font, ink)
 
 
+def _casing(size: Size) -> Casing:
+    return CASINGS[(size[0], size[1])]
+
+
+def _draw_back(draw: ImageDraw.ImageDraw, size: Size, white: bool, ink: int) -> None:
+    """The white or the black pixels of the frame's back, plus, with the
+    black ones, the letters C, B and A beside the keys."""
+    cas = _casing(size)
+    path = os.path.join(ASSET_DIR, "casing-back-%dx%d.png" % size)
+    with Image.open(path) as src:
+        pic = src.convert("1")
+    lut = [0] * 256
+    lut[255 if white else 0] = 255
+    draw.bitmap((cas.x, cas.y), pic.convert("L").point(lut, mode="1"), fill=ink)
+    if white:
+        return
+    font = fonts.inter_bold(round(20 * cas.scale))
+    for letter, ky in zip("CBA", cas.key_ys):
+        draw.text((cas.x + cas.keys_x + round(14 * cas.scale), cas.y + ky), letter,
+                  font=font, fill=ink, anchor="lm")
+
+
+def _draw_keys(draw: ImageDraw.ImageDraw, size: Size, ink: int) -> None:
+    """The red ring round the keys C, B and A and their letters."""
+    cas = _casing(size)
+    s = cas.scale
+    x, y = cas.x + cas.keys_x, cas.y
+    draw.rounded_rectangle(
+        (x - round(34 * s), y + cas.key_ys[0] - round(22 * s),
+         x + round(44 * s), y + cas.key_ys[2] + round(22 * s)),
+        radius=round(22 * s), outline=ink, width=max(3, round(8 * s)))
+
+
 def _draw_part(draw: ImageDraw.ImageDraw, size: Size, part: str, lang: str,
                ink: int) -> None:
     lay = setup_layout(size)
+    if part in ("back", "back_ink"):
+        _draw_back(draw, size, part == "back", ink)
+        return
+    if part == "keys":
+        _draw_keys(draw, size, ink)
+        return
     line = {"lines": LINES, "retry": RETRY_LINES, "hint": HINT_LINES}
     if part == "icon":
         draw_wifi(draw, lay.margin, lay.icon_y, lay.icon_px, lay.icon_stroke, ink)
@@ -223,8 +291,9 @@ def part_canvas(size: Size, part: str, lang: str = DEFAULT_LANG) -> Image.Image:
 
 def _stamp_part(canvas: Image.Image, size: Size, part: str, lang: str,
                 dy: int = 0) -> None:
-    """White wherever the part's flat canvas has ink, moved down by `dy`,
-    as the firmware stamps a mask."""
+    """The part's colour (`PART_INK`, White by default) wherever the
+    part's flat canvas has ink, moved down by `dy`, as the firmware stamps
+    a mask."""
     flat = part_canvas(size, part, lang)
     lut = [0] * 256
     lut[style.DIMMED_INK] = 255
@@ -233,7 +302,7 @@ def _stamp_part(canvas: Image.Image, size: Size, part: str, lang: str,
         moved = Image.new("1", size, 0)
         moved.paste(mask.crop((0, 0, size[0], size[1] - dy)), (0, dy))
         mask = moved
-    canvas.paste(pf.IDX_WHITE, (0, 0), mask)
+    canvas.paste(PART_INK.get(part, pf.IDX_WHITE), (0, 0), mask)
 
 
 def _field(size: Size, flat: bool, failed: bool = False) -> Image.Image:
@@ -276,11 +345,12 @@ def build_setup_hint(size: Size, *, flat: bool = False, lang: str = DEFAULT_LANG
                      window: Optional[Window] = None) -> Image.Image:
     """"P"-mode canvas of the hint screen left after a setup window closed
     with no network saved (the QR code it replaces no longer works, each
-    window has a new passphrase): the Wi-Fi mark, the title and how to open
-    a new window, in `lang`."""
+    window has a new passphrase): the Wi-Fi mark, the title, how to open
+    a new window, in `lang`, and the frame's back with its three keys
+    ringed in red."""
     size = (int(size[0]), int(size[1]))
     canvas = _field(size, flat)
-    for part in ("icon", "title", "hint"):
+    for part in ("icon", "title", "hint", "back", "back_ink", "keys"):
         _stamp_part(canvas, size, part, lang)
     return fit_window(canvas, window) if window else canvas
 
