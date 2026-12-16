@@ -11,7 +11,7 @@ last_activity: 2026-12-15
 last_activity_desc: Phase 83 added (faster frame check-ins, owner request)
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
-  total_phases: 15
+  total_phases: 14
   completed_phases: 11
   total_plans: 117
   completed_plans: 115
@@ -75,6 +75,7 @@ Progress: [███████░░░] 71%
 ### Decisions
 
 - Phase numbering continues from v1.2 (Phase 70); Phase 70.1 belongs to v1.4 and is not used here.
+- Owner decisions of 2026-12-16: frames are delivered on 2026-12-25. Phase 83 (reactive check-ins) is v1.3; Phase 78 (battery reference) moves to v1.5 to use field battery data from telemetry; staying connected in Wi-Fi light sleep is v1.5 work (SEED-025).
 - Owner decisions of 2026-11-29: automatic updates for every frame, the live one included; the safety net is an admin-promoted recommended release per type, a pause per release and type, and a breaker. No staged rollout, no soak delay (SOAK-01 is v2).
 - Two firmware releases with one risk class each: Phase 75 observability only, Phase 76 Wi-Fi setup only. Each runs on the EE04 first, then on the live frame, then is promoted to recommended.
 - Frame preparation (flash, provision, register, label) is done from the admin console (Phase 74); browser flashing over USB is that phase's first research question (the research had deferred it).

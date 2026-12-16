@@ -57,12 +57,12 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A person who receives a frame goes from the box to the first plane with a phone only: a welcome QR code on the frame, email of the account the administrator invited, switch on, Wi-Fi, place, look, first image; the first invited person to sign in from that code owns the frame.
-- [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
+- [ ] **Phase 78: Battery Reference and Validation per Hardware Type** (MOVED to v1.5 by the owner on 2026-12-16, with field battery data from the frames' telemetry; see SEED-019) - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
 - [x] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 14px text), while the personal pages and the phone layout stay exactly as they are.
 - [x] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
 - [x] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
 - [x] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged. (completed 2026-12-15)
-- [ ] **Phase 83: Faster Frame Check-Ins** - When the owner or the administrator acts on a frame (schedules or accepts an update, changes its Wi-Fi or a setting), the frame comes back within a minute for each following step, and the pages show the result without waiting, at a measured, bounded battery cost.
+- [ ] **Phase 83: Faster Frame Check-Ins** - A frame reacts within seconds while someone is looking at it (15 s for 10 minutes after a visit or an action), says plainly when it is slow on purpose (display off, quiet hours, battery), and stops waiting hours after a network failure (backoff capped at 1 hour).
 
 ## Phase Details
 
@@ -348,6 +348,8 @@ Plans:
 
 ### Phase 78: Battery Reference and Validation per Hardware Type
 
+**Moved to v1.5** (owner, 2026-12-16): the frames are delivered on 2026-12-25; the measurements wait for field battery data from the delivered frames' telemetry. Kept below as the starting point; carried by SEED-019.
+
 **Goal**: The battery percentage each owner sees rests on measured references for their frame's type and on a full discharge of the live frame's new pack, and nothing about the displayed curve changes without the owner's sign-off.
 **Depends on**: Phase 71 (fleet read-out and the clean cut-off date), Phase 74 (pack identity per frame). The reference measurements on the owner's bench can start earlier. The live frame's full discharge waits for the end of the Phase 47.1 baseline window.
 **Requirements**: BAT-04, BAT-05, BAT-06
@@ -470,22 +472,21 @@ Plans:
 
 ### Phase 83: Faster Frame Check-Ins
 
-**Goal**: The time between an action on a frame and its effect shrinks. Today a frame wakes every 5 minutes (the server's `sleep_s`), so every step of a firmware update, a Wi-Fi change or a setting change waits up to 5 minutes, the Console and personal pages refresh every 45 s, and the night's quiet hours hold everything until the window ends. After this phase a frame the owner or administrator has just acted on checks in on a short cadence for a bounded window, and the pages refresh fast while a result is pending.
-**Depends on**: none (server and companion only; no firmware release). Keeps clear of Phase 76 bench work and Phase 77's wizard files.
-**Requirements**: CHK-01, CHK-02, CHK-03
+**Goal**: A frame reacts fast while someone is looking at it, and says plainly when it is slow on purpose. A visit to a frame's page or an action on it arms a 15 s cadence for 10 minutes, starting at the frame's next check-in; the getting-started wizard uses the same rule; the normal interval stays 5 minutes; a frame with its display off checks in every 15 minutes; the personal app explains the slow states (display off, quiet hours, battery) in short info panels; pages refresh every 10 s while the window is armed or open; the firmware failure backoff is capped at 1 hour in fw-v1.2.9.
+**Depends on**: Phase 77's fast window (`server/wizard_fast.py`, on main). The backoff cap ships with fw-v1.2.9 (Phase 77 frame pages, PR 1098).
+**Requirements**: CHK-01, CHK-02, CHK-03, CHK-04, CHK-05
 **Success Criteria** (what must be TRUE):
 
-  1. After an action on a frame (an update scheduled or accepted, a Wi-Fi change requested, a setting saved) and after an owner or administrator opens that frame's page, the device server answers that frame's wakes with a short `sleep_s` for a bounded window; quiet hours, display off and battery critical keep their precedence; the normal cadence returns by itself when the window ends.
-  2. While a result is pending for a frame (an update, a Wi-Fi change, a setting not yet shown), its pages refresh on a short interval instead of 45 s, then return to 45 s.
-  3. The battery cost of the short cadence is stated from `hardware/BATTERY-MODEL.md` (about 0.49 mAh per wake) and does not apply below the battery-low level.
-  4. Architecture and deploy documents describe the cadence rules.
+  1. After a listed visit or action, the frame's first check-in starts a 10-minute window in which every answer's `sleep_s` is at most 15 s; a new visit or action re-arms it; an arming no check-in picks up within 15 minutes is dropped; quiet hours, battery critical and battery low win; the display-off cadence (now 15 minutes) does not.
+  2. The wizard's fast check-ins use the same 15 s and 10 minutes, restarted by each completed wizard step.
+  3. Turning the display off, turning quiet hours on and tapping the Home battery icon each show the owner-approved info panel, in English and French.
+  4. Pages refresh every 10 s while the window is armed or open; an automatic refresh never arms or extends it.
+  5. The firmware caps its failure backoff at 1 hour (host tests), released in fw-v1.2.9.
+  6. The cadence rules and their battery cost are in `ARCHITECTURE.md`; the EE04 is seen checking in about every 30 s for 10 minutes after a visit, then every 5 minutes.
 
-**Decisions**: see `83-CONTEXT.md`. The owner's choice between the reactive mode, a shorter global interval, both or neither is open (card of 2026-12-15).
-**Not in this phase**: a firmware release, waking a frame in deep sleep (its radio is off: impossible), any change to quiet hours, any production deploy without the owner's go.
-**Plans:** 0 plans
-
-Plans:
-- [ ] TBD (run plan-phase 83 to break down)
+**Decisions**: `83-CONTEXT.md` (owner, 2026-12-16).
+**Not in this phase**: Wi-Fi light sleep (SEED-025, v1.5), waking during quiet hours, a shorter normal interval, battery measurements (Phase 78, v1.5).
+**Plans:** not planned yet (research next)
 
 ## Progress
 
@@ -503,9 +504,9 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 6/6 | Complete | 2026-12-11 |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
-| 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
+| 78. Battery Reference and Validation per Hardware Type | v1.5 | 0/TBD | Moved to v1.5 | - |
 | 79. Flat Console (Sidebar Layout) | v1.3 | 11/11 | Complete | 2026-12-14 |
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
 | 82. Flat Console on Phone | v1.3 | 8/8 | Complete | 2026-12-15 |
-| 83. Faster Frame Check-Ins | v1.3 | 0/TBD | Not started | - |
+| 83. Faster Frame Check-Ins | v1.3 | 0/TBD | Context gathered | - |
