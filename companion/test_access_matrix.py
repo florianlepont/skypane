@@ -104,6 +104,8 @@ ROUTE_POLICY = {
     ("POST", "/account/name"): SIGNED_IN,
     ("POST", "/account/delete"): SIGNED_IN,
     ("GET", "/account/deleted"): PUBLIC,
+    ("POST", "/account/password"): SIGNED_IN,
+    ("GET", "/account/password/done"): PUBLIC,
     ("POST", "/session/check"): SIGNED_IN,
     ("GET", "/"): OWNER_DEVICE,
     ("GET", "/display"): OWNER_DEVICE,

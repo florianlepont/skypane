@@ -610,6 +610,10 @@
    "location": "/login?expired=1",
    "status": 303
   },
+  "POST /account/password": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /airlines/artwork/delete": {
    "location": "/login?expired=1",
    "status": 303

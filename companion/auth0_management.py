@@ -56,6 +56,8 @@ MAX_BYTES = 64 * 1024
 # yet gets the short one. The caller chooses.
 FIRST_TICKET_TTL_SECONDS = 5 * 24 * 3600
 RENEWED_TICKET_TTL_SECONDS = 24 * 3600
+# A password change from the Account page: the person is at their browser.
+PASSWORD_TICKET_TTL_SECONDS = 10 * 60
 EMAIL_MAX_LENGTH = 254
 TICKET_URL_MAX_LENGTH = 2048
 # An Auth0 connection id: "con_" and sixteen letters or digits.
@@ -436,6 +438,34 @@ def _same_tenant(cfg: MgmtConfig, iss: str) -> bool:
 def _valid_sub(sub: object) -> bool:
     return (isinstance(sub, str) and 0 < len(sub) <= SUB_MAX_LENGTH
             and all(32 < ord(ch) < 127 for ch in sub))
+
+
+def password_ticket(environ: Mapping[str, str], iss: str | None, sub: str | None,
+                    result_url: str, post: Transport = requests_post_json) -> Result:
+    """A password-change ticket link for the Auth0 user behind a SkyPane
+    account (`iss` / `sub`, its stored identity), valid
+    `PASSWORD_TICKET_TTL_SECONDS`, in `Result.link`.
+
+    The caller has just made the person sign in again (step-up), so the link
+    goes straight to their browser. `result_url` is where Auth0 sends them
+    after the change. Same tenant and subject checks as `delete_user`.
+    Never raises; the subject never appears in a result.
+    """
+    cfg = from_env(environ)
+    if cfg is None:
+        return Result(False, REASON_NOT_CONFIGURED)
+    if not isinstance(iss, str) or not _valid_sub(sub):
+        return Result(False, REASON_BAD_IDENTITY)
+    if not _same_tenant(cfg, iss):
+        return Result(False, REASON_OTHER_TENANT)
+    allow_insecure = environ.get(ENV_ALLOW_INSECURE) == "1"
+    if not _valid_result_url(result_url, allow_insecure):
+        return Result(False, REASON_BAD_RESULT_URL)
+    token, reason = _access_token(cfg, post)
+    if not token:
+        return Result(False, reason)
+    return _ticket(cfg, post, {"Authorization": "Bearer " + token}, {"user_id": str(sub)},
+                   result_url, PASSWORD_TICKET_TTL_SECONDS, allow_insecure)
 
 
 def delete_user(environ: Mapping[str, str], iss: str | None, sub: str | None,

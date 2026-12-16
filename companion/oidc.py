@@ -76,6 +76,9 @@ class Claims:
     sub: str
     email: str
     email_verified: bool
+    # When the person last typed their password (epoch seconds), or None
+    # when the token carries no number.
+    auth_time: float | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -309,10 +312,12 @@ def validate_id_token(token, cfg, nonce, now=None, leeway=LEEWAY_SECONDS):
     if not isinstance(sub, str) or not sub or len(sub) > SUB_MAX_LENGTH:
         raise SignInError("token_sub")
     email = payload.get("email")
+    auth_time = payload.get("auth_time")
     return Claims(
         sub=sub,
         email=email if isinstance(email, str) else "",
-        email_verified=payload.get("email_verified") is True)
+        email_verified=payload.get("email_verified") is True,
+        auth_time=float(auth_time) if _is_number(auth_time) else None)
 
 
 # --- token endpoint ---------------------------------------------------------
@@ -384,6 +389,11 @@ class Attempt:
     challenge: str
     next_route: str
     created_at: float
+    # A step-up sign-in (see companion/step_up.py): the signed-in person it
+    # must come back as, what it unlocks and that action's own value.
+    bound_user_id: int | None = None
+    purpose: str = ""
+    payload: str = ""
 
 
 class AttemptTable:
@@ -398,11 +408,11 @@ class AttemptTable:
         self._lock = threading.Lock()
         self._items = collections.OrderedDict()
 
-    def create(self, next_route):
+    def create(self, next_route, bound_user_id=None, purpose="", payload=""):
         verifier, challenge = new_pkce()
         now = self._clock()
         attempt = Attempt(new_token(), new_token(), verifier, challenge,
-                          next_route, now)
+                          next_route, now, bound_user_id, purpose, payload)
         attempt_id = new_token()
         with self._lock:
             self._purge_expired(now)

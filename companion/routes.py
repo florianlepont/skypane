@@ -33,7 +33,7 @@ admin role (every global page and mutation).
 """
 import re
 
-from companion import account_delete, account_name, airline_actions, welcome, welcome_email, airline_suggest_actions, co_managers, device_scope, fleet_moves, frame_data, frame_rename, frame_settings, release_policy, software_actions, user_pairing, wifi_change, layout, page_policy, route_types, static_files, theme_preview, upload_form
+from companion import account_delete, account_name, account_password, airline_actions, welcome, welcome_email, airline_suggest_actions, co_managers, device_scope, fleet_moves, frame_data, frame_rename, frame_settings, release_policy, software_actions, user_pairing, wifi_change, layout, page_policy, route_types, static_files, theme_preview, upload_form
 from companion.console import routes as console_routes
 from companion.wizard import flow as wizard_flow
 from companion.wizard import choices as wizard_choices
@@ -421,7 +421,7 @@ ROUTES = tuple(
         csrf=route.csrf or (route.method, route.matcher) in CSRF_ROUTE_KEYS)
     for route in (
         _GET_ROUTES + _POST_ROUTES + user_pairing.ROUTES + frame_data.ROUTES
-        + account_name.ROUTES + account_delete.ROUTES + welcome.ROUTES + welcome_email.ROUTES + wizard_flow.ROUTES + wizard_choices.ROUTES + wizard_place.ROUTES + frame_rename.ROUTES + frame_settings.ROUTES + release_policy.ROUTES
+        + account_name.ROUTES + account_delete.ROUTES + account_password.ROUTES + welcome.ROUTES + welcome_email.ROUTES + wizard_flow.ROUTES + wizard_choices.ROUTES + wizard_place.ROUTES + frame_rename.ROUTES + frame_settings.ROUTES + release_policy.ROUTES
         + software_actions.ROUTES
         + wifi_change.ROUTES
         + console_routes.ROUTES)

@@ -65,6 +65,7 @@ class FakeAuth0:
         self._lock = threading.Lock()
         self._codes = {}
         self._knobs = {}
+        self.last_authorize = {}
         self._identity = {"sub": "auth0|fake-user", "email": "user@example.test",
                           "email_verified": True}
         self._server = None
@@ -167,6 +168,7 @@ class FakeAuth0:
         problem = self._authorize_problem(params)
         if problem:
             return 400, problem
+        self.last_authorize = dict(params)
         state = self.knob("redirect_state", params["state"])
         if self.knob("redirect_error"):
             return 302, self._back({"error": self.knob("redirect_error"),
@@ -269,6 +271,7 @@ class FakeAuth0:
             "email_verified": identity["email_verified"],
             "nonce": entry["nonce"],
             "iat": now,
+            "auth_time": entry.get("auth_time", now),
             "exp": now + 3600,
         }
         for name, value in (self.knob("claims") or {}).items():
