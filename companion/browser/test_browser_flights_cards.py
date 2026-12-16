@@ -625,6 +625,12 @@ LAYOUT_BY_VIEWPORT = (
 
 # Every resolved style of an element and of everything under it, in document order, as one
 # string: two loads of the same list look the same exactly when these strings are equal.
+# Every thumbnail of the list has arrived and motion.js has taken its shimmer off: a lazy picture
+# may still be on its way when the document reports itself complete, and its container carries
+# .is-loading (a different clip-path) until it lands.
+_PICTURES_ARRIVED = """(selector) => [...document.querySelectorAll(selector + ' img')].every(
+    img => img.complete && !(img.parentNode && img.parentNode.classList.contains('is-loading')))"""
+
 _STYLE_SIGNATURE = """(selector) => {
   const root = document.querySelector(selector);
   return [root, ...root.querySelectorAll('*')].map(el => {
@@ -718,9 +724,11 @@ def test_the_one_list_looks_the_same_as_the_list_of_a_first_visit(
     page carried both lists or only this one: the presentations keep their appearance"""
     context, page = _visit(new_context, server, viewport)
     try:
+        page.wait_for_function(_PICTURES_ARRIVED, arg=shown, timeout=15000)
         both = page.evaluate(_STYLE_SIGNATURE, shown)
         page.reload()
         page.wait_for_function(animation_settle.SETTLED, timeout=15000)
+        page.wait_for_function(_PICTURES_ARRIVED, arg=shown, timeout=15000)
         assert _count_in(page, hidden) == 0
         assert page.evaluate(_STYLE_SIGNATURE, shown) == both
     finally:
