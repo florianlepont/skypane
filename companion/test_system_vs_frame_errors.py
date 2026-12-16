@@ -14,7 +14,8 @@ from provisioned_fleet import ADMIN_EMAIL, device_dir, mark_checked_in, provisio
 import companion.test_status_pages_helpers as shp
 from server import history_db
 
-FRAME_SILENT = "Has not checked in for a while"
+# A silent frame's connection row: red, in the word the Fleet list uses for it.
+FRAME_SILENT = "No contact"
 FRAME_STALE_ANOMALY = "Device check-in is stale"
 FLIGHT_DATA_ANOMALY = "Flight data is stale"
 SERVER_STALE = "Has not run for a long time"
@@ -74,6 +75,15 @@ def _frame_page(rig, device_id):
     return rig.page("/fleet?frame=%s" % device_id)
 
 
+def _says_silent(page):
+    """Whether the frame page's connection row (its first tile) calls the frame silent."""
+    if '<div class="fleet-tile"' not in page:
+        return False
+    tile = page[page.index('<div class="fleet-tile"'):]
+    tile = tile[:tile.index("</div>")]
+    return 'data-state="error"' in tile and FRAME_SILENT in tile
+
+
 def _healthy_fleet(rig):
     for device_id in (rig.fleet.a1, rig.fleet.a2, rig.fleet.b1):
         _beat(rig, device_id, check_in_age_s=60, run_age_s=20)
@@ -84,7 +94,7 @@ def test_a_silent_frame_shows_its_error_on_its_own_page_and_not_on_system(rig):
     default = device_scope.default_device(rig.state_dir).id
     _beat(rig, default, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
     own = _frame_page(rig, default)
-    assert FRAME_SILENT in own
+    assert _says_silent(own)
     system = rig.page("/fleet?view=system")
     for text in (FRAME_STALE_ANOMALY, FLIGHT_DATA_ANOMALY, SERVER_STALE):
         assert text not in system, text
@@ -93,9 +103,9 @@ def test_a_silent_frame_shows_its_error_on_its_own_page_and_not_on_system(rig):
 def test_each_error_lands_on_the_right_frame(rig):
     _healthy_fleet(rig)
     _beat(rig, rig.fleet.a1, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
-    assert FRAME_SILENT in _frame_page(rig, rig.fleet.a1)
-    assert FRAME_SILENT not in _frame_page(rig, rig.fleet.a2)
-    assert FRAME_SILENT not in _frame_page(rig, rig.fleet.b1)
+    assert _says_silent(_frame_page(rig, rig.fleet.a1))
+    assert not _says_silent(_frame_page(rig, rig.fleet.a2))
+    assert not _says_silent(_frame_page(rig, rig.fleet.b1))
 
 
 def test_the_poll_stopping_for_every_frame_is_a_server_error(rig):
@@ -114,7 +124,7 @@ def test_a_global_fault_shows_on_system_and_not_as_a_frame_error(rig):
         {history_db.META_LAST_PIPELINE_RUN: _iso(10), history_db.META_SOURCE_FAULT: "True"})
     system = rig.page("/fleet?view=system")
     assert SOURCES_FAILED in system
-    assert FRAME_SILENT not in _frame_page(rig, rig.fleet.a1)
+    assert not _says_silent(_frame_page(rig, rig.fleet.a1))
 
 
 def test_a_frame_page_shows_that_frames_flight_data_row(rig):
