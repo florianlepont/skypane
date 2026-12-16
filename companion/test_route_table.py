@@ -167,6 +167,7 @@ def test_signed_in_routes_are_account_its_name_the_preference_logout_and_session
         ("POST", routes.Exact("/account/name")),
         ("POST", routes.Exact("/account/delete")),
         ("POST", routes.Exact("/account/password")),
+        ("POST", routes.Exact("/account/address")),
         ("GET", routes.Exact("/welcome/claim")),
     } | _PAIR_FRAME_ROUTES | _WIZARD_ROUTES
 
@@ -181,6 +182,7 @@ def test_every_other_route_is_admin_only_or_an_owner_device_route():
         ("POST", routes.Exact("/account/name")),
         ("POST", routes.Exact("/account/delete")),
         ("POST", routes.Exact("/account/password")),
+        ("POST", routes.Exact("/account/address")),
         ("GET", routes.Exact("/welcome/claim")),
     } | _PAIR_FRAME_ROUTES | _WIZARD_ROUTES
     for r in routes.ROUTES:

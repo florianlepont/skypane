@@ -503,6 +503,16 @@ def set_user_names(
     return cur.rowcount == 1
 
 
+def set_user_email(conn: sqlite3.Connection, user_id: int, email: str) -> bool:
+    """Store a user's new address (normalised). False for an unknown id;
+    ValueError for a malformed address; sqlite3.IntegrityError when another
+    user has it."""
+    cur = conn.execute(
+        "UPDATE users SET email = ? WHERE id = ?", (normalize_email(email), user_id)
+    )
+    return cur.rowcount == 1
+
+
 def get_user_names(conn: sqlite3.Connection, user_id: int) -> tuple[str, str] | None:
     """(first name, last name) of a user, "" for a missing one; None for an
     unknown id."""

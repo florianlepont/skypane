@@ -224,7 +224,7 @@ def _hrefs(body):
 def _is_allowed_user_target(target):
     return (
         target in (
-            "/account", "/account/name", "/account/delete", "/account/password", "/logout", "/pair-frame", "/ui-theme", "/ui-lang",
+            "/account", "/account/name", "/account/delete", "/account/password", "/account/address", "/logout", "/pair-frame", "/ui-theme", "/ui-lang",
             "/credits")
         or target.startswith("/static/")
         or target == "/favicon.ico"
