@@ -55,11 +55,12 @@ def test_schema_6_adds_three_empty_columns_to_a_v5_file(root):
     fleet_db.register_pending(raw, MAC, SECRET, HW, None)
     raw.close()
     assert sqlite_migrations.report(root)[0][0] == (
-        "fleet.db pending current=5 target=6 pending=1 step=6:claim-token-and-names:"
-        "adds-columns:pending_devices.claim_sha256,users.first_name,users.last_name")
+        "fleet.db pending current=5 target=7 pending=2 step=6:claim-token-and-names:"
+        "adds-columns:pending_devices.claim_sha256,users.first_name,users.last_name"
+        " step=7:audit-redaction-of-deleted-users:replaces-trigger:audit_log_no_update")
     conn = fleet_db.connect(root)
     try:
-        assert fleet_db.schema_version(conn) == 6
+        assert fleet_db.schema_version(conn) == 7
         assert fleet_db.get_user_names(conn, 1) == ("", "")
         assert _claim_of(conn) is None
     finally:

@@ -267,7 +267,7 @@ def test_the_audit_row_of_a_retired_frames_margins_targets_the_retired_row(conn,
 
 
 def test_the_fleet_schema_is_unchanged_by_margins_and_the_record(conn):
-    assert fleet_db_migrations.SCHEMA_VERSION == len(fleet_db_migrations.MIGRATIONS) == 6
+    assert fleet_db_migrations.SCHEMA_VERSION == len(fleet_db_migrations.MIGRATIONS) == 7
     before = _columns(conn)
     _pending(conn)
     cal.save_margins(conn, ACTOR, MAC, MARGINS)

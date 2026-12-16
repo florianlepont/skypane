@@ -1282,7 +1282,7 @@ class TestRestoreThenMigrate:
         before = self._tree(restored)
         lines, code = sqlite_migrations.report(str(restored))
         assert code == 3
-        assert lines[0].startswith("fleet.db pending current=2 target=6 pending=4 step=3:")
+        assert lines[0].startswith("fleet.db pending current=2 target=7 pending=5 step=3:")
         assert lines[1] == "history.db absent"
         assert lines[2].startswith(
             "devices/%s/history.db pending current=0 target=%d pending=%d step=1:"
@@ -1293,7 +1293,7 @@ class TestRestoreThenMigrate:
         history_db.connect(str(restored / "devices" / _DEV)).close()
         lines, code = sqlite_migrations.report(str(restored))
         assert code == 0
-        assert lines[0] == "fleet.db ok current=6 target=6 pending=0"
+        assert lines[0] == "fleet.db ok current=7 target=7 pending=0"
         assert lines[2] == "devices/%s/history.db ok current=%d target=%d pending=0" % (
             _DEV, history_db.HISTORY_SCHEMA_VERSION, history_db.HISTORY_SCHEMA_VERSION)
 
@@ -1339,17 +1339,18 @@ class TestRestoreThenMigrate:
         lines, code = sqlite_migrations.report(str(restored))
         assert code == 3
         assert lines[0] == (
-            "fleet.db pending current=4 target=6 pending=2 "
+            "fleet.db pending current=4 target=7 pending=3 "
             "step=5:sessions-user-principal-only:"
             "rebuilds-table:sessions,removes-legacy-admin-rows:1 "
             "step=6:claim-token-and-names:adds-columns:pending_devices.claim_sha256,"
-            "users.first_name,users.last_name")
+            "users.first_name,users.last_name"
+            " step=7:audit-redaction-of-deleted-users:replaces-trigger:audit_log_no_update")
         assert self._tree(restored) == before
 
         fleet_db.connect(str(restored)).close()
         lines, code = sqlite_migrations.report(str(restored))
         assert code == 0
-        assert lines[0] == "fleet.db ok current=6 target=6 pending=0"
+        assert lines[0] == "fleet.db ok current=7 target=7 pending=0"
         check = sqlite3.connect(fleet_db.fleet_db_path(str(restored)))
         try:
             rows = check.execute("SELECT * FROM sessions ORDER BY id_hash").fetchall()

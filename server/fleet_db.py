@@ -1271,6 +1271,43 @@ class AuditActor(NamedTuple):
     source_ip: str | None
 
 
+DELETED_USER_LABEL = "deleted user #%d"
+
+
+def redact_user_in_audit(conn: sqlite3.Connection, user_id: int, email: str) -> int:
+    """Replace a deleted person's address in the audit log; return the rows changed.
+
+    A row is redacted when that person acted (actor id) or when the address
+    appears as the actor label, the target id or inside the detail, case
+    ignored. The address becomes "deleted user #<id>" and, on the rows the
+    person acted on themselves, the source IP is cleared. Nothing else in a
+    row changes: the schema-7 trigger refuses any other update.
+    """
+    label = DELETED_USER_LABEL % user_id
+    needle = email.strip().lower()
+    if not needle:
+        raise ValueError("empty address")
+    pattern = re.compile(re.escape(needle), re.IGNORECASE)
+    rows = list(conn.execute(
+        "SELECT id, actor_user_id, actor_label, target_id, source_ip, detail "
+        "FROM audit_log WHERE actor_user_id = ? OR lower(actor_label) = ? "
+        "OR lower(target_id) = ? OR instr(lower(detail), ?) > 0",
+        (user_id, needle, needle, needle)))
+    for row in rows:
+        own = row["actor_user_id"] == user_id
+        actor_label = label if own or str(row["actor_label"]).lower() == needle \
+            else row["actor_label"]
+        target_id = label if (row["target_id"] or "").lower() == needle else row["target_id"]
+        detail = row["detail"]
+        if detail is not None:
+            detail = pattern.sub(label, detail)
+        conn.execute(
+            "UPDATE audit_log SET actor_label = ?, target_id = ?, source_ip = ?, "
+            "detail = ? WHERE id = ?",
+            (actor_label, target_id, None if own else row["source_ip"], detail, row["id"]))
+    return len(rows)
+
+
 def audit_append(
     conn: sqlite3.Connection,
     actor: AuditActor,
