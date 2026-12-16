@@ -121,6 +121,9 @@ def _normalise(markup, server):
     # difference between the two principals.
     markup = re.sub(r'(<time\b[^>]*\bdatetime=")[^"]*(")', r"\1INSTANT\2", markup)
     markup = re.sub(r"(<time\b[^>]*>)[^<]*(</time>)", r"\1CLOCK\2", markup)
+    # Each principal's visit arms its own frame's fast check-ins at that
+    # visit's second, so the refresh pill's fast-until instant is a clock too.
+    markup = re.sub(r'(data-fast-until=")\d+(")', r"\1INSTANT\2", markup)
     markup = re.sub(
         r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{2}:\d{2}|Z)?",
         "INSTANT", markup)
