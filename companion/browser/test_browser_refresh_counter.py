@@ -40,30 +40,40 @@ def _offset(page):
     return float(page.locator(ARC).get_attribute("stroke-dashoffset"))
 
 
+def _interval_ms(page):
+    """The page's refresh interval: 10 s while its frame's fast window is armed or open (a visit
+    to a frame page arms it, the sign-in landing on Home included), 30 s otherwise."""
+    return page.evaluate(
+        "() => { const el = document.querySelector('[data-fast-until]');"
+        " return el && Number(el.getAttribute('data-fast-until')) > Date.now() ? 10000 : 30000; }")
+
+
 @pytest.mark.parametrize("path", ["/", "/flights", "/fleet"])
 def test_counter_counts_up_and_starts_over_after_a_check(new_context, server, path):
     """the counter shows its age, the ring fills as time passes with no CSS animation left
     running, and a check resets both"""
     context, page = _open(new_context, server, path)
     try:
+        interval = _interval_ms(page)
         counter = page.locator(COUNTER)
         assert counter.is_visible()
-        page.clock.run_for(12000)
+        page.clock.run_for(6000)
         # The page's clock keeps running between the steps: a second more may have passed.
-        assert counter.inner_text() in ("Updated 12 s ago", "Updated 13 s ago")
-        assert counter.locator("b").inner_text() in ("12 s", "13 s")
+        assert counter.inner_text() in ("Updated 6 s ago", "Updated 7 s ago")
+        assert counter.locator("b").inner_text() in ("6 s", "7 s")
         filled = 100 - _offset(page)
-        assert 35 <= filled <= 45, filled
+        expected = 6000 * 100.0 / interval
+        assert expected - 5 <= filled <= expected + 5 + 100000.0 / interval, (filled, interval)
         # The ring is stepped by script: no animation keeps running on the page for it.
         assert page.evaluate(
             "document.querySelector('[data-refresh-counter]').getAnimations({subtree: true})"
             ".length") == 0
-        page.clock.run_for(19000)
+        page.clock.run_for(interval - 5000)
         page.wait_for_function(
             "() => !/Updating/.test(document.querySelector('[data-refresh-counter]').textContent)")
         page.clock.run_for(1000)
         assert counter.inner_text() in ("Updated 0 s ago", "Updated 1 s ago")
-        assert _offset(page) >= 95
+        assert _offset(page) >= 100 - 100 * 1500.0 / interval
     finally:
         context.close()
 
