@@ -3116,7 +3116,7 @@ a.row-action {
 
 /* A Wi-Fi change under way: a head (chip, title, one line), the steps on a thin rail
  * (ticked in green, the current one bold with a turning ring, the next ones grey),
- * the picture of the frame's setup screen while it is open, and a bar. */
+ * and the picture of the frame's setup screen while it is open. */
 .group .wifi-progress {
   display: block;
   padding: var(--space-md) var(--space-md) var(--space-14);
@@ -3206,26 +3206,6 @@ a.row-action {
   font-weight: var(--weight-medium);
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
   white-space: nowrap;
-}
-
-.wifi-progress__bar {
-  height: 4px;
-  margin-top: var(--space-sm);
-  border-radius: 2px;
-  background: var(--color-secondary);
-  overflow: hidden;
-}
-
-.wifi-progress__bar > i {
-  display: block;
-  width: 40%;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--color-accent);
-}
-
-.wifi-progress--setup .wifi-progress__bar > i {
-  width: 70%;
 }
 
 .wifi-progress .wifi-preview {

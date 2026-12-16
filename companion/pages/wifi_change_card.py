@@ -265,8 +265,8 @@ def _progress_steps(view, setup):
 
 
 def _progress_row(view, setup):
-    """The Wi-Fi change under way: which step it is at, a turning mark on it and a
-    bar; on the frame's setup screen, a picture of that screen."""
+    """The Wi-Fi change under way: which step it is at, with a turning mark on it;
+    on the frame's setup screen, a picture of that screen."""
     head = (
         '<div class="wifi-progress__head">%s<span class="row__text">'
         '<span class="row__label">%s</span><span class="row__detail">%s</span></span></div>' % (
@@ -276,9 +276,8 @@ def _progress_row(view, setup):
     body = '<ol class="wifi-progress__steps">%s</ol>' % steps
     if setup:
         body += _preview_html(view) + '<ol class="wifi-progress__steps">%s</ol>' % after
-    bar = '<div class="wifi-progress__bar" aria-hidden="true"><i></i></div>'
-    return '<li class="row wifi-change__status wifi-progress wifi-progress--%s" %s>%s%s%s</li>' % (
-        STATE_SETUP if setup else STATE_PENDING, WAIT_ATTR, head, body, bar)
+    return '<li class="row wifi-change__status wifi-progress wifi-progress--%s" %s>%s%s</li>' % (
+        STATE_SETUP if setup else STATE_PENDING, WAIT_ATTR, head, body)
 
 
 def _pending_rows(view):
