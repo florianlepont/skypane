@@ -168,9 +168,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BAT-01 | Phase 71 | Complete |
 | BAT-02 | Phase 71 | Complete |
 | BAT-03 | Phase 71 | Complete |
-| BAT-04 | Phase 78 | Pending |
-| BAT-05 | Phase 78 | Pending |
-| BAT-06 | Phase 78 | Pending |
+| BAT-04 | Phase 78 (moved to v1.5) | Deferred |
+| BAT-05 | Phase 78 (moved to v1.5) | Deferred |
+| BAT-06 | Phase 78 (moved to v1.5) | Deferred |
 | CON-01 | Phase 79 | Complete |
 | CON-02 | Phase 79 | Complete |
 | CON-03 | Phase 79 | Complete |
@@ -189,7 +189,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CHK-03 | Phase 83 | Pending |
 
 **Coverage:**
-- v1.3 requirements: 55 total
+- v1.3 requirements: 55 total (BAT-04 to BAT-06 moved to v1.5 on 2026-12-16)
 - Mapped to phases: 55
 - Unmapped: 0
 
