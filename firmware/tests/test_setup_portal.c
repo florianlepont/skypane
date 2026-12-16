@@ -11,7 +11,7 @@
 
 #include "../main/setup_portal.h"
 
-static char page[24 * 1024];
+static char page[FP_PORTAL_PAGE_CAP];
 
 static void lang_cases(void)
 {

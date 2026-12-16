@@ -87,6 +87,12 @@ void fp_portal_buf_init(fp_portal_buf_t *b, char *p, size_t cap);
  * once, hidden networks (empty name) left out. */
 #define FP_PORTAL_MAX_ROWS 12
 
+/* Size of the buffer a page is built in. The longest page, the first-setup
+ * network list with FP_PORTAL_MAX_ROWS names of 32 characters that all
+ * need escaping, is about 21 KB; a page that does not fit answers 500,
+ * which the phone shows as a blank page. */
+#define FP_PORTAL_PAGE_CAP (32 * 1024)
+
 /* nets as the scan returns them, strongest first. */
 void fp_portal_page_list(fp_portal_buf_t *b, fp_portal_lang_t lang,
                          const fp_portal_net_t *nets, size_t n);

@@ -10,9 +10,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../main/setup_portal.h"
 #include "../main/wizard_portal.h"
 
-static char page[24 * 1024];
+static char page[FP_PORTAL_PAGE_CAP];
 
 #define TOKEN  "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 #define ORIGIN "https://frame.example.test"
@@ -218,12 +219,37 @@ static void join_cases(void)
     assert(!b.overflow && strstr(page, "Connecting the frame…") && !strstr(page, TOKEN));
 }
 
+/* The longest list a scan can give, twelve 32-character names that all
+ * need escaping, fits the buffer the frame builds pages in, in both the
+ * first-setup list and the plain list. */
+static void longest_list_cases(void)
+{
+    fp_portal_net_t nets[FP_PORTAL_MAX_ROWS];
+    char names[FP_PORTAL_MAX_ROWS][33];
+    for (int i = 0; i < FP_PORTAL_MAX_ROWS; i++) {
+        memset(names[i], '"', 32);
+        names[i][30] = (char)('A' + i);
+        names[i][32] = 0;
+        nets[i].ssid = names[i];
+        nets[i].rssi = -50;
+        nets[i].open = false;
+    }
+    fp_portal_buf_t b;
+    fp_portal_buf_init(&b, page, sizeof page);
+    fp_wizard_page_wifi(&b, FP_PORTAL_FR, nets, FP_PORTAL_MAX_ROWS);
+    assert(!b.overflow && strstr(page, "</html>"));
+    fp_portal_buf_init(&b, page, sizeof page);
+    fp_portal_page_list(&b, FP_PORTAL_FR, nets, FP_PORTAL_MAX_ROWS);
+    assert(!b.overflow && strstr(page, "</html>"));
+}
+
 int main(void)
 {
     url_cases();
     reason_cases();
     welcome_cases();
     wifi_cases();
+    longest_list_cases();
     password_cases();
     join_cases();
     printf("test_wizard_portal: all cases passed\n");
