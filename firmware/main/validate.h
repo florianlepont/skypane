@@ -71,6 +71,11 @@ bool fp_sleep_s_parse(double value, uint32_t *out);
  * version string can never be mistaken for a path. */
 bool fp_fw_version_valid(const char *v);
 
+/* True when s is a claim token (nvs_schema.h FP_NVS_CLAIM): exactly
+ * FP_NVS_CLAIM_LEN characters of the RFC 4648 base32 alphabet, upper case
+ * A-Z and 2-7, no padding. */
+bool fp_claim_token_valid(const char *s);
+
 /* Parses value as a firmware image size in bytes: must be an exact
  * integer in 1..FP_FW_MAX_IMAGE_BYTES. Rejects NaN, zero, negatives,
  * fractions and anything past one OTA slot. *out is written only on

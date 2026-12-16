@@ -45,6 +45,14 @@
  * reads it. */
 #define FP_NVS_SELFTEST_DONE "selftest_done"
 
+/* u8 key in the default namespace, set to 1 once the welcome screen of a
+ * frame prepared for the getting-started wizard was drawn (welcome.c):
+ * absent means not drawn yet; present means the next power-on goes on to
+ * the Wi-Fi setup screen. Cleared by the erase every flash gives the
+ * default partition, so a re-prepared frame draws it once more. The name
+ * is fixed once released: shipped firmware reads it. */
+#define FP_NVS_WELCOME_SHOWN "welcome_shown"
+
 /* Abnormal resets (panic, watchdogs, brownout, power glitch, CPU lockup)
  * counted since provisioning, sent as X-Diag rc. Written only on a boot
  * after such a reset (diag_state.c). */

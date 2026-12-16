@@ -60,3 +60,12 @@ esp_err_t fp_api_base_load(char *out, size_t cap);
  * returns the error. Never writes or erases the partition and never logs
  * the value. */
 esp_err_t fp_selftest_request_load(bool *requested);
+
+/* Reads the frame's claim token (nvs_schema.h FP_NVS_CLAIM) from the secret
+ * partition into out (cap at least FP_NVS_CLAIM_LEN + 1). ESP_OK with the
+ * token when present and valid (validate.h fp_claim_token_valid); out
+ * empty and ESP_ERR_NVS_NOT_FOUND when absent, as on a frame not prepared
+ * for the wizard; out empty and FP_ERR_CONFIG when malformed; out empty
+ * and the error when the partition cannot be read. Never writes the
+ * partition and never logs the value. */
+esp_err_t fp_claim_load(char *out, size_t cap);

@@ -144,6 +144,11 @@ if ! sh "${SCRIPT_DIR}/check_selftest_normal_wake.sh"; then
     FAIL=1
 fi
 
+echo "== check_welcome_order =="
+if ! sh "${SCRIPT_DIR}/check_welcome_order.sh"; then
+    FAIL=1
+fi
+
 if [ "${COUNT}" -eq 0 ]; then
     echo "== summary: no test_*.c suites found =="
     FAIL=1

@@ -262,3 +262,28 @@ esp_err_t fp_selftest_request_load(bool *requested)
     *requested = strcmp(value, FP_NVS_SELFTEST_REQUEST_VALUE) == 0;
     return ESP_OK;
 }
+
+esp_err_t fp_claim_load(char *out, size_t cap)
+{
+    if (!out || cap < FP_NVS_CLAIM_LEN + 1) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    out[0] = 0;
+    esp_err_t err = nvs_flash_init_partition(FP_NVS_SECRET_PARTITION);
+    if (err != ESP_OK) {
+        return err;
+    }
+    /* One byte more than a token: a longer value is malformed, not cut. */
+    char value[FP_NVS_CLAIM_LEN + 2] = {0};
+    err = fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION, FP_NVS_CLAIM, value,
+                              sizeof(value));
+    nvs_flash_deinit_partition(FP_NVS_SECRET_PARTITION);
+    if (err == ESP_OK && !fp_claim_token_valid(value)) {
+        err = FP_ERR_CONFIG;
+    }
+    if (err == ESP_OK) {
+        memcpy(out, value, FP_NVS_CLAIM_LEN + 1);
+    }
+    memset(value, 0, sizeof(value));
+    return err;
+}
