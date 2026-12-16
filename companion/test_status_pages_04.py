@@ -803,11 +803,13 @@ def test_swap_registry_has_one_definition_site_and_one_key_set(freshness_js):
     assert health_page.REFRESH_SWAP_SELECTORS == (
         "#fleet-section-state",
         ".health-row__summary",
+        "#fleet-section-battery",
         ".sys-card__head",
         "div.health-anomaly",
         "section.health-source-fault",
         'a[href$="/fleet"]'), (
-        "the Fleet page's regions: a frame's State section, each health row's summary, each System card's header, the anomaly banner, the "
+        "the Fleet page's regions: a frame's State section, each health row's summary, a frame's "
+        "Battery section, each System card's header, the anomaly banner, the "
         "source-fault block and the Fleet navigation link")
 
     js = freshness_js
