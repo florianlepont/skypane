@@ -31,10 +31,10 @@ _TEST_SUPPORT_DIR = os.path.join(REPO_ROOT, "test-support")
 if _TEST_SUPPORT_DIR not in sys.path:
     sys.path.insert(0, _TEST_SUPPORT_DIR)
 
-from companion import layout  # noqa: E402
+from companion import device_scope, layout  # noqa: E402
 from companion.pages import config_page  # noqa: E402
 from companion_app_server import browser_login  # noqa: E402
-from server import device_config, fleet_db, history_db  # noqa: E402
+from server import device_config, fast_checkins, fleet_db, history_db  # noqa: E402
 from server.plane import colour_rules, manual_resolutions  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 import server.state_store as state_store  # noqa: E402
@@ -224,6 +224,33 @@ def seed_state_dir(state_dir, base_ts=SEED_BASE_TS, frame=None):
 def _login(page, base_url):
     """Sign the page in with a session row written straight into the server's state directory."""
     browser_login(page, base_url)
+
+
+def disarm_fast_window(state_dir):
+    """Drop the frame's reactive window. A visit to one of the frame's own pages (the sign-in
+    lands on Home) arms it, and while it is armed the pages refresh every 10 s instead of 30 s;
+    a test that counts the 30 s ticks disarms it before opening a page that does not arm it."""
+    devices = device_scope.load_devices(state_dir)
+    live = devices[0].state_dir if devices else state_dir
+    try:
+        os.unlink(os.path.join(live, fast_checkins.FILENAME))
+    except FileNotFoundError:
+        pass
+
+
+def _drop_prefetch(route):
+    if route.request.headers.get("x-requested-with") == "prefetch":
+        route.abort()
+    else:
+        route.fallback()
+
+
+def keep_slow_refresh(page, state_dir):
+    """Hold the page at freshness.js's 30 s cadence: disarm the frame's reactive window and drop
+    prefetch.js's warm-ups, since a prefetch of Home or Display arms the window again and the
+    next refresh would then bring its 10 s cadence onto the page. Call after signing in."""
+    disarm_fast_window(state_dir)
+    page.route("**/*", _drop_prefetch)
 
 
 @contextlib.contextmanager

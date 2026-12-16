@@ -37,7 +37,7 @@ import companion.app as app
 from companion import auth, layout
 from companion.pages import health_page, history_page
 from companion_app_server import http_request, login
-from companion.browser.test_browser_ux_helpers import _login, seed_state_dir
+from companion.browser.test_browser_ux_helpers import _login, keep_slow_refresh, seed_state_dir
 from server import device_config, history_db
 from server.plane import calendar_rules
 from skypane_test_support import requires_non_root
@@ -646,6 +646,7 @@ def test_an_unchanged_tick_gets_a_304_with_no_swap_and_no_failure_badge(
     # page has already scheduled a real setInterval leaves that timer
     # running on the real clock, unaffected by run_for() below.
     _login(page, server.base_url())
+    keep_slow_refresh(page, server.state_dir)
     page.clock.install()
     page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")
@@ -686,6 +687,7 @@ def test_the_first_tick_after_a_first_visit_fetches_the_page_once_and_keeps_the_
     monkeypatch.setattr(app.Handler, "send_response", _recording_send_response(recorded))
 
     _login(page, server.base_url())
+    keep_slow_refresh(page, server.state_dir)
     page.clock.install()
     page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")
@@ -711,6 +713,7 @@ def test_a_changed_tick_swaps_in_the_new_row_and_updates_the_token(
     seed_state_dir(server.state_dir)
 
     _login(page, server.base_url())
+    keep_slow_refresh(page, server.state_dir)
     page.clock.install()
     page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")
@@ -746,6 +749,7 @@ def test_forced_full_refresh_lands_within_seven_ticks(app_server_in_process, mon
     monkeypatch.setattr(app.Handler, "send_response", _recording_send_response(recorded))
 
     _login(page, server.base_url())
+    keep_slow_refresh(page, server.state_dir)
     page.clock.install()
     page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")
@@ -793,6 +797,7 @@ def test_a_304_updates_loaded_at_from_the_response_date_header(
     monkeypatch.setattr(app.Handler, "send_header", stale_date_send_header)
 
     _login(page, server.base_url())
+    keep_slow_refresh(page, server.state_dir)
     page.clock.install()
     page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")

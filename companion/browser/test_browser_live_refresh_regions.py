@@ -6,6 +6,7 @@ statistics card shows the new day count without losing the Week choice, and the 
 chips show the new counts. A focused radio (the Day/Week switch just tapped) does not hold the
 refresh back."""
 import datetime
+import re
 
 import pytest
 from skypane_default_frame import frame_dir
@@ -35,10 +36,23 @@ def server(make_app_server):
     return make_app_server(seed=seed, fake_providers=True)
 
 
-def _open(new_context, server, path):
+# The reactive window's end on the refresh pill (see freshness.js's data-fast-until).
+_FAST_UNTIL_RE = re.compile(r' data-fast-until="[0-9]+"')
+
+
+def _without_fast_window(route):
+    """Serve the page without its reactive window, so freshness.js keeps its 30 s cadence: the
+    visit itself arms the window, and its 10 s ticks would fall among the requests counted."""
+    response = route.fetch()
+    route.fulfill(response=response, body=_FAST_UNTIL_RE.sub("", response.text()))
+
+
+def _open(new_context, server, path, slow_cadence=False):
     context = new_context(viewport=VIEWPORT_DESKTOP)
     page = context.new_page()
     _login(page, server.base_url())
+    if slow_cadence:
+        page.route(server.url(path), _without_fast_window)
     page.clock.install()
     page.goto(server.url(path))
     page.wait_for_load_state("networkidle")
@@ -131,8 +145,9 @@ def test_home_asks_for_the_next_picture_when_the_ring_completes(new_context, mak
             history_db.record_device_health(
                 conn, checked_in.isoformat(timespec="seconds"), battery_mv=3800)
     server = make_app_server(seed=seed, fake_providers=True)
-    context, page = _open(new_context, server, "/")
+    context, page = _open(new_context, server, "/", slow_cadence=True)
     try:
+        assert page.locator("[data-fast-until]").count() == 0
         ring = page.locator("[data-cycle-ring]")
         ends = datetime.datetime.fromisoformat(ring.get_attribute("data-ring-next"))
         wait_ms = int((ends - datetime.datetime.now(datetime.timezone.utc)).total_seconds() * 1000)
