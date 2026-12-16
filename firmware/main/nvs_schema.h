@@ -161,6 +161,16 @@
 #define FP_NVS_CLAIM "claim"
 #define FP_NVS_CLAIM_LEN 26
 
+/* String key in the same `secret` partition, written by the frame
+ * preparation page beside the claim token and only with it: the https
+ * origin of the companion site ("https://host[:port]", at most
+ * FP_NVS_COMPANION_MAX characters), where the frame's setup pages send the
+ * person on with the token. Read only; absent on a frame prepared by an
+ * older flow or by a server without the companion's address. The name is
+ * fixed once released. */
+#define FP_NVS_COMPANION "companion"
+#define FP_NVS_COMPANION_MAX 96
+
 /* String key, set to "1" once after a container validation failure.
  * Absent means the frame announces the container format in its display
  * request; present means it asks for the raw image only. Cleared only by

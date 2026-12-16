@@ -69,3 +69,9 @@ esp_err_t fp_selftest_request_load(bool *requested);
  * and the error when the partition cannot be read. Never writes the
  * partition and never logs the value. */
 esp_err_t fp_claim_load(char *out, size_t cap);
+
+/* Reads the companion origin (nvs_schema.h FP_NVS_COMPANION) from the
+ * secret partition into out (cap at least FP_NVS_COMPANION_MAX + 1), with
+ * the same answers as fp_claim_load (validate.h
+ * fp_companion_origin_valid). */
+esp_err_t fp_companion_load(char *out, size_t cap);

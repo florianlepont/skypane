@@ -262,3 +262,35 @@ bool fp_claim_token_valid(const char *s)
     }
     return n == FP_NVS_CLAIM_LEN;
 }
+
+bool fp_companion_origin_valid(const char *s)
+{
+    static const char scheme[] = "https://";
+    if (!s || strlen(s) > FP_NVS_COMPANION_MAX ||
+        strncmp(s, scheme, sizeof(scheme) - 1) != 0) {
+        return false;
+    }
+    const char *p = s + sizeof(scheme) - 1;
+    size_t host = 0;
+    for (; *p && *p != ':'; p++, host++) {
+        char c = *p;
+        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '.' || c == '-';
+        if (!ok) {
+            return false;
+        }
+    }
+    if (host == 0) {
+        return false;
+    }
+    if (*p == ':') {
+        size_t digits = 0;
+        for (p++; *p; p++, digits++) {
+            if (*p < '0' || *p > '9') {
+                return false;
+            }
+        }
+        return digits >= 1 && digits <= 5;
+    }
+    return true;
+}

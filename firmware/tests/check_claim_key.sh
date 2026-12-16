@@ -5,7 +5,8 @@
 # The claim token key the Prepare and Reset pages write into the secret
 # partition image (companion/static/frame-prep/nvs-image.js) must be the key
 # the firmware reads (firmware/main/nvs_schema.h), and the token length the
-# page checks must be the length the firmware expects. Reads each side as
+# page checks must be the length the firmware expects. The same holds for
+# the companion origin's key and its longest length. Reads each side as
 # text and needs no ESP-IDF, no Docker and no browser.
 set -eu
 
@@ -42,6 +43,24 @@ if [ "${page_len}" != "${firmware_len}" ]; then
 fi
 if [ "${#firmware_key}" -gt "${KEY_LIMIT}" ]; then
     echo "FAIL: key '${firmware_key}' is longer than ${KEY_LIMIT} characters (the NVS limit)"
+    fail=1
+fi
+
+comp_page_key=$(sed -n 's/^export const KEY_COMPANION = "\([^"]*\)";$/\1/p' "${PAGE}")
+comp_page_max=$(sed -n 's/^const COMPANION_MAX = \([0-9]*\);$/\1/p' "${PAGE}")
+comp_fw_key=$(sed -n 's/^#define FP_NVS_COMPANION "\([^"]*\)"$/\1/p' "${HEADER}")
+comp_fw_max=$(sed -n 's/^#define FP_NVS_COMPANION_MAX \([0-9]*\)$/\1/p' "${HEADER}")
+if [ -z "${comp_page_key}" ] || [ -z "${comp_page_max}" ] || [ -z "${comp_fw_key}" ] \
+    || [ -z "${comp_fw_max}" ]; then
+    echo "FAIL: could not read the companion key or length (nvs-image.js or nvs_schema.h changed shape)"
+    exit 1
+fi
+if [ "${comp_page_key}" != "${comp_fw_key}" ] || [ "${comp_page_max}" != "${comp_fw_max}" ]; then
+    echo "FAIL: companion key/length page '${comp_page_key}' ${comp_page_max} != firmware '${comp_fw_key}' ${comp_fw_max}"
+    fail=1
+fi
+if [ "${#comp_fw_key}" -gt "${KEY_LIMIT}" ]; then
+    echo "FAIL: key '${comp_fw_key}' is longer than ${KEY_LIMIT} characters (the NVS limit)"
     fail=1
 fi
 [ "${fail}" -eq 0 ] || exit 1

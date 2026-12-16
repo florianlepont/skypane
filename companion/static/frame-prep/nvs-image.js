@@ -5,9 +5,10 @@
  * ESP-IDF non-volatile storage format (version 2), laid out as the ESP-IDF
  * generator lays them out: a first page that holds the namespace
  * `skypane` and string items, in this order: `enrol_secret`, `api_base`,
- * then, when given, `claim` (the frame's claim token), then, when the
- * first-start self-test is requested, `selftest_req` with the constant
- * value `1`. The frame reads them at boot by name, and a release that does
+ * then, when given, `claim` (the frame's claim token) and, with it only,
+ * `companion` (the https origin of the companion site, where the frame's
+ * setup pages send the person on), then, when the first-start self-test is
+ * requested, `selftest_req` with the constant value `1`. The frame reads them at boot by name, and a release that does
  * not know a key ignores it. Nothing about a network is accepted here, so
  * none can be written.
  *
@@ -32,15 +33,20 @@ const VERSION_2 = 0xfe;
 const KEY_BYTES = 16;
 const SECRET_PATTERN = /^[0-9a-f]{64}$/;
 const CLAIM_PATTERN = /^[A-Z2-7]{26}$/;
+// An https origin with no path, at most COMPANION_MAX characters, the shape
+// the firmware accepts (firmware/main/validate.c fp_companion_origin_valid).
+const COMPANION_PATTERN = /^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?$/;
+const COMPANION_MAX = 96;
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 // The only inputs the builder takes. There is no place for a network name, a
 // password or a static address: anything else is refused rather than ignored.
-const ALLOWED_INPUTS = ["secret", "apiBase", "claim", "selfTest"];
+const ALLOWED_INPUTS = ["secret", "apiBase", "claim", "companion", "selfTest"];
 
 export const NAMESPACE = "skypane";
 export const KEY_SECRET = "enrol_secret";
 export const KEY_API_BASE = "api_base";
 export const KEY_CLAIM = "claim";
+export const KEY_COMPANION = "companion";
 export const KEY_SELF_TEST_REQUEST = "selftest_req";
 export const VALUE_SELF_TEST_REQUEST = "1";
 
@@ -151,9 +157,11 @@ function checkedApiBase(apiBase) {
  * The secret partition image of `size` bytes holding the secret and the
  * address the frame calls and, when `selfTest` is true, the self-test request;
  * nothing else. `inputs` has the properties `secret` (64 lowercase hex
- * characters) and `apiBase`, and optionally the boolean `selfTest`; any other
- * property throws `unknown_key`, a `selfTest` that is not a boolean throws
- * `bad_self_test`. Every error message is a code, never a value.
+ * characters) and `apiBase`, and optionally `claim`, `companion` (only with
+ * `claim`) and the boolean `selfTest`; any other property throws
+ * `unknown_key`, a `selfTest` that is not a boolean throws `bad_self_test`,
+ * a malformed `claim` `bad_claim` and a malformed or lone `companion`
+ * `bad_companion`. Every error message is a code, never a value.
  */
 export function buildSecretImage(inputs, size) {
   if (Object.keys(inputs).some((name) => !ALLOWED_INPUTS.includes(name))) {
@@ -168,8 +176,13 @@ export function buildSecretImage(inputs, size) {
   if ("claim" in inputs && (typeof inputs.claim !== "string" || !CLAIM_PATTERN.test(inputs.claim))) {
     throw new Error("bad_claim");
   }
+  if ("companion" in inputs && (!("claim" in inputs) || typeof inputs.companion !== "string"
+      || inputs.companion.length > COMPANION_MAX || !COMPANION_PATTERN.test(inputs.companion))) {
+    throw new Error("bad_companion");
+  }
   const items = [[KEY_SECRET, inputs.secret], [KEY_API_BASE, checkedApiBase(inputs.apiBase)]];
   if ("claim" in inputs) items.push([KEY_CLAIM, inputs.claim]);
+  if ("companion" in inputs) items.push([KEY_COMPANION, inputs.companion]);
   if (inputs.selfTest === true) items.push([KEY_SELF_TEST_REQUEST, VALUE_SELF_TEST_REQUEST]);
   return buildNvs(NAMESPACE, items, size);
 }

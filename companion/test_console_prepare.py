@@ -18,13 +18,15 @@ from companion import auth, page_policy, prefs
 from companion.console import prepare as console_prepare
 from companion.console import prepare_calibration as console_prepare_calibration
 from companion.console import prepare_label
-from companion_app_server import http_request
+from companion_app_server import DEFAULT_PUBLIC_URL, http_request
 from server import fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
 
 LIVE = hardware.LEGACY_KEY
 TAG = "fw-v1.2.2"
 API_BASE = "https://devices.example.test"
+# The companion origin the test app server is configured with.
+COMPANION_ORIGIN = DEFAULT_PUBLIC_URL
 MAC = "02:00:00:00:00:01"
 SECRET_HASH = "ab" * 32
 
@@ -220,7 +222,8 @@ def test_check_answers_new_with_the_device_address_for_an_unknown_chip(rig):
     assert status == 200
     assert headers["Cache-Control"] == "no-store"
     assert json.loads(body) == {
-        "verdict": "new", "reset_allowed": False, "api_base": API_BASE}
+        "verdict": "new", "reset_allowed": False, "api_base": API_BASE,
+        "companion_origin": COMPANION_ORIGIN}
 
 
 @pytest.mark.parametrize("mac, verdict", [
@@ -250,7 +253,8 @@ def test_an_unset_or_invalid_device_address_is_withheld(rig, monkeypatch, value)
     server, cookie, _files = rig
     monkeypatch.setenv(console_prepare.DEVICE_BASE_URL_ENV, value)
     body = json.loads(_check(server, cookie)[2])
-    assert body == {"verdict": "new", "reset_allowed": False, "api_base": None}
+    assert body == {"verdict": "new", "reset_allowed": False, "api_base": None,
+                    "companion_origin": COMPANION_ORIGIN}
 
 
 def test_a_missing_device_address_is_withheld(rig, monkeypatch):

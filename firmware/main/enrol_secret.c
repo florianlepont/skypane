@@ -287,3 +287,26 @@ esp_err_t fp_claim_load(char *out, size_t cap)
     memset(value, 0, sizeof(value));
     return err;
 }
+
+esp_err_t fp_companion_load(char *out, size_t cap)
+{
+    if (!out || cap < FP_NVS_COMPANION_MAX + 1) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    out[0] = 0;
+    esp_err_t err = nvs_flash_init_partition(FP_NVS_SECRET_PARTITION);
+    if (err != ESP_OK) {
+        return err;
+    }
+    char value[FP_NVS_COMPANION_MAX + 2] = {0};
+    err = fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION, FP_NVS_COMPANION, value,
+                              sizeof(value));
+    nvs_flash_deinit_partition(FP_NVS_SECRET_PARTITION);
+    if (err == ESP_OK && !fp_companion_origin_valid(value)) {
+        err = FP_ERR_CONFIG;
+    }
+    if (err == ESP_OK) {
+        memcpy(out, value, strlen(value) + 1);
+    }
+    return err;
+}

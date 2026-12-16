@@ -227,6 +227,56 @@
           "1"
         ]
       ]
+    },
+    {
+      "name": "typical_claim_companion_selftest",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://frames.example.org"
+        ],
+        [
+          "claim",
+          "ABCDEFGHIJKLMNOPQRSTUVWXY2"
+        ],
+        [
+          "companion",
+          "https://cadre.example.org"
+        ],
+        [
+          "selftest_req",
+          "1"
+        ]
+      ]
+    },
+    {
+      "name": "long_companion_selftest",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        [
+          "claim",
+          "77777777777777777777777777"
+        ],
+        [
+          "companion",
+          "https://ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.example:8443"
+        ],
+        [
+          "selftest_req",
+          "1"
+        ]
+      ]
     }
   ]
 }
