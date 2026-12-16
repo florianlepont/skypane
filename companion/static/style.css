@@ -6635,8 +6635,7 @@ dialog.modal--compact[open] > *,
 /* The personal app's sheets (ui_modal variant "sheet": name, e-mail, password,
  * account deletion, frame name): a compact-top dialog with more air, 20px
  * between title, content and buttons, wider edges and a deeper foot. */
-dialog.modal.modal--roomy,
-dialog.modal.modal--roomy[open] {
+dialog.modal.modal--roomy {
   padding: 28px 28px 0;
 }
 
