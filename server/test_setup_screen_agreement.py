@@ -89,11 +89,11 @@ def _unpack(packed, size):
     return canvas
 
 
-def _expected(field, size, lang, failed, window=None):
+def _expected(field, size, lang, failed, window=None, first=False):
     # A refused screen is solid red; the others sit on the firmware's own
     # dithered field.
     canvas = pf.new_canvas(pf.IDX_RED, size) if failed else _unpack(field, size)
-    setup_screen.compose_fixed(canvas, size, lang, failed)
+    setup_screen.compose_fixed(canvas, size, lang, failed, first)
     setup_screen._draw_runtime(canvas, size, SUFFIX, PASSPHRASE)
     return setup_screen.fit_window(canvas, window) if window else canvas
 
@@ -110,6 +110,10 @@ def test_firmware_screens_match_server(tmp_path, panel):
             name = lang + ("-failed" if failed else "")
             got = _unpack(dumps[name], size)
             assert got.tobytes() == _expected(dumps["field"], size, lang, failed).tobytes(), name
+    for lang in setup_screen.LANGS:
+        got = _unpack(dumps[lang + "-first"], size)
+        want = _expected(dumps["field"], size, lang, False, first=True)
+        assert got.tobytes() == want.tobytes(), lang + "-first"
     window = _load_gen().default_window(panel)
     got = _unpack(dumps["fr-failed-window"], size)
     assert got.tobytes() == _expected(dumps["field"], size, "fr", True, window).tobytes()
