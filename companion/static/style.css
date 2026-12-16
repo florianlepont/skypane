@@ -6632,6 +6632,41 @@ dialog.modal--compact[open] > *,
   }
 }
 
+/* The personal app's sheets (ui_modal variant "sheet": name, e-mail, password,
+ * account deletion, frame name): a compact-top dialog with more air, 20px
+ * between title, content and buttons, wider edges and a deeper foot. */
+dialog.modal.modal--roomy,
+dialog.modal.modal--roomy[open] {
+  padding: 28px 28px 0;
+}
+
+dialog.modal.modal--roomy[open],
+.modal--roomy form,
+.modal--roomy .modal__body {
+  gap: 20px;
+}
+
+.modal--roomy .modal__field {
+  gap: var(--space-sm);
+}
+
+.modal--roomy .modal__actions {
+  padding-bottom: 28px;
+}
+
+@media (max-width: 699.98px) {
+  /* Doubled class: outweighs the base sheet rule's
+   * `.modal[open]:not(.is-modal)` and `.modal:target:not(.is-modal)`. */
+  dialog.modal.modal--roomy.modal--roomy,
+  dialog.modal.modal--roomy.modal--roomy[open] {
+    padding: 40px max(var(--space-lg), var(--safe-right)) 0 max(var(--space-lg), var(--safe-left));
+  }
+
+  .modal--roomy .modal__actions {
+    padding-bottom: calc(var(--space-xl) + var(--safe-bottom));
+  }
+}
+
 /* A dialog that opens on its heading: the heading is a focus target, not a
  * control, so it draws no ring. */
 .modal__title:focus,

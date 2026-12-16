@@ -44,4 +44,4 @@ def dialog_html():
     return ui_modal.dialog_html(
         DIALOG_ID, i18n.t(TITLE), PASSWORD_ROUTE, layout.csrf_field(), body,
         i18n.t(SUBMIT), i18n.t(CANCEL), ACCOUNT_ROUTE, return_on_close=True,
-        variant="compact-top", scrim_close=True)
+        variant="sheet", scrim_close=True)
