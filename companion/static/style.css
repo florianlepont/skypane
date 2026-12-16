@@ -213,9 +213,6 @@
   --motion-picture: 480ms;
   --motion-unlock: 560ms;
   --motion-count: 600ms;
-  /* The sidebar refresh counter's ring fills once per background refresh:
-   * this must equal freshness.js's AUTO_REFRESH_INTERVAL_MS. */
-  --motion-refresh-cycle: 30s;
   --motion-slow: 2s;
   --motion-toast-dwell: 6s;
   --motion-toast-dwell-long: 12s;
@@ -523,24 +520,6 @@ html[data-ui-theme="dark"] {
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
-  }
-
-  /* The refresh counter's ring fills smoothly over one refresh, as a looping
-   * animation that freshness.js puts in phase with the last check (a
-   * negative delay). With reduced motion the ring steps once a second
-   * through its stroke-dashoffset attribute instead. */
-  .refresh-counter__arc {
-    animation: refresh-counter-fill var(--motion-refresh-cycle) linear infinite;
-  }
-
-  @keyframes refresh-counter-fill {
-    from {
-      stroke-dashoffset: 100;
-    }
-
-    to {
-      stroke-dashoffset: 0;
-    }
   }
 
   /* A dialog's backdrop fades in with the dialog; closing removes it at

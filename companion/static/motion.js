@@ -503,6 +503,8 @@
   // less) gets one short roll. A rewrite that leaves the text as it was, the
   // count-up below and the text a refresh brings with a new hero roll
   // nothing. The watcher follows the hero across the refresh that replaces it.
+  // An on-time frame shows the countdown in the flight card's next-picture
+  // line instead of under the title.
   function initCountdownTick() {
     if (!window.MutationObserver) {
       return;
@@ -533,7 +535,8 @@
     });
 
     function watch() {
-      var next = document.querySelector(".home-state");
+      var next = document.querySelector(".home-flight__cadence") ||
+        document.querySelector(".home-state");
       if (next === host) {
         return;
       }
@@ -550,7 +553,7 @@
   }
 
   // Numbers on Home count up once, on first render: the leading figure of
-  // the next-update countdown and the battery reading. The last frame writes
+  // the next-update (or next-picture) countdown and the battery reading. The last frame writes
   // the server's own text back. The count starts at the smallest number of
   // the same digit count so the line does not change width.
   var countingUp = 0;
@@ -560,7 +563,8 @@
       return;
     }
     var els = document.querySelectorAll(
-      ".home-battery__value, .home-state__next [data-relative-countdown]");
+      ".home-battery__value, .home-state__next [data-relative-countdown], " +
+      ".home-flight__next [data-relative-countdown]");
     var duration = millis("--motion-count", 600);
     Array.prototype.forEach.call(els, function (el) {
       var node = el.firstChild;

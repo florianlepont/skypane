@@ -37,12 +37,13 @@ def _open(new_context, server, path, viewport=VIEWPORT_DESKTOP, lang="en"):
 
 
 def _offset(page):
-    return int(page.locator(ARC).get_attribute("stroke-dashoffset"))
+    return float(page.locator(ARC).get_attribute("stroke-dashoffset"))
 
 
 @pytest.mark.parametrize("path", ["/", "/flights", "/fleet"])
 def test_counter_counts_up_and_starts_over_after_a_check(new_context, server, path):
-    """the counter shows its age, the ring fills as time passes, and a check resets both"""
+    """the counter shows its age, the ring fills as time passes with no CSS animation left
+    running, and a check resets both"""
     context, page = _open(new_context, server, path)
     try:
         counter = page.locator(COUNTER)
@@ -52,6 +53,10 @@ def test_counter_counts_up_and_starts_over_after_a_check(new_context, server, pa
         assert counter.locator("b").inner_text() == "12 s"
         filled = 100 - _offset(page)
         assert 35 <= filled <= 45, filled
+        # The ring is stepped by script: no animation keeps running on the page for it.
+        assert page.evaluate(
+            "document.querySelector('[data-refresh-counter]').getAnimations({subtree: true})"
+            ".length") == 0
         page.clock.run_for(19000)
         page.wait_for_function(
             "() => !/Updating/.test(document.querySelector('[data-refresh-counter]').textContent)")

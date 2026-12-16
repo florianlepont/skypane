@@ -632,6 +632,8 @@
   // what the counter's age measures; loadedAtMs is the server's clock.
   var lastCheckedMs = Date.now();
   var counterHandle = null;
+  var COUNTER_STEP_MS = 250;
+  var paintedTextKey = "";
 
   function counterAge(ms) {
     var seconds = Math.max(0, Math.floor(ms / 1000));
@@ -647,7 +649,10 @@
     var textEl = counterEl.querySelector(COUNTER_TEXT_SELECTOR);
     var arc = counterEl.querySelector(COUNTER_ARC_SELECTOR);
     var elapsed = Date.now() - lastCheckedMs;
-    if (textEl) {
+    // The words change once a second at most: rebuild them only then.
+    var textKey = (inFlight ? "f" : currentState) + counterAge(elapsed);
+    if (textEl && textKey !== paintedTextKey) {
+      paintedTextKey = textKey;
       while (textEl.firstChild) {
         textEl.removeChild(textEl.firstChild);
       }
@@ -670,20 +675,8 @@
     if (arc) {
       // pathLength="100" on the arc: the dash offset is the share left.
       var share = Math.min(1, elapsed / AUTO_REFRESH_INTERVAL_MS);
-      arc.setAttribute("stroke-dashoffset", String(Math.round(100 - share * 100)));
+      arc.setAttribute("stroke-dashoffset", (100 - share * 100).toFixed(1));
     }
-  }
-
-  // The ring's looping fill animation (style.css) starts again from empty
-  // at each successful check, in step with the age shown beside it.
-  function restartCounterRing() {
-    var arc = counterEl && counterEl.querySelector(COUNTER_ARC_SELECTOR);
-    if (!arc) {
-      return;
-    }
-    arc.style.animation = "none";
-    void arc.getBoundingClientRect();
-    arc.style.animation = "";
   }
 
   function startCounter() {
@@ -692,7 +685,10 @@
     }
     counterEl.hidden = false;
     paintCounter();
-    counterHandle = window.setInterval(paintCounter, 1000);
+    // A short step: the ring (pathLength 100 over one refresh) moves under
+    // a percent at a time, so it fills smoothly with no CSS animation left
+    // running on the page.
+    counterHandle = window.setInterval(paintCounter, COUNTER_STEP_MS);
   }
 
   function stopCounter() {
@@ -746,7 +742,6 @@
 
   function succeed() {
     lastCheckedMs = Date.now();
-    restartCounterRing();
     retryDelayMs = 0;
     cancelRetry();
     clearState();
