@@ -102,6 +102,20 @@ waking during quiet hours, a shorter normal interval, battery measurements
   then 60 minutes. Ships in fw-v1.2.9, the next release, which already
   carries the Phase 77 frame pages (PR 1098) and is tried on the EE04 first.
 
+### Discussion answers (owner, decision cards, 2026-12-16 11:05 Paris)
+
+- **D-11 Who arms the window:** the owner, the co-managers and an
+  administrator from the Console.
+- **D-12 Display-off and quiet-hours panels show every time** the action is
+  taken: a small sheet at the bottom with one "Compris" button.
+- **D-13 The battery panel always opens** from the Home battery icon: level
+  and estimated autonomy, plus the sentence on slower check-ins only when the
+  battery is low or empty.
+- **D-14 Nothing on screen says the reactive window is on.**
+- **D-15 The panels show in the Console too** (owner picked "Appli et
+  console" against the recommendation): turning a frame's display off or
+  its quiet hours on from the Console shows the same panel.
+
 ### Rejected or deferred
 
 - Staying connected in Wi-Fi light sleep: SEED-025, v1.5, measured first.
