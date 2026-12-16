@@ -77,10 +77,10 @@ _UNPAIR_BUTTON = i18n.msg("frame_options.unpair_button", "Unpair…")
 _UNPAIR_TITLE = i18n.msg("frame_options.unpair_title", "Unpair “%s”?")
 _UNPAIR_STOPS = i18n.msg(
     "frame_options.unpair_stops",
-    "It stops updating and shows a “retired” screen.")
-_UNPAIR_KEPT = i18n.msg(
-    "frame_options.unpair_kept",
-    "Its data is kept and you can re-activate it later.")
+    "Its owner and co-managers lose access to it. It shows a “retired” screen.")
+_UNPAIR_WIPES = i18n.msg(
+    "frame_options.unpair_wipes",
+    "To use it again, it must be paired again: its settings and history will be erased.")
 _UNPAIR_CONFIRM = i18n.msg("frame_options.unpair_confirm", "Unpair frame")
 
 _LABEL_KEY = i18n.msg("frame_options.label", "Label")
@@ -236,7 +236,7 @@ def dialogs_html(row, csrf, contacted=True):
     factory = _factory_dialog(row)
     unpair = _action_dialog(
         row, "dlg-unpair", RETIRE_SUFFIX, _UNPAIR_TITLE,
-        ((_UNPAIR_STOPS, False), (_UNPAIR_KEPT, True)), _UNPAIR_CONFIRM, True, csrf)
+        ((_UNPAIR_STOPS, False), (_UNPAIR_WIPES, False)), _UNPAIR_CONFIRM, True, csrf)
     return reset + delete + factory + unpair
 
 
