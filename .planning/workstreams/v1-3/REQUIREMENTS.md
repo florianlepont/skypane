@@ -102,6 +102,22 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **CHK-04**: Pages refresh every 10 s while a frame's reactive window is armed or open, then every 45 s.
 - [ ] **CHK-05**: The firmware caps its failure backoff at 1 hour (fw-v1.2.9), and the cadence rules and their battery cost are documented.
 
+### Beta telemetry and tester feedback (owner request of 2026-12-16)
+
+- [ ] **TEL-01**: The administrator reads each frame's health over a chosen period (check-ins expected and received, battery level and daily drop, crashes, failed wakes, Wi-Fi failures, update results, redraws) and a fleet view ranked by what needs attention.
+- [ ] **TEL-02**: Every telemetry field the frames send is read in a view or export, or left out by a recorded choice.
+- [ ] **TEL-03**: The owner exports the telemetry summary and the feedback (CSV or JSON) from the Console, without SSH.
+- [ ] **FBK-01**: A tester sends feedback from the personal app in a few taps (rating, free text, optional photo), in English and French, with the frame's state attached automatically.
+- [ ] **FBK-02**: The administrator sees feedback per frame and as a list in the Console and marks it read or done.
+- [ ] **FBK-03**: Feedback and the new views are described on `/frame-data` and in `COMPLIANCE.md` (what, how long, who sees it), and the owner's legal reading of telemetry and feedback about other households is recorded before the first beta frame leaves home.
+
+### Global audit before delivery (owner request of 2026-12-16)
+
+- [ ] **AUD-01**: One audit register covers UX, UI, security, code quality and tidiness, architecture and docs, and firmware; each finding is fixed or kept with the owner's decision, and no critical or high finding stays open.
+- [ ] **AUD-02**: UX and UI are audited on the deployed site along the tester's real journey, phone and desktop, English and French, light and dark.
+- [ ] **AUD-03**: Security re-checks the Phase 66 areas against everything added since (Wi-Fi setup, wizard, frame preparation, calibration, reactive cadence, feedback, exports).
+- [ ] **AUD-04**: The code part ends with the CI gates green and tightened where possible, dead code removed, and a closing note on what goes to v1.4 or v1.5.
+
 ## v2 Requirements
 
 Deferred; tracked but not in the current roadmap.
@@ -191,12 +207,22 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CHK-03 | Phase 83 | Pending |
 | CHK-04 | Phase 83 | Pending |
 | CHK-05 | Phase 83 | Pending |
+| TEL-01 | Phase 84 | Pending |
+| TEL-02 | Phase 84 | Pending |
+| TEL-03 | Phase 84 | Pending |
+| FBK-01 | Phase 84 | Pending |
+| FBK-02 | Phase 84 | Pending |
+| FBK-03 | Phase 84 | Pending |
+| AUD-01 | Phase 85 | Pending |
+| AUD-02 | Phase 85 | Pending |
+| AUD-03 | Phase 85 | Pending |
+| AUD-04 | Phase 85 | Pending |
 
 **Coverage:**
-- v1.3 requirements: 57 total (BAT-04 to BAT-06 moved to v1.5 on 2026-12-16)
-- Mapped to phases: 57
+- v1.3 requirements: 67 total (BAT-04 to BAT-06 moved to v1.5 on 2026-12-16; TEL, FBK and AUD added the same day)
+- Mapped to phases: 67
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-12-10 after planning Phase 74.1 (TOOL-09, TOOL-10 and TOOL-11 registered)*
+*Last updated: 2026-12-16 after adding Phases 84 and 85 (TEL-01 to TEL-03, FBK-01 to FBK-03, AUD-01 to AUD-04)*
