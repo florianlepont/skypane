@@ -90,7 +90,7 @@ int main(int argc, char **argv)
 
     fp_setup_hint_render(b, FP_SETUP_LANG_EN, NULL, NULL);
     assert(memcmp(a, b, FP_FAULT_SCREEN_BYTES) != 0);
-    fp_fault_screen_render(b, NULL);
+    fp_fault_screen_render(b, NULL, NULL);
     assert(memcmp(a, b, FP_FAULT_SCREEN_BYTES) != 0);
 
     if (argc == 3 && strcmp(argv[1], "--dump") == 0) {

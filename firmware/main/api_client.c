@@ -166,6 +166,10 @@ static esp_err_t session_client(const char *url, esp_http_client_method_t method
             .crt_bundle_attach = esp_crt_bundle_attach,
             .timeout_ms = timeout_ms,
             .event_handler = session_event_handler,
+            /* The request headers (bearer token, X-Diag, X-Wake-Stats and
+             * the rest) outgrow the 512-byte default; below this the client
+             * logs "Buffer length is small" and splits the write. */
+            .buffer_size_tx = 1024,
         };
         if (https) {
             s_tls = esp_transport_ssl_init();

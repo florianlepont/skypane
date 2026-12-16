@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "panel_geometry.h"
+#include "setup_window.h"
 
 /* The hold screens fill the whole selected panel: 1200x1600 (960,000 bytes)
  * or 800x480 (192,000 bytes), chosen at compile time by panel_geometry.h. */
@@ -45,8 +46,11 @@ typedef void (*fp_fault_screen_tick_fn)(void);
  * in the high nibble, White = 0x1 for the ink, Red = 0x3 for the field).
  * Fully overwrites every byte - deterministic, so two
  * renders into two differently-pre-filled buffers are byte-identical.
- * `tick` is called (if non-NULL) roughly every 64 rows. */
-void fp_fault_screen_render(uint8_t *buf, fp_fault_screen_tick_fn tick);
+ * `tick` is called (if non-NULL) roughly every 64 rows. The screen is
+ * then shrunk into `window` (the frame's visible area behind its mat,
+ * fp_setup_window_fit()); NULL keeps the whole panel. */
+void fp_fault_screen_render(uint8_t *buf, const fp_setup_window_t *window,
+                            fp_fault_screen_tick_fn tick);
 
 /* True only when this wake's failed step is one of the allow-listed
  * comm/data tokens (wifi, http, status, json, secret, config,
