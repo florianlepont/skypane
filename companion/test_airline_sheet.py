@@ -13,6 +13,7 @@ import urllib.parse
 import companion.prefs as prefs
 import companion.test_companion_app_helpers as cah
 import companion.test_status_pages_helpers as shp
+import companion.test_view_pages_helpers as vp
 from companion.pages import airline_sheet, airlines_page
 from companion_app_server import http_request, login, with_csrf, with_csrf_part
 from server.plane import illustrations, manual_resolutions, name_overrides
@@ -310,11 +311,12 @@ def test_flights_and_home_show_stored_flights_under_the_new_name_and_reset_resto
 
     from server import history_db
     server = make_app_server(fake_providers=True)
-    with history_db.open_db(server.frame_dir) as conn:
-        history_db.record_runway_event(
-            conn, ts="2026-01-01T10:00:00+00:00", hex="abc", callsign="AFR123", aircraft_type="A320",
-            confirmed_state="departing", corroborated=True, route_source="fresh_hit",
-            airline="Air France", origin="ORY", destination="NCE", tracked_runway="3")
+    # Home lists only the flights the frame drew, so the flight has its archived render.
+    vp.seed_shown_runway_events(server.frame_dir, [{
+        "ts": "2026-01-01T10:00:00+00:00", "hex": "abc", "callsign": "AFR123",
+        "aircraft_type": "A320", "confirmed_state": "departing", "corroborated": True,
+        "route_source": "fresh_hit", "airline": "Air France", "origin": "ORY",
+        "destination": "NCE", "tracked_runway": "3"}])
 
     session = login(server)
 

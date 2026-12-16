@@ -182,13 +182,13 @@ def test_home_attention_row_is_reserved_for_actionable_state(tmp_path):
 def test_home_flight_times_are_plain_text_and_the_detected_age_updates_in_place(tmp_path):
     """the flight card carries the detection age as a live relative time and the strip tile's
     caption is plain text, with no monospace class on either (B18)"""
-    with history_db.open_db(tmp_path) as conn:
-        history_db.record_runway_event(
-            conn, ts="2026-08-27T11:35:00+00:00", hex="3c6444", callsign="AFR1380",
-            airline="Air France", origin="ORY", destination="TLS",
-            confirmed_state="departing")
+    ts = "2026-08-27T11:35:00+00:00"
+    vp.seed_shown_runway_events(tmp_path, [{
+        "ts": ts, "hex": "3c6444", "callsign": "AFR1380", "airline": "Air France",
+        "origin": "ORY", "destination": "TLS", "confirmed_state": "departing"}])
     ctx = {
-        "state_dir": str(tmp_path), "now": "2026-08-27T12:00:00+00:00", "gallery_entries": [],
+        "state_dir": str(tmp_path), "now": "2026-08-27T12:00:00+00:00",
+        "gallery_entries": [vp.flight_card_gallery_name(ts)],
         "health_state": {}, "device_config": {},
     }
     doc = parse_html(home_page.render(ctx))

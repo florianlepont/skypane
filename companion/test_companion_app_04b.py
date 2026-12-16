@@ -20,6 +20,7 @@ other check here only reads (or writes a local fixture file directly
 into the shared server's own state dir, never through a mutating HTTP
 POST) and shares one module-scoped, already-logged-in server.
 """
+from datetime import datetime, timedelta, timezone
 import os
 import re
 import urllib.parse
@@ -28,6 +29,7 @@ import pytest
 
 import companion.layout as layout
 import companion.test_companion_app_helpers as cah
+import companion.test_view_pages_helpers as vp
 from companion import auth
 from companion import theme_preview
 from companion_app_server import http_request, login, with_csrf, with_csrf_part
@@ -841,15 +843,17 @@ def test_home_recent_flights_caption_names_a_direction_only_when_known(make_app_
     (no direction part and no leading separator) for any other stored state or none at all"""
     server = make_app_server(fake_providers=True)
     session_cookie = login(server)
-    with history_db.open_db(server.frame_dir) as conn:
-        for callsign, state, destination in (
-                ("AFR1001", "departing", "TLS"),
-                ("AFR1002", "arriving", "NCE"),
-                ("AFR1003", "confirmed", "LYS"),
-                ("AFR1004", None, "BOD")):
-            history_db.record_runway_event(
-                conn, hex=callsign.lower(), callsign=callsign, confirmed_state=state,
-                airline="Air France", origin="ORY", destination=destination)
+    # Home lists only the flights the frame drew, so each one has its archived render.
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    vp.seed_shown_runway_events(server.frame_dir, [
+        {"ts": (now - timedelta(minutes=index)).isoformat(), "hex": callsign.lower(),
+         "callsign": callsign, "confirmed_state": state, "airline": "Air France",
+         "origin": "ORY", "destination": destination}
+        for index, (callsign, state, destination) in enumerate((
+            ("AFR1001", "departing", "TLS"),
+            ("AFR1002", "arriving", "NCE"),
+            ("AFR1003", "confirmed", "LYS"),
+            ("AFR1004", None, "BOD")))])
 
     status, _headers, body = http_request(server.url("/"), cookie=session_cookie)
     assert status == 200, "expected 200 for GET /, got %d" % status

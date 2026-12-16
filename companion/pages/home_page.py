@@ -33,9 +33,10 @@ from server.plane import name_overrides
 PAGE_TITLE = i18n.msg("nav.home", "Home")
 
 RECENT_FLIGHTS_LIMIT = 5
-# Rows read before de-duplication, so five distinct flights still show
-# when a pass was stored more than once.
-RECENT_FLIGHTS_FETCH = RECENT_FLIGHTS_LIMIT * 3
+# Rows read before de-duplication and before the flights the frame never
+# showed are left out, so five shown flights are still found when several
+# aircraft passed while one picture stayed up.
+RECENT_FLIGHTS_FETCH = 60
 ACTION_NEEDED_TEXT = i18n.msg("home.action_needed", "Something needs attention")
 QUICK_QUIET_HOURS_WINDOW_ACTION = "/quick/quiet-hours/window"
 STATE_QUIET_TEXT = i18n.msg("home.state_title_quiet_hours", "Quiet hours")
@@ -76,6 +77,16 @@ def _quiet_windows(cfg):
     return [(start / 60.0, end / 60.0)]
 
 
+def _shown_rows(rows, gallery_entries):
+    """The first `RECENT_FLIGHTS_LIMIT` of `rows` that have an archived
+    render: the flights the frame drew. A flight detected while another
+    picture stayed up, or whose render the gallery pruned, is left out of
+    Home (Flights still lists it), so the card's text and every tile match
+    a picture the frame showed."""
+    shown = [row for row in rows if home_recent_strip.picture_name(row, gallery_entries)]
+    return shown[:RECENT_FLIGHTS_LIMIT]
+
+
 def _read_history(ctx, names):
     """One `history_db` scope for the whole page: the recent rows (repeated
     passes folded), the three statistics reads and the latest battery
@@ -85,10 +96,10 @@ def _read_history(ctx, names):
 
     def read(conn):
         return SimpleNamespace(
-            rows=flight_card.fold_repeated_passes(
-                history_db.recent_runway_events(
-                    conn, limit=RECENT_FLIGHTS_FETCH, airline_names=names),
-                RECENT_FLIGHTS_LIMIT),
+            rows=_shown_rows(
+                flight_card.fold_repeated_passes(history_db.recent_runway_events(
+                    conn, limit=RECENT_FLIGHTS_FETCH, airline_names=names)),
+                ctx.gallery_entries or []),
             timeline=history_db.home_day_timeline(conn, zone, ctx.now),
             week=history_db.home_week_totals(conn, zone, ctx.now),
             highlights=history_db.home_airline_highlights(

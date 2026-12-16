@@ -12,8 +12,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from skypane_default_frame import frame_dir
+import companion.test_view_pages_helpers as vp
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_PHONE, _login, _no_js_page, seed_state_dir,
+    SEED_BASE_TS, VIEWPORT_PHONE, _login, _no_js_page, seed_state_dir,
 )
 from server import device_config, history_db
 
@@ -58,6 +59,12 @@ def _seed_checkin(minutes_ago):
     def seed(state_dir):
         frame = frame_dir(state_dir)
         seed_state_dir(state_dir)
+        # Home lists only the flights the frame drew: archive a render with the five newest
+        # seeded flights so the strip starts full.
+        step = timedelta(hours=17) / 36
+        vp.seed_gallery(frame, [
+            vp.flight_card_gallery_name((SEED_BASE_TS + step * index).isoformat())
+            for index in range(31, 36)])
         device_config.save_device_config(
             frame, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=300)
         stamp = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
@@ -265,12 +272,13 @@ def test_reduced_motion_shows_an_overdue_refresh_without_any_pulse(new_context, 
 
 
 def _record_a_detection(state_dir, callsign, hex_value, stamp):
-    with history_db.open_db(state_dir) as conn:
-        history_db.record_runway_event(
-            conn, ts=stamp, hex=hex_value, callsign=callsign, aircraft_type="A320",
-            confirmed_state="confirmed", corroborated=True, route_source="adsb",
-            airline="Air France", origin="LFPO", destination="LFPG",
-            tracked_runway=device_config.RUNWAY_IDS[0])
+    """A flight the frame drew: its row names the render archived with it, as Home lists only
+    those."""
+    vp.seed_shown_runway_events(state_dir, [{
+        "ts": stamp, "hex": hex_value, "callsign": callsign, "aircraft_type": "A320",
+        "confirmed_state": "confirmed", "corroborated": True, "route_source": "adsb",
+        "airline": "Air France", "origin": "LFPO", "destination": "LFPG",
+        "tracked_runway": device_config.RUNWAY_IDS[0]}])
 
 
 _ROW_BOXES = """() => [...document.querySelectorAll('%s')].map(el => {

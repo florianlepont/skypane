@@ -24,6 +24,16 @@ def seed_runway_events(state_dir, events):
             history_db.record_runway_event(conn, **fields)
 
 
+def seed_shown_runway_events(state_dir, events):
+    """`seed_runway_events()` for flights the frame drew: each event stores
+    the name of an archived render written ten seconds before it (see
+    `flight_card_gallery_name`), as Home lists only those flights."""
+    events = [dict(fields, gallery_name=flight_card_gallery_name(fields["ts"]))
+              for fields in events]
+    seed_runway_events(state_dir, events)
+    seed_gallery(state_dir, [fields["gallery_name"] for fields in events])
+
+
 # A Flights fixture covering every phone-card variant: a resolved airline
 # with artwork, one with no artwork file, an unresolved airline, an
 # arrival, and a long operator name with no route, over two Paris days.
@@ -73,9 +83,10 @@ HOME_DUPLICATE_TS = "2026-09-03T20:54:30+00:00"
 
 
 def seed_home_tile_variety(state_dir):
-    """`FLIGHT_CARD_FLIGHTS` (no gallery) plus the duplicate of its first
-    flight at `HOME_DUPLICATE_TS`."""
-    seed_flight_card_variety(state_dir, with_gallery=False)
+    """`FLIGHT_CARD_FLIGHTS` with one archived render each (Home lists only
+    the flights the frame drew) plus the duplicate of its first flight at
+    `HOME_DUPLICATE_TS`."""
+    seed_flight_card_variety(state_dir)
     callsign, airline, origin, destination, state, _ = FLIGHT_CARD_FLIGHTS[0]
     seed_runway_events(state_dir, [{
         "ts": HOME_DUPLICATE_TS, "hex": "4b%04x" % 0, "callsign": callsign,
