@@ -14,8 +14,10 @@ from skypane_two_device_fleet import seed_two_device_fleet
 __test__ = False
 
 SIM_ENV = {"SKYPANE_SIM_HARDWARE": "1"}
-# Written by the test harness or by SQLite itself, never by application code.
-_IGNORED_NAMES = ("app.stdout.log",)
+# Written by the test harness or by SQLite itself, never by application code,
+# and the frame's reactive-window arming (server/fast_checkins.py), which a
+# visit or an action writes on purpose: it holds no setting or data.
+_IGNORED_NAMES = ("app.stdout.log", "fast_checkins.json")
 _IGNORED_PREFIXES = ("fake-providers.json",)
 _IGNORED_SUFFIXES = ("-wal", "-shm")
 _DEVICES_DIRNAME = "devices"
