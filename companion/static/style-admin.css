@@ -3176,7 +3176,7 @@ a.row-action {
 
 .wifi-progress__step--done .wifi-progress__dot {
   background: var(--color-status-ok);
-  color: #FFFFFF;
+  color: var(--color-on-accent);
 }
 
 .wifi-progress__step--now {
