@@ -82,6 +82,25 @@ int fp_wifi_channel(void);
  * before-sleep guarantee true, and matters directly for battery life. */
 void fp_wifi_stop(void);
 
+/* A trial join used by the first-setup pages while the setup access point
+ * stays up: the radio must already run in APSTA mode (wifi_setup.c). It
+ * joins ssid with pass and the usual retries on channel (0 scans every
+ * channel, which moves the access point too), without touching the
+ * networks the frame keeps; the password is copied into the driver only.
+ * fp_wifi_trial_state() then reads the outcome, and fp_wifi_last_reason()
+ * the reason of a failure. fp_wifi_trial_abandon() gives up a join still
+ * running. */
+typedef enum {
+    FP_WIFI_TRIAL_TRYING = 0,
+    FP_WIFI_TRIAL_JOINED, /* an IP address is up */
+    FP_WIFI_TRIAL_FAILED,
+} fp_wifi_trial_t;
+
+esp_err_t fp_wifi_trial_start(const char *ssid, const char *pass,
+                               uint8_t channel);
+fp_wifi_trial_t fp_wifi_trial_state(void);
+void fp_wifi_trial_abandon(void);
+
 /* One blocking scan for the first-start self-test: how many access points
  * were seen and the strongest signal in dBm. The radio starts with no
  * network configured, nothing is joined, and no network name or password is

@@ -55,13 +55,16 @@ TWO_ITEMS = ["enrol_secret", "api_base"]
 THREE_ITEMS = ["enrol_secret", "api_base", "selftest_req"]
 CLAIM_ITEMS = ["enrol_secret", "api_base", "claim"]
 CLAIM_REQUEST_ITEMS = ["enrol_secret", "api_base", "claim", "selftest_req"]
+COMPANION_REQUEST_ITEMS = [
+    "enrol_secret", "api_base", "claim", "companion", "selftest_req"]
 
 
 def test_a_vector_holds_the_secret_and_the_address_and_no_network_key():
     for case in _cases()["cases"]:
         expected = [key for key, _value in case["items"]]
         assert expected in (
-            TWO_ITEMS, THREE_ITEMS, CLAIM_ITEMS, CLAIM_REQUEST_ITEMS), case["name"]
+            TWO_ITEMS, THREE_ITEMS, CLAIM_ITEMS, CLAIM_REQUEST_ITEMS,
+            COMPANION_REQUEST_ITEMS), case["name"]
         keys = [item.key for item in nvs_decode.decode(_vector(case["name"]))]
         assert keys == expected, case["name"]
 
@@ -81,12 +84,26 @@ def test_the_claim_vectors_carry_a_26_character_base32_token_before_the_request(
     claimed = [case for case in _cases()["cases"]
                if [key for key, _value in case["items"]][:3] == CLAIM_ITEMS]
     assert [case["name"] for case in claimed] == [
-        "typical_claim", "typical_claim_selftest", "len127_claim_selftest"]
+        "typical_claim", "typical_claim_selftest", "len127_claim_selftest",
+        "typical_claim_companion_selftest", "long_companion_selftest"]
     for case in claimed:
         items = nvs_decode.decode(_vector(case["name"]))
         assert items[2].key == "claim"
         assert len(items[2].value) == 26
         assert set(items[2].value) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+
+
+def test_the_companion_vectors_carry_an_https_origin_after_the_claim():
+    with_origin = [case for case in _cases()["cases"]
+                   if [key for key, _value in case["items"]] == COMPANION_REQUEST_ITEMS]
+    assert [case["name"] for case in with_origin] == [
+        "typical_claim_companion_selftest", "long_companion_selftest"]
+    for case in with_origin:
+        items = nvs_decode.decode(_vector(case["name"]))
+        assert items[3].key == "companion"
+        assert items[3].value.startswith("https://")
+        assert len(items[3].value) <= 96
+        assert items[4].value == "1"
 
 
 def test_the_reader_refuses_a_vector_with_a_flipped_byte():

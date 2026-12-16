@@ -7,4 +7,5 @@ idf_component_register(
               "tcp_transport" "esp_https_ota" "app_update" "esp_partition" "esp_pm"
               "esp_http_server" "bootloader_support"
               "esp_driver_usb_serial_jtag"
+    EMBED_FILES "portal_a320.webp" "portal_panel.webp"
 )

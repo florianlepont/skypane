@@ -318,6 +318,32 @@ Files in `firmware/` that are not vendored from upstream at all:
   window. A saved network is staged through `wifi_overlay.c`, the done
   page gets 5 s to load, then everything stops and the passphrase is
   zeroed. No SSID or password is logged.
+- `main/wizard_portal.h` / `main/wizard_portal.c` / `main/wizard_page.h` —
+  new files of this project: the pages a frame prepared for the
+  getting-started wizard serves on its access point before it has a
+  network (Bienvenue, Votre Wi-Fi, Mot de passe, then the trial join's
+  page: Connexion du cadre…, Le cadre est connecté with Continuer, or
+  Mot de passe refusé with Réessayer), the `/status` answer and the
+  Continuer link (companion origin + `/welcome?t=` + claim token), pure
+  and tested on the host (`tests/test_wizard_portal.c`). The token is
+  written into that one link only. `wifi_setup.c` runs the trial join
+  with the access point kept up (`fp_wifi_trial_*` in `wifi.c`).
+- `main/portal_a320.webp` / `main/portal_panel.webp` — pictures of those
+  pages, embedded with `EMBED_FILES`. `portal_a320.webp` is
+  `server/assets/icons/illustrations/air-france.png` (provenance in that
+  folder's `VENDOR.md`) scaled to 660 px wide, WebP quality 75;
+  `portal_panel.webp` is the server's own "POURSUIVEZ SUR VOTRE
+  TÉLÉPHONE" panel screen (`server/plane/render/giant/continue_screen.py`,
+  1200x1600, French, without its QR code) scaled to 260x347, WebP
+  quality 80.
+- `main/welcome.h` / `main/welcome.c` / `main/welcome_gate.h` /
+  `main/welcome_gate.c` / `main/welcome_screen.h` / `main/welcome_screen.c`
+  and the `main/welcome_*_mask*.h` headers — new files of this project:
+  the welcome screen a frame prepared for the wizard draws once, on its
+  first power-on with no network (casing back, switch circled, one line,
+  no QR code), then sleeps with no timer; the `welcome_shown` flag in the
+  default NVS partition keeps it to once (`tests/test_welcome_gate.c`,
+  `tests/test_welcome_screen.c`, `tests/check_welcome_order.sh`).
 - `main/setup_hint.h` / `main/setup_hint.c` — new files of this project:
   the screen left after a setup window closed with nothing saved (the
   Wi-Fi mark, "hold A, B or C on the back for 3 seconds" in the frame's

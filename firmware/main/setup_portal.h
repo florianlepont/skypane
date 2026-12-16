@@ -29,6 +29,12 @@ typedef enum {
     FP_PORTAL_OTHER,    /* GET /other: a network typed by name */
     FP_PORTAL_SAVE,     /* POST /save */
     FP_PORTAL_DONE,     /* GET /done?s=<ssid> */
+    FP_PORTAL_WIFI,     /* GET /wifi: the network list of a first setup */
+    FP_PORTAL_JOIN,     /* GET /join?s=<ssid>: the trial join's page */
+    FP_PORTAL_STATUS,   /* GET /status: the trial join's state, JSON */
+    FP_PORTAL_BYE,      /* POST /bye: the phone leaves for the wizard */
+    FP_PORTAL_PLANE,    /* GET /a320.webp */
+    FP_PORTAL_PANEL,    /* GET /panel.webp */
     FP_PORTAL_REDIRECT, /* anything else, the phones' probe paths included:
                          * 302 to the page, which is what makes a phone
                          * show it as a sign-in page */
@@ -101,3 +107,20 @@ const char *fp_portal_signal_words(fp_portal_lang_t lang, int rssi);
 
 /* Appends s percent-encoded for a query value. */
 void fp_portal_put_urlenc(fp_portal_buf_t *b, const char *s);
+
+/* Appends s as it is, or HTML-escaped (&, <, >, " and '). */
+void fp_portal_put(fp_portal_buf_t *b, const char *s);
+void fp_portal_put_esc(fp_portal_buf_t *b, const char *s);
+
+/* The page's start (doctype, head with the stylesheet plus extra_css,
+ * extra_head inside the head, brand line) and its end, with the
+ * show-password script when script is true. extra_css and extra_head are
+ * fixed text, never request data; either may be NULL. */
+void fp_portal_page_head(fp_portal_buf_t *b, fp_portal_lang_t lang,
+                         const char *title, const char *extra_css,
+                         const char *extra_head);
+void fp_portal_page_tail(fp_portal_buf_t *b, bool script);
+
+/* True when the scan's entry i gets a row on a list page: a valid name
+ * not already listed by a stronger entry. */
+bool fp_portal_row_shown(const fp_portal_net_t *nets, size_t i);

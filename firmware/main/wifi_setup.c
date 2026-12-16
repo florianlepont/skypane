@@ -27,6 +27,7 @@
 
 #include "diag_state.h"
 #include "dns_server.h"
+#include "enrol_secret.h"
 #include "fault_screen.h"
 #include "nvs_schema.h"
 #include "nvs_util.h"
@@ -40,6 +41,7 @@
 #include "wake_guard.h"
 #include "wifi.h"
 #include "wifi_overlay.h"
+#include "wizard_portal.h"
 
 static const char *TAG = "fp_setup";
 
@@ -54,6 +56,12 @@ static const char *TAG = "fp_setup";
  * the access point goes, or the phone shows a connection error instead. */
 #define SAVED_LINGER_US (5 * 1000000LL)
 #define LOOP_TICK_MS    250
+/* First setup: the longest a trial join may take, and how long the frame
+ * keeps its access point after the join for Le cadre est connecté to be
+ * read and Continuer tapped, or after that tap for the answer to leave. */
+#define TRIAL_MAX_US    (30 * 1000000LL)
+#define JOINED_KEEP_US  (180 * 1000000LL)
+#define BYE_LINGER_US   (2 * 1000000LL)
 /* Open connections the setup page serves at once. The web server keeps
  * three sockets of its own on top, and the wildcard DNS one more; the sum
  * stays under CONFIG_LWIP_MAX_SOCKETS so a phone that opens many
@@ -75,7 +83,26 @@ typedef struct {
     char body[BODY_CAP];
     volatile bool saved;
     volatile int64_t saved_at_us;
+    /* First setup (wizard_portal.h): the pages, the trial join and the
+     * Continuer link. trial_pass holds the typed password from the save
+     * until the main task hands it to the driver, then is zeroed. */
+    bool wizard;
+    char continue_url[FP_WIZARD_URL_CAP];
+    char trial_ssid[33];
+    char trial_pass[65];
+    volatile bool trial_pending;
+    volatile fp_wizard_join_t join;
+    int64_t trial_started_us;
+    int64_t joined_at_us;
+    volatile bool bye;
+    volatile int64_t bye_at_us;
 } session_t;
+
+/* The pictures of the first-setup pages, embedded by CMakeLists.txt. */
+extern const uint8_t portal_a320_start[] asm("_binary_portal_a320_webp_start");
+extern const uint8_t portal_a320_end[] asm("_binary_portal_a320_webp_end");
+extern const uint8_t portal_panel_start[] asm("_binary_portal_panel_webp_start");
+extern const uint8_t portal_panel_end[] asm("_binary_portal_panel_webp_end");
 
 static void wipe(void *p, size_t n)
 {
@@ -310,10 +337,86 @@ static void log_path(const char *method, const char *uri)
     ESP_LOGI(TAG, "setup %s %.*s", method, (int)(n > 64 ? 64 : n), uri);
 }
 
+static esp_err_t send_picture(httpd_req_t *req, const uint8_t *start,
+                               const uint8_t *end)
+{
+    httpd_resp_set_type(req, "image/webp");
+    httpd_resp_set_hdr(req, "Cache-Control", "max-age=3600");
+    return httpd_resp_send(req, (const char *)start, end - start);
+}
+
+static esp_err_t send_status(httpd_req_t *req, session_t *ses)
+{
+    fp_portal_buf_t b;
+    fp_portal_buf_init(&b, ses->page, sizeof(ses->page));
+    fp_wizard_status_json(&b, ses->join);
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, b.p, (ssize_t)b.len);
+}
+
+/* The join page shows the network being tried; before any save there is
+ * nothing to show and the list comes back. */
+static esp_err_t wizard_join_page(httpd_req_t *req, session_t *ses,
+                                  fp_portal_buf_t *b)
+{
+    fp_wizard_join_t join = ses->join;
+    if (join == FP_WIZARD_JOIN_NONE) {
+        return send_redirect(req, "/wifi");
+    }
+    fp_wizard_page_join(b, req_lang(req), ses->trial_ssid, join,
+                        ses->continue_url);
+    return send_page(req, b);
+}
+
+/* GET on a first setup: the wizard's pages over the same routes. */
+static esp_err_t wizard_get(httpd_req_t *req, session_t *ses)
+{
+    fp_portal_lang_t lang = req_lang(req);
+    fp_portal_buf_t b;
+    fp_portal_buf_init(&b, ses->page, sizeof(ses->page));
+    const char *q = fp_portal_query(req->uri);
+    char ssid[33] = "";
+    char o[2] = "";
+    switch (fp_portal_route("GET", req->uri)) {
+    case FP_PORTAL_LIST:
+        fp_wizard_page_welcome(&b, lang);
+        break;
+    case FP_PORTAL_WIFI:
+        fp_wizard_page_wifi(&b, lang, ses->nets, ses->n_nets);
+        break;
+    case FP_PORTAL_NETWORK:
+        if (!fp_portal_param(q, strlen(q), "s", ssid, sizeof(ssid))) {
+            return send_redirect(req, "/wifi");
+        }
+        fp_portal_param(q, strlen(q), "o", o, sizeof(o));
+        fp_wizard_page_password(&b, lang, ssid, o[0] == '1', 0);
+        break;
+    case FP_PORTAL_OTHER:
+        fp_wizard_page_other(&b, lang, 0);
+        break;
+    case FP_PORTAL_JOIN:
+    case FP_PORTAL_DONE:
+        return wizard_join_page(req, ses, &b);
+    case FP_PORTAL_STATUS:
+        return send_status(req, ses);
+    case FP_PORTAL_PLANE:
+        return send_picture(req, portal_a320_start, portal_a320_end);
+    case FP_PORTAL_PANEL:
+        return send_picture(req, portal_panel_start, portal_panel_end);
+    default:
+        return send_redirect(req, PORTAL_URL);
+    }
+    return send_page(req, &b);
+}
+
 static esp_err_t on_get(httpd_req_t *req)
 {
     session_t *ses = req->user_ctx;
     log_path("GET", req->uri);
+    if (ses->wizard) {
+        return wizard_get(req, ses);
+    }
     fp_portal_lang_t lang = req_lang(req);
     fp_portal_buf_t b;
     fp_portal_buf_init(&b, ses->page, sizeof(ses->page));
@@ -334,6 +437,9 @@ static esp_err_t on_get(httpd_req_t *req)
     }
     case FP_PORTAL_OTHER:
         fp_portal_page_other(&b, lang, 0);
+        break;
+    case FP_PORTAL_WIFI:
+        fp_portal_page_list(&b, lang, ses->nets, ses->n_nets);
         break;
     case FP_PORTAL_DONE:
         fp_portal_param(q, strlen(q), "s", ssid, sizeof(ssid));
@@ -374,17 +480,55 @@ static esp_err_t answer_bad_save(httpd_req_t *req, session_t *ses,
     fp_portal_buf_t b;
     fp_portal_buf_init(&b, ses->page, sizeof(ses->page));
     bool open = false;
-    if (res == FP_PORTAL_SAVE_BAD_PASS && scanned_open(ses, ssid, &open)) {
+    bool scanned =
+        res == FP_PORTAL_SAVE_BAD_PASS && scanned_open(ses, ssid, &open);
+    if (scanned && ses->wizard) {
+        fp_wizard_page_password(&b, req_lang(req), ssid, open, (int)res);
+    } else if (scanned) {
         fp_portal_page_network(&b, req_lang(req), ssid, open, (int)res);
+    } else if (ses->wizard) {
+        fp_wizard_page_other(&b, req_lang(req), (int)res);
     } else {
         fp_portal_page_other(&b, req_lang(req), (int)res);
     }
     return send_page(req, &b);
 }
 
+/* 303 to path followed by ssid percent-encoded. */
+static esp_err_t send_see_other(httpd_req_t *req, const char *path,
+                                const char *ssid)
+{
+    fp_portal_buf_t loc;
+    char where[16 + 3 * 32 + 1];
+    fp_portal_buf_init(&loc, where, sizeof(where));
+    fp_portal_put_urlenc(&loc, ssid);
+    char location[sizeof(where) + 8];
+    snprintf(location, sizeof(location), "%s%s", path, where);
+    httpd_resp_set_status(req, "303 See Other");
+    httpd_resp_set_hdr(req, "Location", location);
+    return httpd_resp_send(req, NULL, 0);
+}
+
+/* First setup: the main task tries the staged network while the access
+ * point stays up (serve_wizard); the page follows it on /join. A save
+ * that arrives while a join runs only goes back to that page. */
+static esp_err_t start_trial(httpd_req_t *req, session_t *ses,
+                             const char *ssid, const char *pass)
+{
+    strlcpy(ses->trial_ssid, ssid, sizeof(ses->trial_ssid));
+    strlcpy(ses->trial_pass, pass, sizeof(ses->trial_pass));
+    ses->join = FP_WIZARD_JOIN_TRYING;
+    ses->trial_pending = true;
+    ESP_LOGI(TAG, "setup trial join requested");
+    return send_see_other(req, "/join?s=", ssid);
+}
+
 static esp_err_t on_save(httpd_req_t *req)
 {
     session_t *ses = req->user_ctx;
+    if (ses->wizard && ses->join == FP_WIZARD_JOIN_TRYING) {
+        return send_see_other(req, "/join?s=", ses->trial_ssid);
+    }
     char ssid[33] = "";
     char pass[65] = "";
     char picked[33] = ""; /* read_save empties ssid on a refusal */
@@ -399,23 +543,36 @@ static esp_err_t on_save(httpd_req_t *req)
         return answer_bad_save(req, ses, picked, res);
     }
     esp_err_t err = fp_wifi_overlay_stage(ssid, pass);
+    if (err == ESP_OK && ses->wizard) {
+        err = start_trial(req, ses, ssid, pass);
+        wipe(pass, sizeof(pass));
+        return err;
+    }
     wipe(pass, sizeof(pass));
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "setup save failed err=%s", esp_err_to_name(err));
         httpd_resp_set_status(req, "500 Internal Server Error");
         return httpd_resp_send(req, NULL, 0);
     }
-    fp_portal_buf_t loc;
-    char where[16 + 3 * 32 + 1];
-    fp_portal_buf_init(&loc, where, sizeof(where));
-    fp_portal_put_urlenc(&loc, ssid);
-    char location[sizeof(where) + 8];
-    snprintf(location, sizeof(location), "/done?s=%s", where);
     ses->saved_at_us = esp_timer_get_time();
     ses->saved = true;
     ESP_LOGI(TAG, "setup network saved");
-    httpd_resp_set_status(req, "303 See Other");
-    httpd_resp_set_hdr(req, "Location", location);
+    return send_see_other(req, "/done?s=", ssid);
+}
+
+/* Continuer was tapped: the access point closes shortly after, so the
+ * phone returns to its usual network and the wizard's link opens on the
+ * Internet. Only once the frame has joined. */
+static esp_err_t on_bye(httpd_req_t *req)
+{
+    session_t *ses = req->user_ctx;
+    log_path("POST", req->uri);
+    if (ses->wizard && ses->join == FP_WIZARD_JOIN_JOINED && !ses->bye) {
+        ses->bye_at_us = esp_timer_get_time();
+        ses->bye = true;
+    }
+    httpd_resp_set_status(req, "204 No Content");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_send(req, NULL, 0);
 }
 
@@ -433,10 +590,15 @@ static httpd_handle_t start_http(session_t *ses)
         .uri = "/save", .method = HTTP_POST, .handler = on_save,
         .user_ctx = ses,
     };
+    const httpd_uri_t bye = {
+        .uri = "/bye", .method = HTTP_POST, .handler = on_bye,
+        .user_ctx = ses,
+    };
     const httpd_uri_t any = {
         .uri = "/*", .method = HTTP_GET, .handler = on_get, .user_ctx = ses,
     };
     if (httpd_register_uri_handler(h, &save) != ESP_OK ||
+        httpd_register_uri_handler(h, &bye) != ESP_OK ||
         httpd_register_uri_handler(h, &any) != ESP_OK) {
         httpd_stop(h);
         return NULL;
@@ -460,6 +622,90 @@ static fp_setup_result_t serve_window(session_t *ses, uint32_t window_s)
     return ses->saved ? FP_SETUP_SAVED : FP_SETUP_TIMED_OUT;
 }
 
+/* The channel the scan saw ssid on, 0 when it was not seen (a network
+ * typed by name). Joining on a known channel spares the access point the
+ * hops of a full scan while the phone is connected to it. */
+static uint8_t scanned_channel(const session_t *ses, const char *ssid)
+{
+    for (size_t i = 0; i < ses->n_nets; i++) {
+        uint8_t ch = ses->scan[i].primary;
+        if (strcmp(ses->nets[i].ssid, ssid) == 0 && ch >= 1 && ch <= 13) {
+            return ch;
+        }
+    }
+    return 0;
+}
+
+/* Hands the typed network to the driver and forgets the password. */
+static void begin_trial(session_t *ses)
+{
+    ses->trial_pending = false;
+    esp_err_t err =
+        fp_wifi_trial_start(ses->trial_ssid, ses->trial_pass,
+                            scanned_channel(ses, ses->trial_ssid));
+    wipe(ses->trial_pass, sizeof(ses->trial_pass));
+    ses->trial_started_us = esp_timer_get_time();
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "setup trial join not started err=%s",
+                 esp_err_to_name(err));
+        fp_wifi_overlay_drop();
+        ses->join = FP_WIZARD_JOIN_NOT_FOUND;
+    }
+}
+
+/* Reads the running join. A refused network is forgotten and the frame
+ * stays in setup mode for Réessayer; a joined one stays staged for the
+ * next wake, which proves it with a check-in (wifi_overlay.h). */
+static void follow_trial(session_t *ses)
+{
+    fp_wifi_trial_t st = fp_wifi_trial_state();
+    bool late = esp_timer_get_time() - ses->trial_started_us >= TRIAL_MAX_US;
+    if (st == FP_WIFI_TRIAL_JOINED) {
+        ses->joined_at_us = esp_timer_get_time();
+        ses->join = FP_WIZARD_JOIN_JOINED;
+        ESP_LOGI(TAG, "setup trial join ok");
+    } else if (st == FP_WIFI_TRIAL_FAILED || late) {
+        fp_wifi_trial_abandon();
+        int reason = fp_wifi_last_reason();
+        fp_wifi_overlay_drop();
+        ses->join = fp_wizard_join_from_reason(reason);
+        ESP_LOGW(TAG, "setup trial join failed reason=%d state=%s", reason,
+                 fp_wizard_join_token(ses->join));
+    }
+}
+
+/* First setup: until the frame joined and the phone left (Continuer, or
+ * JOINED_KEEP_US after the join), the window ends, or the wake budget
+ * runs out. Trial joins run here, in the main task, so the page server
+ * keeps answering /status meanwhile. */
+static fp_setup_result_t serve_wizard(session_t *ses, uint32_t window_s)
+{
+    const int64_t end = esp_timer_get_time() + (int64_t)window_s * 1000000LL;
+    while (esp_timer_get_time() < end && !fp_wake_expired()) {
+        int64_t now = esp_timer_get_time();
+        if (ses->trial_pending) {
+            begin_trial(ses);
+        } else if (ses->join == FP_WIZARD_JOIN_TRYING) {
+            follow_trial(ses);
+        } else if (ses->join == FP_WIZARD_JOIN_JOINED &&
+                   ((ses->bye && now - ses->bye_at_us >= BYE_LINGER_US) ||
+                    now - ses->joined_at_us >= JOINED_KEEP_US)) {
+            return FP_SETUP_SAVED;
+        }
+        vTaskDelay(pdMS_TO_TICKS(LOOP_TICK_MS));
+        fp_wake_feed();
+    }
+    wipe(ses->trial_pass, sizeof(ses->trial_pass));
+    if (ses->join == FP_WIZARD_JOIN_JOINED) {
+        return FP_SETUP_SAVED;
+    }
+    /* A join still running when time is up leaves nothing staged. */
+    if (ses->join == FP_WIZARD_JOIN_TRYING) {
+        fp_wifi_overlay_drop();
+    }
+    return FP_SETUP_TIMED_OUT;
+}
+
 static fp_setup_result_t run_ap(session_t *ses, const char *suffix,
                                 const char *pass, uint32_t window_s)
 {
@@ -476,7 +722,8 @@ static fp_setup_result_t run_ap(session_t *ses, const char *suffix,
         http = dns ? start_http(ses) : NULL;
         if (http) {
             fp_wake_feed();
-            res = serve_window(ses, window_s);
+            res = ses->wizard ? serve_wizard(ses, window_s)
+                              : serve_window(ses, window_s);
         }
     }
     if (http) {
@@ -492,6 +739,26 @@ static fp_setup_result_t run_ap(session_t *ses, const char *suffix,
     return res;
 }
 
+/* A first setup: the frame was prepared for the wizard (a claim token
+ * and the companion origin in the secret partition) and has no network
+ * yet. Writes the Continuer link into url. A frame that already has a
+ * network keeps the plain setup pages, as for a change of Wi-Fi. */
+static bool first_setup(char *url, size_t cap)
+{
+    char token[FP_NVS_CLAIM_LEN + 1] = "";
+    char origin[FP_NVS_COMPANION_MAX + 1] = "";
+    bool ok = fp_claim_load(token, sizeof(token)) == ESP_OK &&
+              fp_companion_load(origin, sizeof(origin)) == ESP_OK &&
+              fp_wifi_needs_setup() &&
+              fp_wizard_continue_url(url, cap, origin, token);
+    wipe(token, sizeof(token));
+    if (!ok) {
+        wipe(url, cap);
+    }
+    ESP_LOGI(TAG, "setup pages=%s", ok ? "first" : "plain");
+    return ok;
+}
+
 fp_setup_result_t fp_wifi_setup_run(uint32_t window_s)
 {
     fp_wake_guard_rearm(
@@ -505,6 +772,8 @@ fp_setup_result_t fp_wifi_setup_run(uint32_t window_s)
                                           MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
         res = FP_SETUP_FAILED;
         if (ses) {
+            ses->wizard = first_setup(ses->continue_url,
+                                      sizeof(ses->continue_url));
             res = run_ap(ses, suffix, pass, window_s);
             wipe(ses, sizeof(*ses));
             heap_caps_free(ses);

@@ -560,6 +560,44 @@ void fp_wifi_stop(void)
     }
 }
 
+esp_err_t fp_wifi_trial_start(const char *ssid, const char *pass,
+                               uint8_t channel)
+{
+    if (!s_platform_ready || !ssid || !pass) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    wifi_config_t cfg = {0};
+    strlcpy((char *)cfg.sta.ssid, ssid, sizeof(cfg.sta.ssid));
+    strlcpy((char *)cfg.sta.password, pass, sizeof(cfg.sta.password));
+    cfg.sta.channel = channel;
+    s_retries = 0;
+    s_last_reason = 0;
+    xEventGroupClearBits(s_events, CONNECTED_BIT | FAILED_BIT);
+    esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &cfg);
+    memset(&cfg, 0, sizeof(cfg)); /* password lived on the stack */
+    if (err == ESP_OK) {
+        s_join_started = true;
+        err = esp_wifi_connect();
+    }
+    return err;
+}
+
+fp_wifi_trial_t fp_wifi_trial_state(void)
+{
+    EventBits_t bits = s_events ? xEventGroupGetBits(s_events) : FAILED_BIT;
+    if (bits & CONNECTED_BIT) {
+        return FP_WIFI_TRIAL_JOINED;
+    }
+    return (bits & FAILED_BIT) ? FP_WIFI_TRIAL_FAILED : FP_WIFI_TRIAL_TRYING;
+}
+
+void fp_wifi_trial_abandon(void)
+{
+    if (s_platform_ready) {
+        abandon_join();
+    }
+}
+
 /* Access-point records kept for one scan summary; more are counted but
  * not read. Records are 80-odd bytes each, kept on the stack. */
 #define FP_WIFI_SCAN_RECORDS 24
