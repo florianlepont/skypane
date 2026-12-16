@@ -343,7 +343,7 @@ def test_refresh_loop_retries_with_backoff_and_says_so_neutrally(freshness_js, c
         "replacing an unchanged region destroys any focus inside it")
     assert "existing.contains(active)" in code, (
         "expected the swap to skip any region containing the focused element (T13)")
-    for untouched in ("userIsInteracting", "visibilitychange", "AUTO_REFRESH_INTERVAL_MS = 45000"):
+    for untouched in ("userIsInteracting", "visibilitychange", "AUTO_REFRESH_INTERVAL_MS = 30000"):
         assert untouched in code, "expected %r to survive T13 untouched" % (untouched,)
 
     # --- neutral, never a warning ---
@@ -972,7 +972,7 @@ def test_both_tabs_ok_end_to_end(make_app_server):
                 "expected the row name exactly once in the real /fleet HTTP response body, got %d"
                 % name_count)
 
-            # Only the silent marker that keeps the page on the 45 s refresh loop, no visible clock.
+            # Only the silent marker that keeps the page on the 30 s refresh loop, no visible clock.
             assert "page-header__freshness--silent" in body_text
             assert "data-stale-banner" not in body_text, "expected zero stale-banner markers in the real /fleet HTTP response body"
             assert "battery-readout__value" in body_text, "expected the readout's value span in the real /fleet HTTP response body"
@@ -987,7 +987,7 @@ def test_both_tabs_ok_end_to_end(make_app_server):
 
         elif path == "/fleet?view=system":
             body_text = body.decode("utf-8", errors="replace")
-            # Only the silent marker that keeps the page on the 45 s refresh loop, no visible clock.
+            # Only the silent marker that keeps the page on the 30 s refresh loop, no visible clock.
             assert "page-header__freshness--silent" in body_text
             assert "data-stale-banner" not in body_text, "expected zero stale-banner markers in the real System view HTTP response body"
             assert health_page.STATS_SECTION_HEADING in body_text

@@ -281,16 +281,16 @@ def test_ring_is_static_under_reduced_motion(new_context, make_app_server):
 
 
 def test_ring_is_decorative_and_the_sentence_is_its_text(new_context, make_app_server):
-    """the ring is hidden from assistive technology and carries no name; the next-update
-    sentence beside the title stays the text alternative, in both languages"""
+    """the ring is hidden from assistive technology and carries no name; the next-picture
+    line in the flight card stays the text alternative, in both languages"""
     server = make_app_server(seed=_seed_checkin(2), fake_providers=True)
-    for lang, words in (("en", "Next refresh in"), ("fr", "Prochain rafra\u00eechissement dans")):
+    for lang, words in (("en", "Next picture in"), ("fr", "Image suivante dans")):
         context, page = _open_home(new_context, server, VIEWPORT_PHONE, lang=lang)
         try:
             ring = page.locator(RING)
             assert ring.get_attribute("aria-hidden") == "true"
             assert ring.get_attribute("role") is None and ring.get_attribute("aria-label") is None
-            assert words in page.locator(".home-state__next").inner_text()
+            assert words in page.locator(".home-flight__next").inner_text()
         finally:
             context.close()
 

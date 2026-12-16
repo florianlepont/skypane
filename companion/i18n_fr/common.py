@@ -254,6 +254,8 @@ MESSAGES = {
     # the English forms are also the script's own no-attribute fallbacks.
     "common.paused": "En pause",
     "common.reconnecting": "Reconnexion…",
+    # The desktop sidebar's refresh counter; "#" is the age ("12 s").
+    "common.refreshed_ago": "Actualisé il y a #",
     "common.pull_to_refresh": "Tirez pour actualiser",
     "common.sheet_grabber": "Faites glisser vers le bas pour fermer",
     "common.release_to_refresh": "Relâchez pour actualiser",

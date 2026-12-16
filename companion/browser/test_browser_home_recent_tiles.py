@@ -161,7 +161,7 @@ def test_the_flight_card_still_spans_the_column_on_a_phone(new_context, server, 
 
 def test_the_strip_section_is_a_region_the_refresh_swaps(new_context, server):
     """the strip's section matches a selector in the page's refresh registry, so its ages are
-    repainted from the server's clock about every 45 s instead of staying as first rendered"""
+    repainted from the server's clock about every 30 s instead of staying as first rendered"""
     context, page = _open_home(new_context, server, VIEWPORT_PHONE)
     try:
         from companion import layout

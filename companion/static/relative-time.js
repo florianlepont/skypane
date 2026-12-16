@@ -240,9 +240,21 @@
     }
     if (flashedKey === key) {
       ring.classList.add(RING_RESUMED_CLASS);
+    } else {
+      announceCycleEnd();
     }
     flashedKey = key;
     ring.classList.add(RING_DONE_CLASS);
+  }
+
+  // The cycle the ring counted down ends when the frame checks in, and the
+  // server prepares the frame's next picture then. freshness.js listens
+  // for this event and asks for the page shortly after, instead of waiting
+  // for its next regular tick; a page without that loop ignores it.
+  function announceCycleEnd() {
+    var evt = document.createEvent("Event");
+    evt.initEvent("skypane-cycle-ended", false, false);
+    document.dispatchEvent(evt);
   }
 
   // The server draws the bar as a <rect>, whose stroke starts at its

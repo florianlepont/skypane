@@ -240,7 +240,7 @@ def test_strip_escapes_every_dynamic_part(tmp_path):
 
 def test_the_strip_is_a_region_the_background_refresh_swaps(server):
     """the strip's section matches one of the Home swap selectors the page's refresh script
-    replaces every 45 s, so a tile's age is repainted from the server's clock and never stays stale"""
+    replaces every 30 s, so a tile's age is repainted from the server's clock and never stays stale"""
     from companion import layout
     selectors = layout.REFRESH_SWAP_SELECTORS_BY_PAGE["home"]
     assert 'section[aria-labelledby="home-flights"]' in selectors

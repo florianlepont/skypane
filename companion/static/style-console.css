@@ -208,6 +208,16 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     margin-top: auto;
   }
 
+  /* The refresh counter sits just above the last group's hairline, so it takes
+   * that group's auto margin. */
+  .dashboard-shell--console .sidebar-nav > .refresh-counter:not([hidden]) {
+    margin: auto 0 0 var(--space-10);
+  }
+
+  .dashboard-shell--console .sidebar-nav > .refresh-counter:not([hidden]) + .nav-group {
+    margin-top: var(--space-sm);
+  }
+
   .dashboard-shell--console .nav-group .nav-group__label {
     padding: 0 var(--space-10);
     margin-bottom: var(--space-sm);
