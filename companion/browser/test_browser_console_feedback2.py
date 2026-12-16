@@ -172,19 +172,19 @@ def test_only_a_row_with_a_problem_carries_a_dot(new_context, rig):
         assert dots["after"] == [True, True], dots
 
 
-def test_the_frame_list_shows_a_coloured_dot_only_for_a_problem(new_context, rig):
+def test_every_frame_in_the_list_shows_its_coloured_dot(new_context, rig):
     with console_page(new_context, rig.server, "/fleet", WIDE) as page:
         dots = page.evaluate("""() => [...document.querySelectorAll('.fleet-split__list .dot')].map(e => {
           const s = getComputedStyle(e);
-          return [e.className.replace('dot ', ''), s.backgroundColor, s.boxShadow, Math.round(e.getBoundingClientRect().width)];
+          return [e.className.replace('dot ', ''), s.backgroundColor, s.boxShadow,
+                  Math.round(e.getBoundingClientRect().width)];
         })""")
         assert dots, "no dot in the list"
         for name, background, shadow, width in dots:
             assert width == 8, dots
-            if name in ("dot--ok", "dot--off", "dot--hollow"):
-                assert background == "rgba(0, 0, 0, 0)" and shadow == "none", dots
-            else:
-                assert background != "rgba(0, 0, 0, 0)", dots
+            # Green for a healthy frame, its colour for every other state; a waiting or
+            # retired frame's hollow ring is an inset shadow.
+            assert background != "rgba(0, 0, 0, 0)" or shadow != "none", dots
 
 
 def test_the_menu_dot_is_as_small_as_the_other_dots(new_context, rig):
@@ -1009,3 +1009,4 @@ def test_a_setting_name_shows_its_description_on_hover_without_an_info_mark(new_
         assert page.evaluate(_TIP_STATE)["open"]
         page.mouse.move(0, 0)
         page.wait_for_function("() => !document.querySelector('details.console-tip[open]')")
+
