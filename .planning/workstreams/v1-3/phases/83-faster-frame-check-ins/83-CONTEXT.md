@@ -112,9 +112,9 @@ waking during quiet hours, a shorter normal interval, battery measurements
   and estimated autonomy, plus the sentence on slower check-ins only when the
   battery is low or empty.
 - **D-14 Nothing on screen says the reactive window is on.**
-- **D-15 The panels show in the Console too** (owner picked "Appli et
-  console" against the recommendation): turning a frame's display off or
-  its quiet hours on from the Console shows the same panel.
+- **D-15 The panels show in the personal app only**, not in the Console
+  (owner tapped "Appli et console", corrected in words at 11:05:
+  "Appli seulement").
 
 ### Rejected or deferred
 
