@@ -248,14 +248,14 @@ def _seed_checkin(minutes_ago, battery_mv):
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("viewport_name,viewport", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
 @pytest.mark.parametrize("minutes_ago,battery_mv,wording,silent", [
-    (2, 4100, "Next refresh in", False),
+    (2, 4100, "Next picture in", False),
     (16, 3700, "Last contact", True),
     (30, 3381, "Last contact", True),
 ])
 def test_late_states_fit_every_viewport_without_a_battery_block(
         new_context, make_app_server, scheme, viewport_name, viewport,
         minutes_ago, battery_mv, wording, silent):
-    """on time keeps its next-update line and the green dot; a frame silent for more than twice
+    """on time shows its next picture in the flight card and the green dot; a frame silent for more than twice
     its wake interval reads "No contact" with a red dot and the last-contact line (never an
     "Update overdue" line), and none of them links to a Health page; the personal Home carries no
     battery block for an administrator, the zones arrange for the card's width, and nothing
@@ -267,7 +267,8 @@ def test_late_states_fit_every_viewport_without_a_battery_block(
         _login(page, server.base_url())
         page.goto(server.url(layout.HOME_ROUTE))
         page.locator(".home-state").wait_for(state="visible")
-        assert wording in page.locator(".home-state__next").inner_text()
+        line = ".home-state__next" if silent else ".home-flight__next"
+        assert wording in page.locator(line).inner_text()
         if silent:
             assert "Update overdue" not in page.locator("main").inner_text()
             assert page.locator(".home-facts").inner_text().strip() != ""
@@ -285,15 +286,16 @@ def test_late_states_fit_every_viewport_without_a_battery_block(
         context.close()
 
 
-INFO_BUTTON = ".home-state .info-tip__button"
-INFO_BUBBLE = ".home-state .info-tip__bubble"
+# On time, the flight card's rule line ("The frame changes picture every 5 min") opens the bubble.
+INFO_BUTTON = ".home-flight__rule"
+INFO_BUBBLE = ".home-flight__cadence .info-tip__bubble"
 
 
 def _assert_bubble_inside_viewport(page, viewport_width):
     box = page.locator(INFO_BUBBLE).bounding_box()
     assert box is not None
     assert box["x"] >= 0 and box["x"] + box["width"] <= viewport_width, box
-    panel = page.locator(".home-state").bounding_box()
+    panel = page.locator(".home-flight").bounding_box()
     assert box["x"] >= panel["x"] - 1 and box["x"] + box["width"] <= panel["x"] + panel["width"] + 1
 
 
@@ -305,8 +307,8 @@ def _assert_bubble_inside_viewport(page, viewport_width):
                          ids=["1280", "390", "360"])
 def test_cadence_tooltip_opens_on_hover_and_keyboard_focus(
         new_context, make_app_server, lang, sentence, viewport_name, viewport):
-    """the info button has a 44px hit area; the tooltip is hidden at rest, shows on hover and on
-    keyboard focus with the interval sentence, stays inside the viewport and the status card
+    """the rule line has a 44px-high hit area; the tooltip is hidden at rest, shows on hover and on
+    keyboard focus with the interval sentence, stays inside the viewport and the flight card
     (including at 360px) and the page does not overflow while it is open"""
     server = make_app_server(seed=_seed_checkin(2, 4100), fake_providers=True)
     context, page = _open_home(new_context, server, lang, viewport)
@@ -322,12 +324,12 @@ def test_cadence_tooltip_opens_on_hover_and_keyboard_focus(
         page.mouse.move(0, 0)
         assert not bubble.is_visible()
         page.locator(".home-state__title").click()
-        # The info button is the first focusable control after the title.
-        for _ in range(2):
+        # The rule line is reached from the keyboard within the flight card.
+        for _ in range(6):
             page.keyboard.press("Tab")
-            if page.evaluate("document.activeElement.classList.contains('info-tip__button')"):
+            if page.evaluate("document.activeElement.classList.contains('home-flight__rule')"):
                 break
-        assert page.evaluate("document.activeElement.classList.contains('info-tip__button')")
+        assert page.evaluate("document.activeElement.classList.contains('home-flight__rule')")
         assert bubble.is_visible() and sentence in bubble.inner_text()
         _assert_bubble_inside_viewport(page, viewport["width"])
         assert _has_visible_focus_indicator(page, INFO_BUTTON)
@@ -350,7 +352,7 @@ def test_cadence_tooltip_is_legible_in_both_themes(new_context, make_app_server,
         assert page.locator(INFO_BUBBLE).is_visible()
         ratio = page.evaluate(
             """() => {
-                const el = document.querySelector('.home-state .info-tip__bubble');
+                const el = document.querySelector('.home-flight__cadence .info-tip__bubble');
                 const style = getComputedStyle(el);
                 const lum = css => {
                     const c = css.match(/[\\d.]+/g).map(Number).slice(0, 3).map(v => {

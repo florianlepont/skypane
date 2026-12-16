@@ -390,6 +390,72 @@
   margin-top: auto;
 }
 
+/* The next-picture lines, set at the foot of the text above the detection
+ * time while the frame is on time: the countdown in the text colour, the
+ * rule small and muted under it. The rule is the button that opens the
+ * bubble saying why, laid out as plain text. */
+.home-flight__cadence {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+}
+
+.home-flight__cadence + .home-flight__detected {
+  margin-top: var(--space-sm);
+}
+
+.home-flight__next {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0;
+  font-size: var(--font-label-size);
+  font-weight: var(--weight-regular);
+  color: var(--color-text);
+}
+
+.home-flight__next [data-relative-countdown] {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-flight__next-icon {
+  flex: none;
+}
+
+.home-flight__tip {
+  display: block;
+}
+
+/* The rule line is a button drawn as plain text: 14px of padding above and
+ * below make a 44px-high hit area, and the negative margins hand that height
+ * back so the line keeps its own. */
+.home-flight__rule {
+  display: block;
+  height: auto;
+  margin: -14px 0;
+  padding: 14px 0 14px 22px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-regular);
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-align: left;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  cursor: help;
+}
+
+.home-flight__rule:hover,
+.home-flight__rule:active {
+  background: none;
+  transform: none;
+}
+
 @media (min-width: 700px) {
   .home-flight__picture {
     width: 168px;

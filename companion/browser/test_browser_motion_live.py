@@ -19,7 +19,8 @@ from server import device_config, history_db
 
 pytestmark = pytest.mark.browser
 
-COUNTDOWN = ".home-state__next [data-relative-countdown]"
+# On time the countdown is in the flight card's next-picture line; late, under the title.
+COUNTDOWN = ":is(.home-state__next, .home-flight__next) [data-relative-countdown]"
 HOME_ROWS = 'section[aria-labelledby="home-flights"] .home-strip__tile'
 
 # Records what the page's script does, from the first line of the document: every text the
@@ -146,8 +147,8 @@ _ROLLS = "window.__animations.filter(x => x.frames.indexOf('translateY(3px)') >=
 def test_the_countdown_ticks_down_in_its_last_minute_without_any_roll(
         new_context, make_app_server):
     """Within the last minute the countdown loses seconds as the clock runs and never goes back
-    up, as plain text: no roll plays on a tick, and the info button beside the line does not
-    move while the figure keeps its number of digits."""
+    up, as plain text: no roll plays on a tick, and the rule line under it does not move
+    while the figure keeps its number of digits."""
     server = make_app_server(seed=_seed_checkin(4.4), fake_providers=True)
     context, page = _open(new_context, server, "/")
     try:
@@ -156,7 +157,7 @@ def test_the_countdown_ticks_down_in_its_last_minute_without_any_roll(
         _wait(page, "(() => { const n = window.__texts.map(t => parseInt(t.match(/\\d+/)[0], 10));"
                     " let falls = 0; for (let i = 1; i < n.length; i++) { if (n[i] < n[i - 1]) falls++; }"
                     " return falls >= 1; })()", timeout=25000)
-        info = ".home-state__next .info-tip"
+        info = ".home-flight__rule"
         lefts = []
         figures = []
         for _ in range(3):

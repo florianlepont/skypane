@@ -224,12 +224,12 @@ def test_new_login_surfaces_render_the_approved_french():
 
 # The pinned digests cover the shared sprite (icon-fit, icon-eye, icon-chevron-left,
 # icon-departure, icon-arrival, icon-spark, icon-picture-add, icon-picture-edit, icon-settings) and the shared nav names and order
-# (Home, Flights, Airlines, Style, Location; French Vols, Airlines, Lieu).
+# (Home, Flights, Airlines, Style, Location; French Vols, Airlines, Lieu) and the hidden refresh counter.
 _LOGIN_BASELINE = {
     "en": {
-        "nf": "d79b6b9119bec26cfaa56b317323a7dc825173cb1da19e040697b80bb9a99846",
-        "nf2": "d79b6b9119bec26cfaa56b317323a7dc825173cb1da19e040697b80bb9a99846",
-        "forb": "df7db66d8cb4b104b8483a4e184296ce44b1041ace80a5176cefaeddb4377657",
+        "nf": "d360effc433b11304674e528057e86f674cd8c41eac8824a7211089b38b7c8f1",
+        "nf2": "d360effc433b11304674e528057e86f674cd8c41eac8824a7211089b38b7c8f1",
+        "forb": "a31658471be9875360e644204ee63fd8dda6db4f40c12a0fa2bf93aa7903c689",
     },
 }
 
@@ -356,7 +356,7 @@ def test_unrecognised_principal_clears_to_default():
 # theme-color tags, which carry the flat Console page colours, and the phone More sheet, which no
 # longer holds the Theme and Language group (the Account page has them).
 _SHELL_BASELINE_DIGEST = (
-    "dc15785d26600c67fce2ddeb5d0e5fb1761c8b22841fb84baec168d0b6e66e44")
+    "a2ec48f42040038e034cda578444b124278a499d1b299f4341704f639fcb2abd")
 
 
 def test_shell_without_a_principal_is_byte_identical_to_before():

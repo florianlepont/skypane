@@ -899,7 +899,7 @@ def test_freshness_loop_knows_three_things_it_must_not_repaint(freshness_js):
     assert "hasUncommittedEdits" in edits_body, (
         "expected the gate itself to call SkyPaneDirtyState.hasUncommittedEdits()")
 
-    for needle in ("AUTO_REFRESH_INTERVAL_MS = 45000", "RETRY_CEILING_MS = 600000",
+    for needle in ("AUTO_REFRESH_INTERVAL_MS = 30000", "RETRY_CEILING_MS = 600000",
                    "RETRY_BASE_MS", "inFlight", "failAndRetry()", "isEqualNode",
                    'redirect: "manual"'):
         assert needle in js, "expected %r to survive untouched" % (needle,)

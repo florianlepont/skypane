@@ -217,6 +217,9 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
     percent = 0 if ctx.battery_critical is True else _battery_percent(
         history.battery if history else None, ctx)
     status = frame_status.frame_status(home_state.status_row(ctx, next_triple, percent))
+    # On time, the next-picture lines sit in the flight card beside the
+    # picture they are about; with no flight shown they stay under the title.
+    in_card = bool(rows) and home_state.cadence_in_card(next_triple, ctx.now, status)
     notice = _notice_html(ctx, status, percent)
     profile = device_scope.profile_for(device_scope.current_device())
     # The silent marker keeps Home on freshness.js's background refresh
@@ -227,7 +230,8 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
     return (
         header + '<div class="home%s">' % (
             " home--offline" if status.key == frame_status.KEY_NO_CONTACT else "")
-        + home_state.section_html(ctx, next_triple, base_interval_s, status)
+        + home_state.section_html(
+            ctx, next_triple, base_interval_s, status, line_in_card=in_card)
         + '<div class="home-facts">'
         + (notice or ("" if user_view.is_personal_view() else _action_needed_html(ctx))
            or home_diag_note.note_html(ctx))
@@ -235,7 +239,9 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
         + home_flight_card.card_html(
             ctx, rows[0] if rows else None,
             ring=home_flight_card.ring_html(next_triple, ctx.now)
-            if status.key == frame_status.KEY_UP_TO_DATE else "")
+            if status.key == frame_status.KEY_UP_TO_DATE else "",
+            cadence=home_state.card_cadence_html(next_triple, ctx.now, base_interval_s)
+            if in_card else "")
         + home_pills.pills_html(
             cfg, place, device_scope.scoped(DETECTION_PATH), home_battery_row.pill_html(
                 percent, _row_battery_level(ctx, percent),

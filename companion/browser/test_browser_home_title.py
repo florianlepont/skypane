@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import animation_settle
 import pytest
 from companion_app_server import session_cookie_for_state_dir
+from skypane_default_frame import frame_dir
 from skypane_contrast_check import WCAG_AA_NORMAL_TEXT, contrast_ratio
 from skypane_two_device_fleet import OWNER_EMAIL
 
@@ -33,7 +34,7 @@ _HERO = """() => {
     return {left: r.left, right: r.right, top: r.top, bottom: r.bottom,
             width: r.width, height: r.height}; };
   const h1 = document.querySelector('main h1');
-  return {title: box('main h1'), info: box('.home-state .info-tip__button'),
+  return {title: box('main h1'), rule: box('.home-flight__rule'),
           size: parseFloat(getComputedStyle(h1).fontSize),
           h1s: document.querySelectorAll('h1').length,
           dot: !!document.querySelector('.home-state__status .home-state__dot'),
@@ -114,61 +115,25 @@ def test_the_title_is_one_h1_with_the_state_under_it(new_context, fleet_app, vie
         raise AssertionError(failure)
 
 
-_LOOK = """sel => {
-  const el = document.querySelector(sel);
-  const s = getComputedStyle(el, '::before');
-  const r = el.getBoundingClientRect();
-  return {bg: s.backgroundColor, border: parseFloat(s.borderTopWidth), radius: s.borderTopLeftRadius,
-          disc: parseFloat(s.width), discH: parseFloat(s.height), w: r.width, h: r.height};
-}"""
-
-
 @pytest.mark.parametrize("viewport", [VIEWPORT_DESKTOP, VIEWPORT_PHONE, VIEWPORT_MIN_SUPPORTED],
                          ids=["1280", "390", "360"])
 @pytest.mark.parametrize("app_name", ["fleet_app", "long_name_app"])
-def test_there_is_no_pencil_and_the_info_ends_the_sentence(
+def test_there_is_no_pencil_and_the_cadence_sits_in_the_flight_card(
         new_context, request, app_name, viewport):
-    """the title has no rename control; the "i" is a 44px hit target drawing a 28px round opaque
-    disc that starts where the next-update sentence ends and stays in view"""
+    """the title has no rename control; for an on-time frame the title block carries no
+    next-update line, and the flight card's rule line (which opens the "why" bubble) is a
+    44px-high target that stays in view"""
     app = request.getfixturevalue(app_name)
     page = _fleet_page(new_context, app, _live(app), viewport=viewport)
     assert page.locator(".title-action .btn--icon, .title-action a").count() == 0
     assert page.locator("dialog[id^='dlg-rename-']").count() == 0
-    hero = page.evaluate(_HERO)
-    info = hero["info"]
-    look = page.evaluate(_LOOK, ".home-state .info-tip__button")
-    assert look["w"] >= 44 - 0.5 and look["h"] >= 44 - 0.5, look
-    assert 24 <= look["disc"] <= 30 and look["disc"] == look["discH"], look
-    assert look["radius"] in ("14px", "50%"), look
-    assert look["bg"].startswith("rgb(") and look["bg"] != "rgb(0, 0, 0)", look
-    assert look["border"] >= 1, look
-    assert info["right"] <= viewport["width"], hero
-    sentence = page.evaluate(_SENTENCE_END)
-    # The glyph sits against the end of the sentence (the 44px target overlaps its padding only).
-    assert info["left"] >= sentence["right"] - 12, (info, sentence)
+    assert page.locator(".home-state__next").count() == 0
+    rule = page.evaluate(_HERO)["rule"]
+    assert rule is not None and rule["height"] >= 44 - 0.5, rule
+    assert rule["right"] <= viewport["width"], rule
     failure = _assert_no_page_overflow(page, "Home", expected_width=viewport["width"])
     if failure:
         raise AssertionError(failure)
-
-
-_SENTENCE_END = """() => { const s = document.querySelector('.home-state__sentence');
-  const r = document.createRange();
-  r.setStart(s, 0); r.setEndBefore(s.querySelector('.info-tip'));
-  const lines = [...r.getClientRects()].filter(b => b.width > 0);
-  const last = lines[lines.length - 1];
-  return {right: last.right, top: last.top, bottom: last.bottom, lines: lines.length}; }"""
-
-
-@pytest.mark.parametrize("lang", ["en", "fr"])
-@pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE], ids=["360", "390"])
-def test_the_info_stays_on_the_last_line_of_the_sentence(new_context, fleet_app, lang, viewport):
-    """the "i" never drops under the text: its centre is level with the sentence's last line"""
-    page = _fleet_page(new_context, fleet_app, _live(fleet_app), lang=lang, viewport=viewport)
-    info = page.evaluate(_HERO)["info"]
-    sentence = page.evaluate(_SENTENCE_END)
-    middle = (info["top"] + info["bottom"]) / 2
-    assert sentence["top"] - 4 <= middle <= sentence["bottom"] + 4, (lang, info, sentence)
-    assert info["left"] >= sentence["right"] - 12, (lang, info, sentence)
 
 
 RENAME_DIALOG = "dialog[id^='dlg-rename-']"
@@ -297,10 +262,24 @@ def test_tab_bar_labels_are_legible_and_uncramped(new_context, admin_server, vie
                     where, ink, bar, backdrop)
 
 
-def test_the_round_info_button_holds_its_glyph_at_the_centre(new_context, fleet_app):
-    """the glyph of the "i" sits at the centre of its button, so it is centred in the circle
-    drawn behind it"""
-    page = _fleet_page(new_context, fleet_app, _live(fleet_app), viewport=VIEWPORT_DESKTOP)
+def _seed_silent(state_dir):
+    """A frame whose last check-in was a day ago: its title line ends with the "i"."""
+    directory = frame_dir(state_dir)
+    vp.seed_home_tile_variety(directory)
+    when = datetime.now(timezone.utc) - timedelta(days=1)
+    with history_db.open_db(directory) as conn:
+        history_db.record_device_health(conn, when.isoformat(timespec="seconds"), battery_mv=3900)
+
+
+def test_the_round_info_button_holds_its_glyph_at_the_centre(new_context, make_app_server):
+    """the glyph of the "i" ending a silent frame's last-contact line sits at the centre of its
+    button, so it is centred in the circle drawn behind it"""
+    server = make_app_server(seed=_seed_silent, fake_providers=True)
+    context = new_context(viewport=VIEWPORT_DESKTOP)
+    page = context.new_page()
+    _login(page, server.base_url())
+    page.goto(server.url("/"))
+    page.wait_for_load_state("networkidle")
     centres = page.evaluate(
         "([b, g]) => { const c = (s) => { const r = document.querySelector(s).getBoundingClientRect();"
         " return [r.left + r.width / 2, r.top + r.height / 2]; }; return [c(b), c(g)]; }",
