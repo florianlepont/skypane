@@ -6,10 +6,10 @@
  * fp_fault_screen_should_draw()'s allow-list/counter/already-shown
  * gate.
  *
- *   cc -Wall -Wextra -std=c11 main/fault_screen.c main/hold_screen.c \
+ *   cc -Wall -Wextra -std=c11 main/fault_screen.c main/hold_screen.c main/setup_window.c \
  *      tests/test_fault_screen.c -o /tmp/tfs && /tmp/tfs
  */
-/* HOST_TEST_DEPS: hold_screen.c */
+/* HOST_TEST_DEPS: hold_screen.c setup_window.c */
 /* HOST_TEST_PROFILES: second */
 #include <assert.h>
 #include <stdbool.h>
@@ -37,7 +37,7 @@ static void every_nibble_is_red_or_white(void)
 {
     uint8_t *buf = alloc_buf();
     memset(buf, 0xAA, FP_FAULT_SCREEN_BYTES);
-    fp_fault_screen_render(buf, NULL);
+    fp_fault_screen_render(buf, NULL, NULL);
 
     for (size_t i = 0; i < FP_FAULT_SCREEN_BYTES; i++) {
         uint8_t hi = (uint8_t)(buf[i] >> 4);
@@ -73,7 +73,7 @@ static bool mask_bit_set(int col, int row)
 static void masked_pixels_are_always_white(void)
 {
     uint8_t *buf = alloc_buf();
-    fp_fault_screen_render(buf, NULL);
+    fp_fault_screen_render(buf, NULL, NULL);
 
     for (int row = 0; row < FP_FAULT_SCREEN_HEIGHT; row++) {
         for (int col = 0; col < FP_FAULT_SCREEN_WIDTH; col++) {
@@ -88,7 +88,7 @@ static void masked_pixels_are_always_white(void)
 static void field_outside_the_mask_is_solid_red(void)
 {
     uint8_t *buf = alloc_buf();
-    fp_fault_screen_render(buf, NULL);
+    fp_fault_screen_render(buf, NULL, NULL);
 
     int row_bytes = FP_FAULT_SCREEN_WIDTH / 2;
     for (int row = 0; row < FP_FAULT_SCREEN_HEIGHT; row++) {
@@ -111,8 +111,8 @@ static void render_is_deterministic_and_fully_overwrites(void)
     memset(a, 0xAA, FP_FAULT_SCREEN_BYTES);
     memset(b, 0x00, FP_FAULT_SCREEN_BYTES);
 
-    fp_fault_screen_render(a, NULL);
-    fp_fault_screen_render(b, NULL);
+    fp_fault_screen_render(a, NULL, NULL);
+    fp_fault_screen_render(b, NULL, NULL);
 
     assert(memcmp(a, b, FP_FAULT_SCREEN_BYTES) == 0);
     free(a);
@@ -130,11 +130,11 @@ static void tick_is_invoked_and_null_tick_is_accepted(void)
     uint8_t *buf = alloc_buf();
 
     s_tick_count = 0;
-    fp_fault_screen_render(buf, count_tick);
+    fp_fault_screen_render(buf, NULL, count_tick);
     assert(s_tick_count > 0);
 
     /* Must not crash with a NULL tick. */
-    fp_fault_screen_render(buf, NULL);
+    fp_fault_screen_render(buf, NULL, NULL);
     free(buf);
 }
 
@@ -212,9 +212,43 @@ static void screen_geometry_follows_the_selected_panel(void)
 static void render_output_matches_golden_digest(void)
 {
     uint8_t *buf = alloc_buf();
-    fp_fault_screen_render(buf, NULL);
+    fp_fault_screen_render(buf, NULL, NULL);
     uint64_t digest = fnv1a64(buf, FP_FAULT_SCREEN_BYTES);
     assert(digest == FP_FAULT_SCREEN_GOLDEN_DIGEST);
+    free(buf);
+}
+
+static uint8_t nibble(const uint8_t *buf, int row, int col)
+{
+    uint8_t byte = buf[(size_t)row * (FP_FAULT_SCREEN_WIDTH / 2) + col / 2];
+    return (col & 1) == 0 ? (uint8_t)(byte >> 4) : (uint8_t)(byte & 0x0F);
+}
+
+/* A frame whose mat hides the panel edges gets the whole screen inside
+ * its visible window: black outside, the red field and the white words
+ * inside, and nothing of the screen past the window's edges. */
+static void a_window_keeps_the_screen_inside_the_visible_area(void)
+{
+    uint8_t *buf = alloc_buf();
+    fp_setup_window_t inner = {40, 30, FP_FAULT_SCREEN_WIDTH - 100,
+                               FP_FAULT_SCREEN_HEIGHT - 70};
+    fp_fault_screen_render(buf, &inner, NULL);
+    size_t white = 0;
+    for (int row = 0; row < FP_FAULT_SCREEN_HEIGHT; row++) {
+        for (int col = 0; col < FP_FAULT_SCREEN_WIDTH; col++) {
+            uint8_t n = nibble(buf, row, col);
+            bool inside = col >= inner.x && col < inner.x + inner.w &&
+                          row >= inner.y && row < inner.y + inner.h;
+            if (!inside) {
+                assert(n == 0x0);
+            } else {
+                assert(n == FP_HOLD_FIELD_RED || n == 0x1);
+                white += n == 0x1;
+            }
+        }
+    }
+    assert(white > 1000);
+    assert(nibble(buf, inner.y, inner.x) == FP_HOLD_FIELD_RED);
     free(buf);
 }
 
@@ -229,6 +263,7 @@ int main(void)
     should_draw_matches_the_spec_table();
     hash_sentinel_is_not_a_server_hash_shape();
     render_output_matches_golden_digest();
+    a_window_keeps_the_screen_inside_the_visible_area();
     printf("test_fault_screen: all tests passed\n");
     return 0;
 }

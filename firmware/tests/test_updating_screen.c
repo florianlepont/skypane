@@ -11,7 +11,7 @@
  * below renders NO CONNECTION for comparison, to prove the two hold
  * screens' masks are not accidentally swapped.
  */
-/* HOST_TEST_DEPS: hold_screen.c fault_screen.c */
+/* HOST_TEST_DEPS: hold_screen.c fault_screen.c setup_window.c */
 /* HOST_TEST_PROFILES: second */
 #include <assert.h>
 #include <stdbool.h>
@@ -112,7 +112,7 @@ static void updating_output_differs_from_no_connection_output(void)
     assert(no_connection != NULL);
 
     fp_updating_screen_render(updating, NULL);
-    fp_fault_screen_render(no_connection, NULL);
+    fp_fault_screen_render(no_connection, NULL, NULL);
 
     assert(memcmp(updating, no_connection, FP_UPDATING_SCREEN_BYTES) != 0);
     free(updating);

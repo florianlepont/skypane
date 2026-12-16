@@ -30,10 +30,12 @@ static const fp_hold_mask_t kFaultMask = {
     .bits = fp_fault_mask_bits,
 };
 
-void fp_fault_screen_render(uint8_t *buf, fp_fault_screen_tick_fn tick)
+void fp_fault_screen_render(uint8_t *buf, const fp_setup_window_t *window,
+                            fp_fault_screen_tick_fn tick)
 {
     /* NO CONNECTION asks the owner to act: white ink on solid red. */
     fp_hold_screen_render_solid(buf, &kFaultMask, FP_HOLD_FIELD_RED, tick);
+    fp_setup_window_fit(buf, window);
 }
 
 bool fp_fault_screen_should_draw(const char *step, uint8_t next_backoff_n, bool already_shown)

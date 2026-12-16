@@ -52,6 +52,7 @@
 #include "selftest.h"
 #include "setup_flow.h"
 #include "setup_hint.h"
+#include "setup_prefs.h"
 #include "setup_gate.h"
 #include "setup_key.h"
 #include "sleep_decision.h"
@@ -279,7 +280,9 @@ static void maybe_draw_fault_screen(const char *step, uint8_t next_backoff_n)
         return;
     }
 
-    fp_fault_screen_render(buf, fp_wake_feed);
+    /* Inside the visible area behind the mat, like the Wi-Fi screens. */
+    fp_setup_window_t window = fp_setup_prefs_window();
+    fp_fault_screen_render(buf, &window, fp_wake_feed);
     esp_err_t err = fp_panel_draw(buf);
     heap_caps_free(buf);
 
