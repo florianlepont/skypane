@@ -44,7 +44,7 @@ _HERO = """() => {
 
 def _seed(fleet):
     """Seeded flights and a check-in two minutes ago, so the next-update line (and its "i") shows."""
-    vp.seed_flight_card_variety(fleet.live.frame_dir, False)
+    vp.seed_flight_card_variety(fleet.live.frame_dir)
     with history_db.open_db(fleet.live.frame_dir) as conn:
         history_db.record_device_health(
             conn, (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat(),

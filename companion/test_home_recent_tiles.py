@@ -82,7 +82,7 @@ def test_a_pass_stored_twice_within_a_minute_shows_once(server):
 
 def _pair_seed(second_ts, second_state="departing"):
     def seed(state_dir):
-        vp.seed_runway_events(frame_dir(state_dir), [
+        vp.seed_shown_runway_events(frame_dir(state_dir), [
             {"ts": "2026-09-03T20:55:00+00:00", "hex": "4b0001", "callsign": "TVF49NS",
              "airline": "Transavia France", "origin": "ORY", "destination": "BRI",
              "confirmed_state": "departing", "corroborated": True},
@@ -108,7 +108,7 @@ def test_only_a_same_pass_repeat_inside_a_minute_is_folded(
 
 
 def _overhead_seed(state_dir):
-    vp.seed_runway_events(state_dir, [
+    vp.seed_shown_runway_events(state_dir, [
         {"ts": "2026-09-03T20:55:00+00:00", "hex": "4b0001", "callsign": "AFR1234",
          "airline": "Air France", "origin": None, "destination": None,
          "confirmed_state": "overhead"},
