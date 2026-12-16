@@ -69,3 +69,14 @@ def test_an_unreadable_handover_file_is_none(tmp_path):
     for body in ("{", "[]", json.dumps({"handed_at": "x"}), json.dumps({"handed_at": True})):
         path.write_text(body)
         assert wsr.handed_at(str(tmp_path)) is None
+
+
+def test_the_setup_screen_is_open_until_its_window_ends(tmp_path):
+    d = str(tmp_path)
+    assert not wsr.setup_open(d, 1000, 1000)
+    wsr.request(d, "owner@example.test")
+    assert wsr.take(d, CAPABLE, now=1000)
+    assert wsr.setup_open(d, 1000, 1000 + wsr.SETUP_OPEN_S)
+    assert not wsr.setup_open(d, 1000, 1000 + wsr.SETUP_OPEN_S + 120)
+    # Back on a network since: its last check-in is after the handover.
+    assert not wsr.setup_open(d, 1000 + 300, 1000 + 310)

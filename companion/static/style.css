@@ -4424,6 +4424,7 @@ html:not(.map-ready) .place-details__close {
  * replaced by one that no longer waits. Reduced motion zeroes the duration, leaving a
  * still ring. */
 .wifi-wait {
+  display: inline-block;
   flex: none;
   box-sizing: border-box;
   width: 18px;

@@ -8,14 +8,6 @@ companion/pages/wifi_change_card.py.
 MESSAGES = {
     "wifi_change.group": "Wi-Fi",
     "wifi_change.row": "Changer de Wi-Fi",
-    "wifi_change.pending_title": "Changement demandé",
-    "wifi_change.pending_detail_at":
-        "Le cadre affichera son écran de configuration à sa prochaine connexion, "
-        "vers %s. Suivez alors les instructions sur le cadre.",
-    "wifi_change.pending_detail":
-        "Le cadre affichera son écran de configuration à sa prochaine connexion. "
-        "Suivez alors les instructions sur le cadre.",
-    "wifi_change.pill": "En attente",
     "wifi_change.flash_requested":
         "Demande de reconfiguration envoyée — "
         "Le cadre affichera son écran Wi-Fi à sa prochaine connexion.",
@@ -27,7 +19,6 @@ MESSAGES = {
         "Demandé par %s à %s · écran de configuration vers %s.",
     "wifi_change.console_pending":
         "Demandé par %s à %s · écran de configuration à la prochaine connexion.",
-    "wifi_change.setup_title": "En attente du cadre",
     "wifi_change.setup_detail":
         "L’écran de configuration est ouvert sur le cadre. En attente de sa reconnexion.",
     "wifi_change.back_detail": "Reconnecté à un réseau à %s.",
@@ -47,4 +38,22 @@ MESSAGES = {
     "wifi_change.console_joined": "Nouveau Wi-Fi à %s. Le cadre l’utilise maintenant.",
     "wifi_change.console_retry": "Réessayer",
     "wifi_change.console_ack_detail": "Retire l’alerte et le bandeau du cadre.",
+    "wifi_change.confirm_title": "Changer de Wi-Fi\u00a0?",
+    "wifi_change.confirm_when_at": "Sur le cadre, vers %s",
+    "wifi_change.confirm_when": "Sur le cadre, à son prochain réveil",
+    "wifi_change.confirm_step_show": "Au prochain réveil, le cadre affiche ce code.",
+    "wifi_change.confirm_step_scan": "Scannez-le avec votre téléphone.",
+    "wifi_change.confirm_step_choose": "Choisissez le nouveau réseau.",
+    "wifi_change.confirm_note": "En cas d’erreur, le cadre garde l’ancien Wi-Fi.",
+    "wifi_change.confirm_dismiss": "Annuler",
+    "wifi_change.preview_alt": "L’écran Wi-Fi du cadre",
+    "wifi_change.progress_title": "Changement de Wi-Fi",
+    "wifi_change.progress_asleep": "Le cadre dort, il se réveille bientôt.",
+    "wifi_change.progress_scan": "À vous\u00a0: scannez le code du cadre.",
+    "wifi_change.step_sent": "Demande envoyée",
+    "wifi_change.step_wake": "Réveil du cadre",
+    "wifi_change.step_code": "Code sur le cadre",
+    "wifi_change.step_network": "Nouveau réseau",
+    "wifi_change.around": "vers %s",
+    "wifi_change.until": "jusqu’à %s",
 }
