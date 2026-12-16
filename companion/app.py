@@ -50,6 +50,7 @@ from companion.pages import (  # noqa: E402
     airlines_page,  # noqa: F401
     config_page,
     detection_page,
+    home_info_panels,
     place_page,
     update_page,
 )
@@ -686,7 +687,10 @@ class Handler(
         renders it onto `<body>` only when given.
         """
         if flash_html is None:
-            flash_html = flash.flash_toast_html(ctx.flash_key, ctx.flash, self.path)
+            # Home says these outcomes with an info panel instead of a toast.
+            replaced = route == HOME_ROUTE and home_info_panels.replaces_toast(ctx.flash_key)
+            flash_html = "" if replaced else flash.flash_toast_html(
+                ctx.flash_key, ctx.flash, self.path)
         return layout.page_shell(
             title=config_page.page_title(
                 i18n.t(_CHILD_PAGE_TITLES.get(route) or _PAGE_TITLES[route]),

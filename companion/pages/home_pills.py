@@ -28,16 +28,20 @@ def _pill(icon_id, text_html, trailing_html=""):
         layout.icon_html(icon_id, 20), text_html, trailing_html)
 
 
-def screen_pill_html(is_on):
-    """The Screen switch pill: its icon, its name and the shared switch."""
+def screen_pill_html(is_on, panel_off_id=""):
+    """The Screen switch pill: its icon, its name and the shared switch.
+    `panel_off_id` names the dialog quick-switch.js opens once switching off
+    is confirmed ("" for none)."""
     label_id, state_id = "home-switch-screen-label", "home-switch-screen-state"
     state = layout.quick_switch_state_html(
         state_id, i18n.t(layout.QUICK_ACTION_ON_TEXT), i18n.t(layout.QUICK_ACTION_OFF_TEXT),
         is_on, extra_class="visually-hidden")
     return (
-        '<div class="home-pill home-pill--switch home-switch--%s" %s data-quick-refresh>%s%s%s%s</div>'
+        '<div class="home-pill home-pill--switch home-switch--%s" %s data-quick-refresh%s>'
+        '%s%s%s%s</div>'
     ) % (
         "on" if is_on else "off", layout.QUICK_SWITCH_REGION_ATTR,
+        ' data-quick-panel-off="%s"' % escape_html(panel_off_id) if panel_off_id else "",
         layout.icon_html("icon-nav-display", 20),
         '<span class="home-pill__text" id="%s">%s</span>' % (
             label_id, escape_html(i18n.t(layout.QUICK_ACTION_SCREEN_LABEL))),
@@ -76,14 +80,14 @@ def place_pill_html(cfg, place, href):
               layout.icon_html("icon-chevron-right", 16, "home-pill__chevron")))
 
 
-def pills_html(cfg, place, place_href, battery_html):
+def pills_html(cfg, place, place_href, battery_html, screen_panel_id=""):
     """The pills section; `battery_html` is the battery pill or "" for a frame
-    that never checked in."""
+    that never checked in; `screen_panel_id` the screen-off panel's id."""
     return (
         '<section class="home-pills reveal" aria-labelledby="home-frame-controls">'
         '<h2 class="visually-hidden" id="home-frame-controls">%s</h2>'
         '<div class="home-pills__row">%s%s%s%s</div></section>'
     ) % (
         escape_html(i18n.t(SECTION_LABEL)),
-        screen_pill_html(cfg.get("display_enabled") is not False),
+        screen_pill_html(cfg.get("display_enabled") is not False, screen_panel_id),
         quiet_pill_html(cfg), place_pill_html(cfg, place, place_href), battery_html)

@@ -298,8 +298,8 @@ def test_the_preset_cards_and_tiles_follow_the_sketch_in_both_themes(
 
 def test_saving_in_three_taps_changes_only_the_three_keys_and_home_follows(
         new_context, make_app_server):
-    """Tap the schedule, choose the start time, Save quiet hours: three actions; the toast names
-    the window, the Home link shows it and no other stored setting moved."""
+    """Tap the schedule, choose the start time, Save quiet hours: three actions; the quiet-hours
+    panel names the window, the Home link shows it and no other stored setting moved."""
     server = make_app_server(seed=_seed, fake_providers=True)
     before = _config(server)
     context, page = _open_home(new_context, server)
@@ -309,9 +309,9 @@ def test_saving_in_three_taps_changes_only_the_three_keys_and_home_follows(
         with page.expect_navigation():
             page.click(SAVE)                                # 3: Save quiet hours
         page.wait_for_function(
-            "() => document.querySelector('.toast-region--flash .toast')"
-            " && document.querySelector('.toast-region--flash .toast').textContent"
-            ".indexOf('21:15 to 07:00') !== -1", timeout=10000)
+            "() => document.querySelector('#dlg-quiet-on[open]')"
+            " && document.querySelector('#dlg-quiet-on').textContent"
+            ".indexOf('From 21:15 to 07:00') !== -1", timeout=10000)
         page.wait_for_function(
             "() => document.querySelector('%s').textContent.indexOf('21:15 – 07:00') !== -1"
             % LINK, timeout=10000)

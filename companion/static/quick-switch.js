@@ -42,6 +42,10 @@
   // QUICK_TOAST_TEMPLATE_ATTR.
   var TOAST_ATTR = "data-quick-toast";
   var TEMPLATE_ATTR = "data-quick-toast-template";
+  // Names the info panel to open once switching off is confirmed (Home's
+  // Screen pill). Must equal companion/pages/home_info_panels.py's
+  // PANEL_OFF_ATTR.
+  var PANEL_OFF_ATTR = "data-quick-panel-off";
 
   // The value companion/app.py's _wants_no_content() tests the
   // X-Requested-With header against to pick a 204 over its 303. A
@@ -191,6 +195,17 @@
     document.dispatchEvent(evt);
   }
 
+  // Opens the region's info panel after a confirmed switch to off; true when
+  // a panel opened, which then says the outcome in place of the toast.
+  function openPanel(region, control, nowOn) {
+    var id = region.getAttribute(PANEL_OFF_ATTR);
+    if (nowOn || !id || !window.SkyPaneModal) {
+      return false;
+    }
+    var dialog = document.getElementById(id);
+    return !!dialog && window.SkyPaneModal.open(dialog, control);
+  }
+
   function rollBack(control, region, form, wasOn, response) {
     applyState(control, region, form, wasOn);
     region.removeAttribute(PENDING_ATTR);
@@ -297,12 +312,15 @@
       // above) rolls back.
       if (response.status === 204) {
         confirmed(region);
+        openPanel(region, control, nextOn);
         return;
       }
       if (response.status === 200 && response.headers.get(RESULT_HEADER) === "toast") {
         response.text().then(function (markup) {
           confirmed(region);
-          announceConfirmation(markup);
+          if (!openPanel(region, control, nextOn)) {
+            announceConfirmation(markup);
+          }
         });
         return;
       }

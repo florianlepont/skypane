@@ -365,16 +365,19 @@ def test_an_unchecked_box_turns_quiet_hours_off(rig):
     assert rig.config()["quiet_hours_start"] == "21:15"
 
 
-def test_home_and_the_toast_reflect_the_saved_window(rig):
+def test_home_and_the_panel_reflect_the_saved_window(rig):
+    """the saved window shows on the pill, and Home says it with the quiet-hours panel open
+    (no toast), in English and French"""
     rig.post("owner", _valid())
     status, body = rig.get("owner", "/?flash=quiet_window_saved")
     assert status == 200
-    assert parse_html(body).select_one("a.home-pill--quiet").text() == "21:15 – 05:45"
-    assert flash_toast_title_detail(body) == (
-        "Quiet hours saved", "The screen will rest from 21:15 to 05:45.")
+    tree = parse_html(body)
+    assert tree.select_one("a.home-pill--quiet").text() == "21:15 – 05:45"
+    assert flash_toast_title_detail(body) is None
+    panel = tree.select_one("dialog#dlg-quiet-on")
+    assert "open" in panel.attrs and "From 21:15 to 05:45" in panel.text()
     _status, french = rig.get("owner", "/?flash=quiet_window_saved", lang="fr")
-    assert flash_toast_title_detail(french) == (
-        "Heures calmes enregistrées", "L’écran sera au repos de 21:15 à 05:45.")
+    assert "De 21:15 à 05:45" in parse_html(french).select_one("dialog#dlg-quiet-on").text()
 
 
 def test_the_quick_switch_route_still_toggles_only_the_flag(rig):

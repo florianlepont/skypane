@@ -951,3 +951,280 @@ html:has(dialog[open]) .home-state__dot--pulse::after {
   --dot-halo-alpha: 0.35;
 }
 
+
+/* The info panels (pages/home_info_panels.py): an illustration on a rounded
+ * tint, the title, one or two sentences and one button. The illustrations
+ * move only when the reader has not asked for reduced motion (the block at
+ * the end); under reduced motion they stand still in their first state. */
+dialog.modal--info .modal__head {
+  margin-top: var(--space-md);
+}
+
+dialog.modal--info .modal__body {
+  margin-top: var(--space-sm);
+}
+
+dialog.modal--info .modal__body > p {
+  margin: 0;
+}
+
+.info-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+  min-height: 200px;
+  border-radius: var(--radius-card);
+  background: var(--color-secondary);
+  overflow: hidden;
+}
+
+.info-art svg {
+  display: block;
+  flex: none;
+}
+
+.info-art--night {
+  --info-night-top: #1B2340;
+  --info-night-bottom: #2E3A63;
+  --info-night-ink: #F2EFE9;
+  --info-night-label: #C9CEDB;
+  background: linear-gradient(var(--info-night-top), var(--info-night-bottom));
+}
+
+.info-art--night svg {
+  flex: 1 1 auto;
+  max-height: 220px;
+}
+
+.info-art__zzz {
+  fill: var(--info-night-ink);
+  font-weight: 700;
+}
+
+.info-art__back {
+  fill: var(--info-night-label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+/* The dark block that names the cadence: a turning clock hand, "every" and
+ * the cadence in large figures. */
+.info-rhythm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-14) var(--space-md);
+  border-radius: var(--radius-12);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-pop);
+}
+
+.info-rhythm__clock {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.info-rhythm__label {
+  font-size: var(--font-label-size);
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.info-rhythm__value {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.info-art--battery {
+  padding: var(--space-md);
+}
+
+.info-gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.info-gauge__case {
+  fill: var(--color-dominant);
+  stroke: var(--color-text);
+  stroke-width: 5;
+}
+
+.info-gauge__cap {
+  fill: var(--color-text);
+}
+
+.info-gauge__fill--ok {
+  fill: var(--color-status-ok);
+}
+
+.info-gauge__fill--low {
+  fill: var(--color-status-warn);
+}
+
+.info-gauge__fill--critical {
+  fill: var(--color-status-error);
+}
+
+.info-gauge__figure {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.info-gauge__word {
+  margin-left: var(--space-sm);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.info-gauge__word--low {
+  color: color-mix(in srgb, var(--color-status-warn) 65%, var(--color-text));
+}
+
+.info-gauge__word--critical {
+  color: var(--color-status-error);
+}
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.info-row__label {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.info-row__value {
+  font-weight: 600;
+  text-align: end;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .info-anim-fade {
+    animation: skypane-info-fade calc(var(--motion-slow) * 3) ease-in-out infinite;
+  }
+
+  .info-anim-sweep {
+    transform-origin: 10px 10px;
+    animation: skypane-info-sweep calc(var(--motion-slow) * 2) linear infinite;
+  }
+
+  .info-anim-twinkle {
+    animation: skypane-info-twinkle calc(var(--motion-slow) * 1.3) ease-in-out infinite;
+  }
+
+  .info-anim-twinkle--2 {
+    animation-delay: calc(var(--motion-slow) * 0.4);
+  }
+
+  .info-anim-twinkle--3 {
+    animation-delay: calc(var(--motion-slow) * 0.15);
+  }
+
+  .info-anim-twinkle--4 {
+    animation-delay: calc(var(--motion-slow) * 0.6);
+  }
+
+  .info-anim-float {
+    animation: skypane-info-float calc(var(--motion-slow) * 2.5) ease-in-out infinite;
+  }
+
+  .info-anim-zzz {
+    transform-box: fill-box;
+    opacity: 0;
+    animation: skypane-info-zzz calc(var(--motion-slow) * 1.5) linear infinite;
+  }
+
+  .info-anim-zzz--2 {
+    animation-delay: calc(var(--motion-slow) * 0.5);
+  }
+
+  .info-anim-zzz--3 {
+    animation-delay: var(--motion-slow);
+  }
+
+  .info-anim-glow {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: skypane-info-glow calc(var(--motion-slow) * 1.5) linear infinite;
+  }
+
+  .info-anim-glow--2 {
+    animation-delay: calc(var(--motion-slow) * 0.5);
+  }
+
+  .info-anim-glow--3 {
+    animation-delay: var(--motion-slow);
+  }
+
+  .info-anim-fill {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: skypane-info-fill calc(var(--motion-slow) * 0.7) var(--ease-out) backwards;
+  }
+
+  .info-gauge__fill--low,
+  .info-gauge__fill--critical {
+    animation: skypane-info-fill calc(var(--motion-slow) * 0.7) var(--ease-out) backwards,
+      skypane-info-blink calc(var(--motion-slow) * 0.8) ease-in-out calc(var(--motion-slow) * 0.7) infinite;
+  }
+}
+
+@keyframes skypane-info-fade {
+  0%, 25% { opacity: 1; }
+  45%, 100% { opacity: 0; }
+}
+
+@keyframes skypane-info-sweep {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes skypane-info-twinkle {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 1; }
+}
+
+@keyframes skypane-info-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes skypane-info-zzz {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(18px, -46px); opacity: 0; }
+}
+
+@keyframes skypane-info-glow {
+  0%, 100% { opacity: 0; transform: scale(0.6); }
+  8% { opacity: 1; transform: scale(1); }
+  26% { opacity: 1; transform: scale(1.15); }
+  34% { opacity: 0; transform: scale(1.3); }
+}
+
+@keyframes skypane-info-fill {
+  from { transform: scaleX(0); }
+}
+
+@keyframes skypane-info-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}

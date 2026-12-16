@@ -33,7 +33,8 @@ CLOCK_START = datetime(2030, 1, 1, tzinfo=timezone.utc)
 _SUCCESS_FLASH = (layout.DISPLAY_ROUTE, flash.FLASH_KEY_CALENDAR_CONNECT_OK)
 _INFO_FLASH = (layout.DISPLAY_ROUTE, flash.FLASH_KEY_CALENDAR_SYNC_DEFERRED)
 _ERROR_FLASH = (layout.DISPLAY_ROUTE, flash.FLASH_KEY_SAVE_FAILED)
-_PENDING_FLASH = (layout.HOME_ROUTE, flash.FLASH_KEY_QUIET_ON)
+# Home says quiet hours on with its info panel; the pending toast is read on Display.
+_PENDING_FLASH = (layout.DISPLAY_ROUTE, flash.FLASH_KEY_QUIET_ON)
 
 
 def _seed_frame(state_dir):

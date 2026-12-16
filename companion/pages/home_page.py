@@ -24,9 +24,9 @@ import companion.page_context as page_context
 import companion.ui.modal as ui_modal
 import companion.user_view as user_view
 from companion.pages import (
-    home_battery_row, home_diag_note, home_flight_card, home_notice, home_pills,
+    home_battery_row, home_diag_note, home_flight_card, home_info_panels, home_notice, home_pills,
     home_recent_strip, home_state, home_stats)
-from companion.settings import quiet_hours
+from companion.settings import quiet_hours, wake_interval
 from server import history_db
 from server.plane import name_overrides
 
@@ -245,13 +245,43 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
         + home_pills.pills_html(
             cfg, place, device_scope.scoped(DETECTION_PATH), home_battery_row.pill_html(
                 percent, _row_battery_level(ctx, percent),
-                percent is not None and _charging_likely(ctx)))
+                percent is not None and _charging_likely(ctx),
+                home_info_panels.BATTERY_DIALOG_ID),
+            screen_panel_id=home_info_panels.SCREEN_OFF_DIALOG_ID)
         + _stats_html(history, ctx.now, cfg)
         + home_recent_strip.recent_strip_html(
             rows, ctx.now, ctx.state_dir, ctx.gallery_entries or [], landscape=profile.width > profile.height)
         + "</div>"
         + quiet_hours_dialog_html(ctx, quiet_errors, quiet_submitted)
+        + _info_panels_html(ctx, percent, base_interval_s)
     )
+
+
+def _life_days(ctx, interval_s):
+    """The battery life estimate in whole days, or None when the recent
+    readings do not support one (too few, or not falling)."""
+    estimate = battery.battery_life_estimate(
+        wake_interval.wake_battery_rows(ctx.state_dir, ctx.now),
+        interval_s, interval_s, curve=page_context.device_curve(ctx.device))
+    days = estimate["days_remaining"]
+    if (estimate["trend"] == battery.LIFE_TREND_FALLING
+            and isinstance(days, int) and not isinstance(days, bool)):
+        return days
+    return None
+
+
+def _info_panels_html(ctx, percent, interval_s):
+    """The screen-off, quiet-hours and battery panels (personal view only)."""
+    if not user_view.is_personal_view():
+        return ""
+    cfg = ctx.device_config or {}
+    return (
+        home_info_panels.screen_off_panel_html(ctx.flash_key)
+        + home_info_panels.quiet_on_panel_html(
+            ctx.flash_key, cfg.get("quiet_hours_start") or home_pills.DEFAULT_QUIET_START,
+            cfg.get("quiet_hours_end") or home_pills.DEFAULT_QUIET_END)
+        + home_info_panels.battery_panel_html(
+            percent, _row_battery_level(ctx, percent), _life_days(ctx, interval_s), interval_s))
 
 
 def _stats_html(history, now, cfg):

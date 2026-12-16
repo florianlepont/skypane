@@ -27,7 +27,17 @@ offline (no contact).
   empty-picture box.
 - **Pills** (`home_pills.py`): Screen (a whole-pill switch), Quiet hours (a link pill, 44px tall at
   every width, opening the quiet-hours dialog), the place (leading to Location) and the battery
-  (with the hedged charging pill and a word for a low level).
+  (a link pill with the hedged charging pill and a word for a low level, opening the battery panel).
+- **Info panels** (`home_info_panels.py`, `.modal--info`): a bottom sheet on a phone, a centred
+  dialog from 700px. Each leads with an illustration on a 200px rounded tint (inline SVG; it moves
+  only under `prefers-reduced-motion: no-preference`), then the title, one or two sentences and one
+  primary button. Screen off (opened by `quick-switch.js` after a confirmed switch-off, or by the
+  `display_off` flash without script): the picture fading out and the dark cadence block (clock
+  hand, "every", "15 min" large, `.info-rhythm` on the accent colour). Quiet hours on (opened by the
+  `quiet_on` / `quiet_window_saved` flash): a night sky with the sleeping frame and the back of the
+  casing, a ring moving over its keys. Battery: the gauge filling to the level, the "Estimated
+  battery life" row, and the cadence block plus one sentence when low or very low. A panel opened
+  by a flash replaces that flash's toast.
 - **Statistics card**: a Day / Week pair of native radios with both panels in the markup. Day: the
   total split into departures and arrivals, a timeline of the hours (departures above the axis,
   arrivals below) and the busy hours; Week: seven bars scaled to the tallest with today marked;

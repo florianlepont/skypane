@@ -65,6 +65,30 @@ MESSAGES = {
     "home.quiet_or_choose": "Ou choisir ses heures",
     "home.quiet_switch_caption_on": "L’écran se repose pendant les heures choisies.",
     "home.quiet_switch_caption_off": "L’écran reste actif jour et nuit.",
+    "home.panel_screen_title": "Écran éteint",
+    "home.panel_screen_text":
+        "Le cadre économise sa batterie\u00a0: il ne vérifie plus le serveur que "
+        "toutes les %d minutes. Rallumez-le ici, il reprend à son prochain contact.",
+    "home.panel_quiet_title": "Heures calmes activées",
+    "home.panel_quiet_text":
+        "De %s à %s, le cadre dort et ne vérifie pas le serveur. Pour le réveiller, "
+        "appuyez sur n’importe quel bouton au dos du cadre.",
+    "home.panel_quiet_back": "Au dos",
+    "home.panel_battery_title": "Batterie",
+    "home.panel_battery_life": "Autonomie estimée",
+    "home.panel_battery_days": "environ %d jours",
+    "home.panel_battery_one_day": "environ 1 jour",
+    "home.panel_battery_under_day": "moins d’un jour",
+    "home.panel_battery_unknown": "Pas encore assez de mesures",
+    "home.panel_battery_low_note":
+        "Le cadre vérifie le serveur toutes les %d minutes, sans accélérer après vos "
+        "changements. Pensez à le recharger.",
+    "home.panel_battery_critical_note":
+        "Le cadre ne vérifie plus le serveur qu’une fois par heure. Rechargez-le "
+        "pour qu’il reprenne.",
+    "home.panel_every": "toutes les",
+    "home.panel_got_it": "Compris",
+    "home.panel_close": "Fermer",
     "home.battery_label": "Batterie",
     "home.battery_low": "Faible",
     "home.battery_critical": "Très faible",
