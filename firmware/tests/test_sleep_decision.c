@@ -23,10 +23,10 @@ static void failure_backs_off_from_zero(void)
     assert(plan.failed == true);
 }
 
-static void failure_caps_at_six_hours_and_saturates_at_uint8_max(void)
+static void failure_caps_at_one_hour_and_saturates_at_uint8_max(void)
 {
     fp_sleep_plan_t capped = fp_sleep_decide(FP_WAKE_OUTCOME_FAILED, 7, 0, 0);
-    assert(capped.sleep_s == 21600); /* 6 h cap */
+    assert(capped.sleep_s == 3600); /* 1 h cap */
     assert(capped.next_backoff_n == 8);
     assert(capped.failed == true);
 
@@ -87,12 +87,12 @@ static void repeated_failures_grow_to_the_cap_and_one_ok_resets(void)
             assert(p.sleep_s == 300);
         }
         assert(p.sleep_s >= prev);
-        assert(p.sleep_s <= 21600);
+        assert(p.sleep_s <= 3600);
         assert(p.next_backoff_n == (uint8_t)(n + 1));
         prev = p.sleep_s;
         n = p.next_backoff_n;
     }
-    assert(prev == 21600);
+    assert(prev == 3600);
     fp_sleep_plan_t ok = fp_sleep_decide(FP_WAKE_OUTCOME_OK, n, 300, 0);
     assert(ok.sleep_s == 300);
     assert(ok.next_backoff_n == 0);
@@ -101,7 +101,7 @@ static void repeated_failures_grow_to_the_cap_and_one_ok_resets(void)
 int main(void)
 {
     failure_backs_off_from_zero();
-    failure_caps_at_six_hours_and_saturates_at_uint8_max();
+    failure_caps_at_one_hour_and_saturates_at_uint8_max();
     ok_honours_the_server_interval_and_resets_the_counter();
     a_zero_server_sleep_is_a_failure_even_on_a_healthy_outcome();
     deferred_shortens_to_the_panel_wait_plus_five();

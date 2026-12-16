@@ -484,11 +484,19 @@ Plans:
   3. Turning the display off, turning quiet hours on and tapping the Home battery icon each show the owner-approved info panel, in English and French.
   4. Pages refresh every 10 s while the window is armed or open; an automatic refresh never arms or extends it.
   5. The firmware caps its failure backoff at 1 hour (host tests), released in fw-v1.2.9.
-  6. The cadence rules and their battery cost are in `ARCHITECTURE.md`; the EE04 is seen checking in about every 30 s for 10 minutes after a visit, then every 5 minutes.
+  6. The cadence rules and their battery cost are in `ARCHITECTURE.md`; the EE04 is seen checking in about every 30 s (15 s sleep plus the wake) for 10 minutes after a visit, then every 5 minutes.
 
 **Decisions**: `83-CONTEXT.md` (owner, 2026-12-16).
 **Not in this phase**: Wi-Fi light sleep (SEED-025, v1.5), waking during quiet hours, a shorter normal interval, battery measurements (Phase 78, v1.5).
-**Plans:** not planned yet (research next)
+**Plans:** 6 plans (3 waves)
+
+Plans:
+- [ ] 83-01-PLAN.md — One fast window for reactive mode and wizard, in the sleep composition; display off 15 min (wave 1)
+- [ ] 83-02-PLAN.md — Arming from visits and actions (app and Console), never from auto-refresh (wave 2)
+- [ ] 83-03-PLAN.md — Pages refresh every 10 s while armed or open; next-wake estimate knows the window (wave 2)
+- [ ] 83-04-PLAN.md — The three animated info panels in the personal app, per the approved mockup (wave 2)
+- [ ] 83-05-PLAN.md — Firmware backoff capped at 1 hour, released in fw-v1.2.9 (wave 1, release owner-gated)
+- [ ] 83-06-PLAN.md — ARCHITECTURE.md cadence rules, deploy, EE04 live check, verification (wave 3)
 
 ### Phase 84: Beta Telemetry and Tester Feedback
 
@@ -546,6 +554,6 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
 | 82. Flat Console on Phone | v1.3 | 8/8 | Complete | 2026-12-15 |
-| 83. Faster Frame Check-Ins | v1.3 | 0/TBD | Context gathered | - |
+| 83. Faster Frame Check-Ins | v1.3 | 0/6 | Planned | - |
 | 84. Beta Telemetry and Tester Feedback | v1.3 | 0/TBD | Not started | - |
 | 85. Global Audit Before Delivery | v1.3 | 0/TBD | Not started | - |

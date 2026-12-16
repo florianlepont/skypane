@@ -38,7 +38,7 @@ waking during quiet hours, a shorter normal interval, battery measurements
 | Battery empty | 1 h | 1 h (D-08) |
 | Server unreachable (firmware backoff) | 5 min doubling to 6 h | capped at 1 h, fw-v1.2.9 (D-10) |
 | After a firmware install, short key press | immediate | unchanged |
-| Page auto-refresh | 45 s | 10 s while the reactive window is armed or open, else 45 s (D-04) |
+| Page auto-refresh | 30 s (PR 1103) | 10 s while the reactive window is armed or open, else 30 s (D-04) |
 | Late / missing alerts | 3 / 12 missed wakes | unchanged |
 
 ### Reactive window
@@ -101,6 +101,20 @@ waking during quiet hours, a shorter normal interval, battery measurements
 - **D-10 Failure backoff capped at 1 hour** (owner, 10:16): 5, 10, 20, 40,
   then 60 minutes. Ships in fw-v1.2.9, the next release, which already
   carries the Phase 77 frame pages (PR 1098) and is tried on the EE04 first.
+
+### Discussion answers (owner, decision cards, 2026-12-16 11:05 Paris)
+
+- **D-11 Who arms the window:** the owner, the co-managers and an
+  administrator from the Console.
+- **D-12 Display-off and quiet-hours panels show every time** the action is
+  taken: a small sheet at the bottom with one "Compris" button.
+- **D-13 The battery panel always opens** from the Home battery icon: level
+  and estimated autonomy, plus the sentence on slower check-ins only when the
+  battery is low or empty.
+- **D-14 Nothing on screen says the reactive window is on.**
+- **D-15 The panels show in the personal app only**, not in the Console
+  (owner tapped "Appli et console", corrected in words at 11:05:
+  "Appli seulement").
 
 ### Rejected or deferred
 

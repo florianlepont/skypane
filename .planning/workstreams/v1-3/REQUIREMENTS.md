@@ -99,7 +99,7 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **CHK-01**: A visit to a frame's page or an action on it arms a 15 s check-in cadence for 10 minutes, started at the frame's next check-in and re-armed by each new visit or action; quiet hours, battery critical and battery low win; automatic page refreshes never arm it.
 - [ ] **CHK-02**: The getting-started wizard's fast check-ins use the same 15 s for 10 minutes, restarted at each completed step.
 - [ ] **CHK-03**: A frame with its display off checks in every 15 minutes; the personal app explains display off, quiet hours (wake it with a key on its back) and battery low or empty in short info panels, in English and French.
-- [ ] **CHK-04**: Pages refresh every 10 s while a frame's reactive window is armed or open, then every 45 s.
+- [ ] **CHK-04**: Pages refresh every 10 s while a frame's reactive window is armed or open, then every 30 s (the interval PR 1103 set).
 - [ ] **CHK-05**: The firmware caps its failure backoff at 1 hour (fw-v1.2.9), and the cadence rules and their battery cost are documented.
 
 ### Beta telemetry and tester feedback (owner request of 2026-12-16)

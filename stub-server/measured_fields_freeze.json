@@ -1,5 +1,5 @@
 {
-  "description": "The field-validation freeze list: what the v1.1 on-wall validation measures (wake cadence, battery telemetry, poll-state fields and the served image hash). A deploy must not change any of it. Values were recorded by running the current byos server, the poll cycle and the policy module, and test_measured_fields_freeze.py compares running code with this file. Change an entry only with the owner's agreement. The X-Wake-Stats entry in telemetry_request_headers was added with the owner's agreement of 2026-11-03 (owner-reported, in chat). The X-Diag entry was added by Phase 75 as planned in Phase 72 (decision D-07) and run with the owner's go-ahead of 2026-12-08.",
+  "description": "The field-validation freeze list: what the v1.1 on-wall validation measures (wake cadence, battery telemetry, poll-state fields and the served image hash). A deploy must not change any of it. Values were recorded by running the current byos server, the poll cycle and the policy module, and test_measured_fields_freeze.py compares running code with this file. Change an entry only with the owner's agreement. The X-Wake-Stats entry in telemetry_request_headers was added with the owner's agreement of 2026-11-03 (owner-reported, in chat). The X-Diag entry was added by Phase 75 as planned in Phase 72 (decision D-07) and run with the owner's go-ahead of 2026-12-08. DISPLAY_OFF_SLEEP_S and the display_off scenario went from 300 to 900 s with the owner's decision of 2026-12-16 (Phase 83, D-06, in the project thread).",
   "display_response_keys": {
     "measured_by": "Every wake reads these keys; the image hash decides whether the panel refreshes and sleep_s sets the cadence the validation times.",
     "keys": ["firmware", "image_hash", "image_url", "led_enabled", "reset", "sleep_s"]
@@ -52,7 +52,7 @@
     "values": {
       "WAKE_INTERVAL_MIN_S": 60,
       "WAKE_INTERVAL_MAX_S": 3600,
-      "DISPLAY_OFF_SLEEP_S": 300,
+      "DISPLAY_OFF_SLEEP_S": 900,
       "BATTERY_CRITICAL_SLEEP_S": 3600,
       "BATTERY_CRITICAL_MV": 3300,
       "BATTERY_CRITICAL_RECOVER_MV": 3700,
@@ -82,7 +82,7 @@
         "device_config": {"wake_interval_s": 600, "display_enabled": false},
         "poll_state": null,
         "headers": {},
-        "expect_sleep_s": 300
+        "expect_sleep_s": 900
       },
       {
         "name": "battery_critical_park",

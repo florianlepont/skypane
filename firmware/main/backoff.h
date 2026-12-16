@@ -4,5 +4,5 @@
 #pragma once
 #include <stdint.h>
 
-/* min(2^n * 5 min, 6 h), in seconds. n = consecutive failures. */
+/* min(2^n * 5 min, 1 h), in seconds. n = consecutive failures. */
 uint32_t fp_backoff_seconds(uint8_t n);

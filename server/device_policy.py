@@ -215,8 +215,16 @@ WAKE_INTERVAL_MIN_S = 60
 WAKE_INTERVAL_MAX_S = 3600
 
 # Fixed off-state check-in cadence while display_enabled is False,
-# independent of wake_interval_s.
-DISPLAY_OFF_SLEEP_S = 300
+# independent of wake_interval_s. The reactive window still shortens it.
+DISPLAY_OFF_SLEEP_S = 900
+
+# Fast check-ins (server/fast_checkins.py, server/wizard_fast.py): sleep_s
+# inside the window, the window's length from its first check-in, and how
+# long an arming waits for that check-in before it is dropped (the longest
+# normal cadence, display off, plus a margin is 15 minutes).
+FAST_CHECKIN_SLEEP_S = 15
+FAST_CHECKIN_WINDOW_S = 600
+FAST_CHECKIN_ARM_TTL_S = 900
 
 # Fixed check-in cadence while BATTERY EMPTY is active - one hour, since
 # detection is skipped entirely while parked.
