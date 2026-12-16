@@ -480,12 +480,14 @@ Plans:
   3. The battery cost of the short cadence is stated from `hardware/BATTERY-MODEL.md` (about 0.49 mAh per wake) and does not apply below the battery-low level.
   4. Architecture and deploy documents describe the cadence rules.
 
-**Decisions**: see `83-CONTEXT.md`. The owner's choice between the reactive mode, a shorter global interval, both or neither is open (card of 2026-12-15).
+**Decisions** (owner, 2026-12-16): reactive mode, 60 s for 15 minutes after a visit to a frame's page or an action on it, restarted by each new one; the normal interval stays 5 minutes (2 minutes refused for the battery); the firmware failure backoff is unchanged; pages refresh every 10 s while the window is open. Full list of pages and actions in `83-CONTEXT.md`.
 **Not in this phase**: a firmware release, waking a frame in deep sleep (its radio is off: impossible), any change to quiet hours, any production deploy without the owner's go.
-**Plans:** 0 plans
+**Plans:** 3 plans (3 waves)
 
 Plans:
-- [ ] TBD (run plan-phase 83 to break down)
+- [ ] 83-01-PLAN.md — The reactive window and the device server's short cadence (wave 1)
+- [ ] 83-02-PLAN.md — Open the window from the owner's list of pages and actions (wave 2)
+- [ ] 83-03-PLAN.md — Pages refresh every 10 s in the window, costs documented, live check on the EE04 (wave 3)
 
 ## Progress
 
@@ -508,4 +510,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
 | 82. Flat Console on Phone | v1.3 | 8/8 | Complete | 2026-12-15 |
-| 83. Faster Frame Check-Ins | v1.3 | 0/TBD | Not started | - |
+| 83. Faster Frame Check-Ins | v1.3 | 0/3 | Planned | - |

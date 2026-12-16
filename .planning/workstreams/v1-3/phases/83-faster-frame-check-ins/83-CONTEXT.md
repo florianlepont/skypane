@@ -1,7 +1,7 @@
 # Phase 83: Faster Frame Check-Ins - Context
 
 **Gathered:** 2026-12-15
-**Status:** inventory done and proposal shown to the owner on 2026-12-15; the owner's choice of option is open
+**Status:** settled by the owner on 2026-12-16 (reactive mode with page visits, no shorter global interval, no backoff change)
 
 <domain>
 ## Phase Boundary
@@ -42,7 +42,34 @@ A 15-minute window at 60 s instead of 300 s adds about 12 wakes, about
 </inventory>
 
 <decisions>
-## Proposal (shown to the owner 2026-12-15, choice open)
+## Owner decisions (2026-12-16)
+
+- **D-01 Reactive mode: yes.** A frame that its owner or an administrator
+  has just looked at or acted on checks in every 60 s for 15 minutes; each
+  new visit or action restarts the 15 minutes.
+- **D-02 Page visits count.** Opening a page of that frame starts the window,
+  so a style change made right after applies at the next minute.
+- **D-03 No shorter global interval.** 2 minutes refused (battery); the normal
+  interval stays 5 minutes.
+- **D-04 Failure backoff unchanged.** The firmware's 5 min doubling to 6 h is
+  left as it is; no firmware release in this phase.
+- **D-05 Pages refresh every 10 s while the window is open** (option 0 of the
+  card, "Mode reactif + pages").
+
+## Where the window starts (list shown to the owner 2026-12-16)
+
+- Visits, personal app: the frame's Home, Display (look, colours, special
+  looks, calendar), frame settings, Detection, Update.
+- Visits, Console: the frame's page (state and settings) and its Versions page.
+- Actions: look, colours, colour rules, special looks, calendar; quiet hours,
+  display on/off, LED, tracked runway; install or cancel an update, schedule a
+  release from the Console; Change Wi-Fi, screen calibration, wake interval.
+- Never: Flights, Airlines, account, language, theme, Console Users, System,
+  Editor (not about one frame).
+- Precedence kept: quiet hours, display off and battery critical win; the
+  window does nothing while the battery-low latch is set.
+
+## Proposal as shown (2026-12-15)
 
 - **P-01 Reactive mode (recommended).** After an action on a frame
   (update scheduled or accepted, Wi-Fi change, setting saved) or a visit to
@@ -56,3 +83,10 @@ A 15-minute window at 60 s instead of 300 s adds about 12 wakes, about
   13 days on the EE04), both, or no change.
 - Quiet hours are unchanged unless the owner asks.
 </decisions>
+
+<deferred>
+## Deferred
+
+- Capping the firmware failure backoff (5 min doubling to 6 h): raised by
+  Claude on 2026-12-15, the owner kept it as it is (D-04).
+</deferred>
