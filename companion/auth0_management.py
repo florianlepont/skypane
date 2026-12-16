@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Auth0 Management API client: create a database user and a password-change
-ticket so an invited person can set a password and sign in.
+ticket so an invited person can set a password and sign in, and delete the
+user when their SkyPane account is deleted.
 
 Required Management API scopes for the machine-to-machine application, and
 no others:
 
     create:users          POST /api/v2/users
     create:user_tickets   POST /api/v2/tickets/password-change
+    delete:users          DELETE /api/v2/users/{id}
 
 The client credential is read only from the environment (the environment
 file on the server); it is never written anywhere. This module does not log
@@ -73,6 +75,13 @@ REASON_BAD_TTL = "bad_ttl"
 REASON_BAD_TICKET_URL = "ticket_url_rejected"
 REASON_RATE_LIMITED = "rate_limited"
 REASON_FORBIDDEN = "permission_denied"
+REASON_BAD_IDENTITY = "bad_identity"
+REASON_OTHER_TENANT = "other_tenant"
+REASON_DELETE = "delete_failed"
+
+# A sign-in subject as Auth0 issues it ("auth0|<id>", "google-oauth2|<id>"):
+# printable, no space, bounded; it is sent percent-encoded as one path segment.
+SUB_MAX_LENGTH = 256
 
 
 @dataclasses.dataclass(frozen=True)
@@ -88,6 +97,8 @@ class TransportError(Exception):
 # A transport takes (url, json document, headers) and returns a Reply or
 # raises TransportError.
 Transport = Callable[[str, Mapping[str, Any], Mapping[str, str]], Reply]
+# A deleter takes (url, headers) and returns a Reply or raises TransportError.
+Deleter = Callable[[str, Mapping[str, str]], Reply]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -179,6 +190,26 @@ def requests_post_json(url: str, document: Mapping[str, Any],
         response = session.post(
             url, json=document, headers=dict(headers), allow_redirects=False,
             stream=True, verify=True, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
+        try:
+            return Reply(response.status_code, _read_capped(response, deadline))
+        finally:
+            response.close()
+    except requests.RequestException:
+        raise TransportError() from None
+    finally:
+        session.close()
+
+
+def requests_delete(url: str, headers: Mapping[str, str]) -> Reply:
+    """DELETE with the same hardened settings as `requests_post_json`."""
+    deadline = time.monotonic() + TOTAL_DEADLINE
+    session = requests.Session()
+    session.trust_env = False
+    session.verify = True
+    try:
+        response = session.delete(
+            url, headers=dict(headers), allow_redirects=False, stream=True,
+            verify=True, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
         try:
             return Reply(response.status_code, _read_capped(response, deadline))
         finally:
@@ -384,3 +415,59 @@ def create_invitation(environ: Mapping[str, str], email: str, result_url: str,
     return _ticket(cfg, post, auth,
                    {"email": email, "connection_id": cfg.connection_id},
                    result_url, ttl_sec, allow_insecure)
+
+
+def _same_tenant(cfg: MgmtConfig, iss: str) -> bool:
+    """Whether the stored issuer names the configured tenant (its Auth0
+    domain or custom domain), so a deletion never reaches another tenant."""
+    try:
+        parts = urllib.parse.urlsplit(iss)
+        host, port = (parts.hostname or "").lower(), parts.port
+    except ValueError:
+        return False
+    if not host or parts.username or parts.password:
+        return False
+    for domain in (cfg.base_url.split("://", 1)[1], cfg.custom_domain):
+        if domain and (host, port) == _host_port(domain):
+            return True
+    return False
+
+
+def _valid_sub(sub: object) -> bool:
+    return (isinstance(sub, str) and 0 < len(sub) <= SUB_MAX_LENGTH
+            and all(32 < ord(ch) < 127 for ch in sub))
+
+
+def delete_user(environ: Mapping[str, str], iss: str | None, sub: str | None,
+                post: Transport = requests_post_json,
+                delete: Deleter = requests_delete) -> Result:
+    """Delete the Auth0 user behind a SkyPane account's sign-in identity.
+
+    `iss` and `sub` are the account's stored identity. A user Auth0 no
+    longer knows counts as deleted. An account that never signed in (no
+    identity) has nothing to delete at Auth0 and returns ok. An issuer that
+    is not the configured tenant is refused. Never raises; the subject never
+    appears in a result.
+    """
+    if not iss and not sub:
+        return Result(True)
+    cfg = from_env(environ)
+    if cfg is None:
+        return Result(False, REASON_NOT_CONFIGURED)
+    if not isinstance(iss, str) or not _valid_sub(sub):
+        return Result(False, REASON_BAD_IDENTITY)
+    if not _same_tenant(cfg, iss):
+        return Result(False, REASON_OTHER_TENANT)
+    token, reason = _access_token(cfg, post)
+    if not token:
+        return Result(False, reason)
+    url = cfg.base_url + "/api/v2/users/" + urllib.parse.quote(str(sub), safe="")
+    try:
+        reply = delete(url, {"Authorization": "Bearer " + token})
+    except Exception:  # a broken transport must not escape to the caller
+        return Result(False, REASON_UNREACHABLE)
+    if reply.status in (204, 200, 404):
+        return Result(True)
+    if reply.status == 403:
+        return Result(False, REASON_FORBIDDEN)
+    return Result(False, _failure(reply, REASON_DELETE))

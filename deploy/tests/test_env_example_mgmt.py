@@ -41,6 +41,7 @@ def test_management_variables_are_commented_out_placeholders():
 def test_readme_documents_minimal_scopes_and_placeholders_only():
     readme = _README.read_text()
     assert "create:users" in readme and "create:user_tickets" in readme
+    assert "delete:users" in readme
     found = _assignments(readme)
     assert set(found) == set(_NAMES)
     for values in found.values():
