@@ -8,7 +8,7 @@
 -r requirements.in
 
 # Lint.
-ruff==0.17.6
+ruff==0.17.7
 # Coverage measurement/gate (pytest-cov bridges to this).
 coverage==7.18.0
 # Browser driver companion/browser/test_browser_ux.py uses to prove defects a
