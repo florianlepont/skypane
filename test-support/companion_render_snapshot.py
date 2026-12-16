@@ -208,6 +208,8 @@ _UNAUTH_POST_REQUESTS = (
     companion_app.LOGOUT_ROUTE,
     "/account/name",
     "/account/delete",
+    "/account/password",
+    "/account/address",
     "/welcome/address",
     "/start/name",
     "/start/style",

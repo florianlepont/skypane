@@ -88,6 +88,7 @@ _PUBLIC_EXEMPTIONS = {
     ("GET", routes.Exact("/welcome/address")),
     ("POST", routes.Exact("/welcome/address")),
     ("GET", routes.Exact("/account/deleted")),
+    ("GET", routes.Exact("/account/password/done")),
     ("GET", routes.Exact("/api/export/battery-history")),
 }
 _PUBLIC_EXEMPTIONS |= {("GET", routes.Exact(route)) for route in routes.EXPORT_EXTRA_ROUTES}
@@ -118,6 +119,7 @@ def test_public_routes_are_exactly_login_and_static_assets():
         ("GET", routes.Exact("/welcome/address")),
         ("POST", routes.Exact("/welcome/address")),
         ("GET", routes.Exact("/account/deleted")),
+        ("GET", routes.Exact("/account/password/done")),
         ("GET", routes.Exact("/api/export/battery-history")),
     }
     expected |= {("GET", routes.Exact(route)) for route in routes.EXPORT_EXTRA_ROUTES}
@@ -164,6 +166,8 @@ def test_signed_in_routes_are_account_its_name_the_preference_logout_and_session
         ("POST", routes.Exact(routes.SESSION_CHECK_ROUTE)),
         ("POST", routes.Exact("/account/name")),
         ("POST", routes.Exact("/account/delete")),
+        ("POST", routes.Exact("/account/password")),
+        ("POST", routes.Exact("/account/address")),
         ("GET", routes.Exact("/welcome/claim")),
     } | _PAIR_FRAME_ROUTES | _WIZARD_ROUTES
 
@@ -177,6 +181,8 @@ def test_every_other_route_is_admin_only_or_an_owner_device_route():
         ("POST", routes.Exact(routes.SESSION_CHECK_ROUTE)),
         ("POST", routes.Exact("/account/name")),
         ("POST", routes.Exact("/account/delete")),
+        ("POST", routes.Exact("/account/password")),
+        ("POST", routes.Exact("/account/address")),
         ("GET", routes.Exact("/welcome/claim")),
     } | _PAIR_FRAME_ROUTES | _WIZARD_ROUTES
     for r in routes.ROUTES:

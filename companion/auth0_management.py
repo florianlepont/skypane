@@ -9,6 +9,7 @@ no others:
     create:users          POST /api/v2/users
     create:user_tickets   POST /api/v2/tickets/password-change
     delete:users          DELETE /api/v2/users/{id}
+    update:users          PATCH /api/v2/users/{id} (address change)
 
 The client credential is read only from the environment (the environment
 file on the server); it is never written anywhere. This module does not log
@@ -56,6 +57,8 @@ MAX_BYTES = 64 * 1024
 # yet gets the short one. The caller chooses.
 FIRST_TICKET_TTL_SECONDS = 5 * 24 * 3600
 RENEWED_TICKET_TTL_SECONDS = 24 * 3600
+# A password change from the Account page: the person is at their browser.
+PASSWORD_TICKET_TTL_SECONDS = 10 * 60
 EMAIL_MAX_LENGTH = 254
 TICKET_URL_MAX_LENGTH = 2048
 # An Auth0 connection id: "con_" and sixteen letters or digits.
@@ -76,6 +79,8 @@ REASON_BAD_TICKET_URL = "ticket_url_rejected"
 REASON_RATE_LIMITED = "rate_limited"
 REASON_FORBIDDEN = "permission_denied"
 REASON_BAD_IDENTITY = "bad_identity"
+REASON_EXISTS = "exists"
+REASON_CHANGE_EMAIL = "change_email_failed"
 REASON_OTHER_TENANT = "other_tenant"
 REASON_DELETE = "delete_failed"
 
@@ -202,14 +207,25 @@ def requests_post_json(url: str, document: Mapping[str, Any],
 
 def requests_delete(url: str, headers: Mapping[str, str]) -> Reply:
     """DELETE with the same hardened settings as `requests_post_json`."""
+    return _hardened("DELETE", url, None, headers)
+
+
+def requests_patch_json(url: str, document: Mapping[str, Any],
+                        headers: Mapping[str, str]) -> Reply:
+    """PATCH JSON with the same hardened settings as `requests_post_json`."""
+    return _hardened("PATCH", url, document, headers)
+
+
+def _hardened(method: str, url: str, document: Mapping[str, Any] | None,
+              headers: Mapping[str, str]) -> Reply:
     deadline = time.monotonic() + TOTAL_DEADLINE
     session = requests.Session()
     session.trust_env = False
     session.verify = True
     try:
-        response = session.delete(
-            url, headers=dict(headers), allow_redirects=False, stream=True,
-            verify=True, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
+        response = session.request(
+            method, url, json=document, headers=dict(headers), allow_redirects=False,
+            stream=True, verify=True, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
         try:
             return Reply(response.status_code, _read_capped(response, deadline))
         finally:
@@ -436,6 +452,73 @@ def _same_tenant(cfg: MgmtConfig, iss: str) -> bool:
 def _valid_sub(sub: object) -> bool:
     return (isinstance(sub, str) and 0 < len(sub) <= SUB_MAX_LENGTH
             and all(32 < ord(ch) < 127 for ch in sub))
+
+
+def password_ticket(environ: Mapping[str, str], iss: str | None, sub: str | None,
+                    result_url: str, post: Transport = requests_post_json) -> Result:
+    """A password-change ticket link for the Auth0 user behind a SkyPane
+    account (`iss` / `sub`, its stored identity), valid
+    `PASSWORD_TICKET_TTL_SECONDS`, in `Result.link`.
+
+    The caller has just made the person sign in again (step-up), so the link
+    goes straight to their browser. `result_url` is where Auth0 sends them
+    after the change. Same tenant and subject checks as `delete_user`.
+    Never raises; the subject never appears in a result.
+    """
+    cfg = from_env(environ)
+    if cfg is None:
+        return Result(False, REASON_NOT_CONFIGURED)
+    if not isinstance(iss, str) or not _valid_sub(sub):
+        return Result(False, REASON_BAD_IDENTITY)
+    if not _same_tenant(cfg, iss):
+        return Result(False, REASON_OTHER_TENANT)
+    allow_insecure = environ.get(ENV_ALLOW_INSECURE) == "1"
+    if not _valid_result_url(result_url, allow_insecure):
+        return Result(False, REASON_BAD_RESULT_URL)
+    token, reason = _access_token(cfg, post)
+    if not token:
+        return Result(False, reason)
+    return _ticket(cfg, post, {"Authorization": "Bearer " + token}, {"user_id": str(sub)},
+                   result_url, PASSWORD_TICKET_TTL_SECONDS, allow_insecure)
+
+
+def change_email(environ: Mapping[str, str], iss: str | None, sub: str | None,
+                 new_email: str, post: Transport = requests_post_json,
+                 patch: Transport = requests_patch_json) -> Result:
+    """Change the address of the Auth0 user behind a SkyPane account and have
+    Auth0 send a confirmation link to the new one (`PATCH /api/v2/users/<id>`
+    with `verify_email`; scope `update:users`). The address becomes the
+    sign-in at once. Same tenant and subject checks as `delete_user`; a 409
+    (the address belongs to another Auth0 user) is `REASON_EXISTS`.
+    Never raises; neither address nor the subject appears in a result.
+    """
+    cfg = from_env(environ)
+    if cfg is None:
+        return Result(False, REASON_NOT_CONFIGURED)
+    if not isinstance(iss, str) or not _valid_sub(sub):
+        return Result(False, REASON_BAD_IDENTITY)
+    if not _same_tenant(cfg, iss):
+        return Result(False, REASON_OTHER_TENANT)
+    if not isinstance(new_email, str) or not _valid_email(new_email.strip().lower()):
+        return Result(False, REASON_BAD_EMAIL)
+    token, reason = _access_token(cfg, post)
+    if not token:
+        return Result(False, reason)
+    document: dict[str, Any] = {
+        "email": new_email.strip().lower(), "email_verified": False, "verify_email": True}
+    if cfg.connection:
+        document["connection"] = cfg.connection
+    url = cfg.base_url + "/api/v2/users/" + urllib.parse.quote(str(sub), safe="")
+    reply, reason = _call(patch, url, document, {"Authorization": "Bearer " + token})
+    if reply is None:
+        return Result(False, reason)
+    if reply.status == 200:
+        return Result(True)
+    if reply.status == 409:
+        return Result(False, REASON_EXISTS)
+    if reply.status == 403:
+        return Result(False, REASON_FORBIDDEN)
+    return Result(False, _failure(reply, REASON_CHANGE_EMAIL))
 
 
 def delete_user(environ: Mapping[str, str], iss: str | None, sub: str | None,
