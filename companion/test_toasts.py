@@ -33,7 +33,8 @@ _ONE_PER_TONE = (
     (_INFO, layout.DISPLAY_ROUTE, flash.FLASH_KEY_CALENDAR_SYNC_DEFERRED),
     (_WARNING, layout.DISPLAY_ROUTE, flash.FLASH_KEY_CALENDAR_SYNC_FAILED),
     (_ERROR, layout.DISPLAY_ROUTE, flash.FLASH_KEY_SAVE_FAILED),
-    (_PENDING, layout.HOME_ROUTE, flash.FLASH_KEY_QUIET_ON),
+    # Home says quiet hours on with its info panel, so the toast is read on Display.
+    (_PENDING, layout.DISPLAY_ROUTE, flash.FLASH_KEY_QUIET_ON),
 )
 _EXPECTED_ROLE = {
     _SUCCESS: "status", _INFO: "status", _PENDING: "status",
@@ -205,7 +206,7 @@ def test_pending_toasts_autohide_with_the_long_dwell_and_sticky_ones_do_not(
 def test_french_toast_speaks_its_tone_and_labels_its_controls_in_french(server, session):
     """a French page's toast carries the French spoken tone prefix, dismiss label and Undo"""
     body = _page(
-        server, session, "%s?flash=%s" % (layout.HOME_ROUTE, flash.FLASH_KEY_QUIET_ON),
+        server, session, "%s?flash=%s" % (layout.DISPLAY_ROUTE, flash.FLASH_KEY_QUIET_ON),
         lang="fr")
     toast = flash_toast(body)
     # French typography: a non-breaking space before the colon.
@@ -247,18 +248,19 @@ def test_no_toast_carries_a_style_attribute(server, session):
 
 def test_actions_are_real_controls_that_work_without_scripts(server, session):
     """the quick switches' Undo is a real POST form of the opposite state back to the same
-    page, and a coverage gap that closed meanwhile links to Health"""
+    page (Display here: Home says screen off and quiet hours on with its info panels), and a
+    coverage gap that closed meanwhile links to Health"""
     for key, route, state in (
             (flash.FLASH_KEY_QUIET_ON, app_module.QUICK_QUIET_HOURS_ROUTE, "off"),
             (flash.FLASH_KEY_DISPLAY_OFF, app_module.QUICK_DISPLAY_ROUTE, "on"),
             (flash.FLASH_KEY_LED_ON, app_module.QUICK_LED_ROUTE, "off")):
-        toast = flash_toast(_page(server, session, "/?flash=%s" % key))
+        toast = flash_toast(_page(server, session, "/display?flash=%s" % key))
         form = toast.select_one("form.toast__action-form")
         assert form.attrs.get("method") == "post" and (
             form.attrs.get("action") == _scoped(server, route))
         fields = {node.attrs["name"]: node.attrs["value"] for node in form.select("input")}
         token = fields.pop("csrf_token", "")
-        assert fields == {"state": state, "return_to": "/"}, "%s: got %r" % (key, fields)
+        assert fields == {"state": state, "return_to": "/display"}, "%s: got %r" % (key, fields)
         assert len(token) == 64, "%s: the undo form must carry the session's token" % key
     stale = flash_toast(_page(
         server, session, "/airlines?flash=%s" % flash.FLASH_KEY_MANUAL_PREFIX_STALE))
@@ -274,7 +276,7 @@ def test_undo_round_trip_without_scripts(make_app_server):
     cookie = login(server)
     status, headers, _ = http_request(
         server.url(app_module.QUICK_QUIET_HOURS_ROUTE), method="POST", cookie=cookie,
-        data=with_csrf(cookie, {"state": "on", "return_to": "/"}))
+        data=with_csrf(cookie, {"state": "on", "return_to": "/display"}))
     assert status == 303
     _s, _h, body = get(server, headers["Location"], cookie=cookie)
     form = flash_toast(body.decode("utf-8")).select_one("form.toast__action-form")
@@ -283,7 +285,7 @@ def test_undo_round_trip_without_scripts(make_app_server):
         server.base_url() + form.attrs["action"], method="POST", cookie=cookie,
         data=urllib.parse.urlencode(fields).encode())
     assert status == 303 and headers["Location"] == _scoped(
-        server, "/?flash=%s" % flash.FLASH_KEY_QUIET_OFF)
+        server, "/display?flash=%s" % flash.FLASH_KEY_QUIET_OFF)
     assert device_config.load_device_config(server.frame_dir)["quiet_hours_enabled"] is False
 
 

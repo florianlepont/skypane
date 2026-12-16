@@ -11,9 +11,9 @@ are provided by `Handler`.
 import sqlite3
 from urllib.parse import urlsplit
 
-from companion import access, device_scope, layout, routes
+from companion import access, device_scope, fast_arming, layout, routes
 from companion.sign_in import ACCOUNT_ROUTE
-from server import fleet_db, history_db
+from server import fast_checkins, fleet_db, history_db
 
 # Pages that are never under a device prefix.
 _GLOBAL_PAGES = (layout.UPDATE_ROUTE, ACCOUNT_ROUTE)
@@ -80,6 +80,11 @@ class DeviceDispatchMixin:
             if location is not None:
                 return self.redirect(location)
         state_dir = root if device is None else device.state_dir
+        if device is not None and fast_arming.arms(route, self.headers):
+            try:
+                fast_checkins.arm(device.state_dir)
+            except OSError:
+                pass  # costs only the fast check-ins, never the page
         with history_db.connection_scope(state_dir):
             return route.handler(self, route_match._replace(device=device))
 

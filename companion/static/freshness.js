@@ -16,6 +16,13 @@
   // of health_page.py's 180s STALE_PIPELINE_WARN_S.
   var AUTO_REFRESH_INTERVAL_MS = 30000;
 
+  // While the page's frame checks in every 15 s (its reactive window,
+  // server/fast_checkins.py), the page follows it every 10 s until the
+  // epoch-ms time the refresh pill carries in data-fast-until. Only the
+  // server puts that time there, and an automatic refresh never extends it.
+  var FAST_REFRESH_INTERVAL_MS = 10000;
+  var FAST_UNTIL_ATTR = "data-fast-until";
+
   // Retry ladder for a non-OK response or network failure: starts at
   // the normal cadence and doubles to a ten-minute ceiling, so a
   // failing server sees a strictly decreasing request rate, never a
@@ -497,6 +504,19 @@
   // The freshness wrapper carries the live data-loaded-at marker;
   // reading it off the just-fetched document (never Date.now()) is when
   // the content was actually generated, not when this browser parsed it.
+  var fastUntilMs = readFastUntil(document);
+
+  function readFastUntil(fromDoc) {
+    var marker = fromDoc.querySelector("[" + FAST_UNTIL_ATTR + "]");
+    var value = marker ? parseInt(marker.getAttribute(FAST_UNTIL_ATTR), 10) : NaN;
+    return isNaN(value) ? 0 : value;
+  }
+
+  // The cadence the loop should run at now.
+  function wantedIntervalMs() {
+    return Date.now() < fastUntilMs ? FAST_REFRESH_INTERVAL_MS : AUTO_REFRESH_INTERVAL_MS;
+  }
+
   function updateLoadedAt(fromDoc) {
     var fetchedMarker = fromDoc.querySelector("[data-loaded-at]");
     var rawValue = fetchedMarker ? fetchedMarker.getAttribute("data-loaded-at") : null;
@@ -510,6 +530,8 @@
     swapNodes(fromDoc);
     swapBatteryReadout(fromDoc);
     updateLoadedAt(fromDoc);
+    fastUntilMs = readFastUntil(fromDoc);
+    retimeLoop();
     // After the regions are in place, never before: a diff taken
     // against the document about to be thrown away would compare the
     // old page with itself.
@@ -685,7 +707,7 @@
     }
     if (arc) {
       // pathLength="100" on the arc: the dash offset is the share left.
-      var share = Math.min(1, elapsed / AUTO_REFRESH_INTERVAL_MS);
+      var share = Math.min(1, elapsed / loopIntervalMs);
       arc.setAttribute("stroke-dashoffset", (100 - share * 100).toFixed(1));
     }
   }
@@ -714,6 +736,7 @@
   // Single interval handle. Starting is a no-op when a handle already
   // exists, so repeated visibility toggles never stack two intervals.
   var intervalHandle = null;
+  var loopIntervalMs = AUTO_REFRESH_INTERVAL_MS;
 
   // The retry ladder's state. A pending retry is a one-shot timer, not
   // a second interval, so each failure schedules exactly one attempt.
@@ -765,6 +788,7 @@
       stopLoop();
       return;
     }
+    retimeLoop();
     if (retryHandle !== null) {
       // A retry is already scheduled; the ladder owns the cadence.
       return;
@@ -782,9 +806,21 @@
     if (intervalHandle !== null) {
       return;
     }
-    intervalHandle = window.setInterval(tick, AUTO_REFRESH_INTERVAL_MS);
+    loopIntervalMs = wantedIntervalMs();
+    intervalHandle = window.setInterval(tick, loopIntervalMs);
     syncLiveDot();
     startCounter();
+  }
+
+  // A running loop whose cadence no longer fits (the reactive window began
+  // or ended) restarts at the right one; the retry ladder keeps its own.
+  function retimeLoop() {
+    if (intervalHandle === null || loopIntervalMs === wantedIntervalMs()) {
+      return;
+    }
+    window.clearInterval(intervalHandle);
+    loopIntervalMs = wantedIntervalMs();
+    intervalHandle = window.setInterval(tick, loopIntervalMs);
   }
 
   function stopLoop() {

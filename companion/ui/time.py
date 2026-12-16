@@ -537,16 +537,24 @@ def refresh_marker_html(now):
 
     Every page on companion/static/freshness.js's background refresh
     renders this; the pill only appears for the moment a refresh is in
-    flight. Returns "" when `now` is falsy, so there is no honest instant
-    to render and freshness.js's loop never starts.
+    flight. While the request's frame has its reactive window armed or
+    open, the pill also carries `data-fast-until` (epoch ms) and
+    freshness.js refreshes faster until then. Returns "" when `now` is
+    falsy, so there is no honest instant to render and freshness.js's loop
+    never starts.
     """
     if not now:
         return ""
+    # Imported here: device_scope reads server state, this module is markup.
+    from companion import device_scope
+    fast_until = device_scope.current_fast_until()
+    fast_attr = "" if fast_until is None else ' data-fast-until="%d"' % (fast_until * 1000)
     return (
         '<p class="page-header__freshness page-header__freshness--silent">'
-        '<span class="refresh-pill" data-refresh-pill data-loaded-at="%s" hidden>%s%s</span>'
+        '<span class="refresh-pill" data-refresh-pill data-loaded-at="%s"%s hidden>%s%s</span>'
         "</p>"
-    ) % (escape_html(now), icon_html("icon-refresh"), escape_html(i18n.t(REFRESH_PILL_TEXT)))
+    ) % (escape_html(now), fast_attr, icon_html("icon-refresh"),
+         escape_html(i18n.t(REFRESH_PILL_TEXT)))
 
 
 def local_timestamp_html(ts, now_ts, fallback="", lang=None):

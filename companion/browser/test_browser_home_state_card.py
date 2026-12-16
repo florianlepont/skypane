@@ -216,14 +216,15 @@ def test_battery_is_read_on_health_not_on_the_personal_home(new_context, make_ap
 
 def test_screen_switch_with_scripts_blocked(new_context, make_app_server):
     """with JavaScript disabled the Screen pill's switch still posts, persists, redirects to Home
-    and shows the flash plus the flipped switch"""
+    and shows the screen-off panel (in place of the toast) plus the flipped switch"""
     server = make_app_server(seed=_seed, fake_providers=True)
     with _no_js_page(new_context, server, layout.HOME_ROUTE) as page:
         assert page.locator(SCREEN_BUTTON).get_attribute("aria-checked") == "true"
         with page.expect_navigation():
             page.locator(SCREEN_BUTTON).click()
         assert page.url == server.url(layout.HOME_ROUTE) + "?flash=display_off"
-        assert page.locator(FLASH).count() == 1
+        assert page.locator(FLASH).count() == 0
+        assert page.locator("#dlg-screen-off").is_visible()
         assert device_config.load_device_config(server.frame_dir)["display_enabled"] is False
         assert page.locator(SCREEN_BUTTON).get_attribute("aria-checked") == "false"
 
@@ -654,7 +655,7 @@ def _wait_controls_settled(page):
 def test_a_switch_flips_in_place_and_the_state_regions_follow(new_context, make_app_server):
     """pressing the screen switch posts over fetch: the page is never reloaded (a marker on window
     survives, no navigation happens), the switch, the title block and the saved config all change,
-    and pressing it again restores them"""
+    and pressing it again (once the screen-off panel is closed) restores them"""
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open_home(new_context, server, "en", VIEWPORT_PHONE)
     try:
@@ -669,6 +670,8 @@ def test_a_switch_flips_in_place_and_the_state_regions_follow(new_context, make_
             timeout=15000)
         assert page.get_attribute(SCREEN_BUTTON, "aria-checked") == "false"
         assert device_config.load_device_config(server.frame_dir)["display_enabled"] is False
+        page.locator("#dlg-screen-off .modal__done").click()
+        page.locator("#dlg-screen-off").wait_for(state="hidden")
         page.locator(SCREEN_BUTTON).click()
         page.wait_for_function(
             "() => document.querySelector('.home-state__title').textContent.trim() === 'Online'"

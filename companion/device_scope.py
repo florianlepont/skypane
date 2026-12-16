@@ -26,7 +26,7 @@ import urllib.parse
 
 from companion import access, prefs
 from server import (
-    device_config, device_dirs, fleet_db, frame_calibration, frame_window,
+    device_config, device_dirs, fast_checkins, fleet_db, frame_calibration, frame_window,
     hardware, history_db, state_store, wake, wifi_setup_request)
 
 # Never carries a MAC, token or secret: the type is safe to hand to templates.
@@ -351,6 +351,15 @@ def current_device():
 
 def current_devices():
     return _SCOPE_CTX.get()[1]
+
+
+def current_fast_until():
+    """Until when (epoch s) this request's frame has its reactive window
+    armed or open, or None: its pages refresh faster until then."""
+    device = current_device()
+    if device is None:
+        return None
+    return fast_checkins.fast_until(device.state_dir)
 
 
 # One row of the frame switcher. `co_managed` marks a frame the viewer

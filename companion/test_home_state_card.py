@@ -213,15 +213,15 @@ def test_a_database_error_in_a_home_read_still_serves_the_page(tmp_path, monkeyp
 @pytest.mark.parametrize("mv,level,word", [
     (4000, "ok", None), (3381, "low", "Low"), (3300, "low", "Low")])
 def test_battery_pill_shows_the_charge_and_a_word_for_a_low_level(tmp_path, mv, level, word):
-    """the battery pill is one static capsule: the label and the percentage, plus a level word for
-    a low reading so colour is never the only signal"""
+    """the battery pill is one capsule that opens the battery panel: the label and the
+    percentage, plus a level word for a low reading so colour is never the only signal"""
     _seed_battery(tmp_path, mv)
     pill = _tree(tmp_path).select_one(".home-battery-pill")
     assert "home-battery-pill--%s" % level in pill.attrs["class"]
     text = " ".join(pill.text().split())
     assert text.startswith("Battery ") and "%" in text
     assert ("\u00b7" in text) == (word is not None) and (word is None or word in text)
-    assert pill.tag == "span" and "href" not in pill.attrs
+    assert pill.tag == "a" and pill.attrs["href"] == "#dlg-battery"
 
 
 def test_battery_pill_without_a_reading_says_so(tmp_path):
@@ -309,11 +309,13 @@ def _lang_cookie(cookie, lang):
 def test_post_round_trip_persists_flashes_and_returns_to_home(make_app_server):
     """posting the Screen pill's own fields persists the flip, redirects to Home with the matching
     flash key, Home then shows that flash text and the opposite button; no JS header is involved,
-    so this is exactly the scripts-blocked path"""
+    so this is exactly the scripts-blocked path; switching off shows the screen-off panel open in
+    place of the toast"""
     server = make_app_server(fake_providers=True)
     cookie = login(server)
     for state, flash, text, expected in (
-            ("off", "display_off", "Screen switched off", False),
+            ("off", "display_off", 'id="dlg-screen-off" aria-labelledby="dlg-screen-off-title" open',
+             False),
             ("on", "display_on", "Screen switched on", True)):
         body = with_csrf(
             cookie, {layout.QUICK_STATE_FIELD: state, "return_to": layout.HOME_ROUTE})
