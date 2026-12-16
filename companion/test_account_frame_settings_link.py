@@ -25,7 +25,7 @@ def _gears(tree):
 def _frame_dialogs(tree):
     """The dialogs of a page other than the Account page's own "Your name"
     dialog: a frame's dialogs never sit on the Account page."""
-    return [d for d in tree.select("dialog") if d.attrs.get("id") != "dlg-account-name"]
+    return [d for d in tree.select("dialog") if d.attrs.get("id") not in ("dlg-account-name", "dlg-account-delete")]
 
 
 def _account(rig, who, lang=None):

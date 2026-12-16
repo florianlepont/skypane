@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from companion import build_info, frame_status, i18n, layout, prefs
 from companion.ui import components as ui_components, groups as ui_groups, shell as ui_shell
-from companion.pages import account_name_page, co_managers_card, pair_frame_page
+from companion.pages import account_delete_page, account_name_page, co_managers_card, pair_frame_page
 
 ACCOUNT_TITLE = i18n.msg("account.account", "Account")
 ACCOUNT_PURPOSE = i18n.msg(
@@ -196,10 +196,19 @@ def _build_line_html():
             escape(i18n.t(_BUILD_HINT))))
 
 
-def render(identity, ui_theme="auto", frames=(), now=None):
+def _deletion_html(deletion):
+    if deletion is None:
+        return ""
+    owned, shared, has_places = deletion
+    return account_delete_page.row_html() + account_delete_page.dialog_html(
+        owned, shared, has_places)
+
+
+def render(identity, ui_theme="auto", frames=(), now=None, deletion=None):
     """The Account page body for `identity`, listing `frames` (the caller's
     own `FrameSummary` values). `now` (epoch seconds) dates the last-seen
-    words."""
+    words. `deletion` (owned names, co-managed names, has places), when
+    given, adds the Delete my account row and its confirmation."""
     frames = tuple(frames)
     name_row = dialog = ""
     if identity.names is not None:
@@ -236,5 +245,6 @@ def render(identity, ui_theme="auto", frames=(), now=None):
             preferences_html, label=i18n.t(_PREFERENCES_TEXT), label_id="account-preferences")
         + about_html
         + sign_out_html
+        + _deletion_html(deletion)
         + _build_line_html()
         + dialog)
