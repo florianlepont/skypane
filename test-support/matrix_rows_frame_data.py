@@ -6,7 +6,8 @@ sample middle segment.
 """
 
 ROWS = {
-    # Any signed-in person reads what a frame reports; anonymous goes to sign-in.
-    ("GET", "/frame-data"): "signed-in",
+    # Anyone reads what a frame reports, signed in or not: the wizard and the
+    # frame label link here before the person has an account.
+    ("GET", "/frame-data"): "public",
 }
 SAMPLES = {}

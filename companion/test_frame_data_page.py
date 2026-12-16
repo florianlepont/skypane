@@ -90,10 +90,30 @@ def test_every_signed_in_person_opens_the_page(rig, who):
     assert "<h1" in body
 
 
-def test_an_anonymous_visitor_is_sent_to_sign_in(rig):
-    status, headers, _body = rig.get(None)
-    assert status in (302, 303)
-    assert headers["Location"].startswith("/login")
+@pytest.mark.parametrize("lang", _LANGS)
+def test_an_anonymous_visitor_reads_the_page_without_navigation(rig, lang):
+    """The wizard and the frame label link here before sign-up: a visitor with
+    no session gets the whole page, with no navigation and no way into
+    Account."""
+    status, _headers, body = rig.get(None, lang)
+    assert status == 200
+    signed_in = _main(rig.text("owner", lang))
+    anonymous = _main(body)
+    assert anonymous == signed_in.replace(_back_link(signed_in), "")
+    assert frame_data_page.CONTACT_ADDRESS in anonymous
+    assert 'href="/account"' not in body
+    assert "sidebar-nav" not in body
+    assert 'href="/account"' in signed_in
+
+
+def _back_link(main):
+    return re.search(r'<p class="credits-back[^"]*">.*?</p>', main, re.S).group(0)
+
+
+def test_a_signed_in_person_keeps_the_navigation_and_the_back_link(rig):
+    body = rig.text("owner", "en")
+    assert 'href="/account"' in _main(body)
+    assert "sidebar-nav" in body
 
 
 @pytest.mark.parametrize("who", ("owner", "frameless", "admin"))

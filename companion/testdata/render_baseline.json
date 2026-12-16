@@ -419,8 +419,8 @@
    "status": 303
   },
   "GET /frame-data": {
-   "location": "/login?next=%2Fframe-data",
-   "status": 303
+   "location": null,
+   "status": 200
   },
   "GET /frame-preview/white.png": {
    "location": "/login",

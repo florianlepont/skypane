@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The page that tells a signed-in person what a frame reports: every item a
+"""The page that tells anyone what a frame reports: every item a
 frame sends at a wake, what it is for, how long it is kept and who sees it,
 what is never sent, and the copies and logs that also hold the values.
 
@@ -317,8 +317,9 @@ def _copies_rows():
         for icon, label, detail in rows)
 
 
-def render():
-    """The page body for the request language set through prefs."""
+def render(back=True):
+    """The page body for the request language set through prefs. `back`
+    adds the link back to Account, for a signed-in person only."""
     never_rows = _plain_rows(
         [(icon, label, None) for icon, label in NEVER_SENT]
         + [("icon-shield", _NEVER_GUARD_LABEL, _NEVER_GUARD_DETAIL)])
@@ -327,7 +328,7 @@ def render():
         ("icon-nav-home", _SEEN_HOUSEHOLD_LABEL, _SEEN_HOUSEHOLD_DETAIL),
         ("icon-shield", _SEEN_NOBODY_LABEL, _SEEN_NOBODY_DETAIL)))
     title = i18n.t(FRAME_DATA_TITLE)
-    title_html = _back_link_html() + '<h1 class="page-title">%s</h1>' % layout.escape_html(title)
+    title_html = (_back_link_html() if back else "") + '<h1 class="page-title">%s</h1>' % layout.escape_html(title)
     return (
         layout.page_header(
             title, purpose=i18n.t(FRAME_DATA_PURPOSE), title_html=title_html)
