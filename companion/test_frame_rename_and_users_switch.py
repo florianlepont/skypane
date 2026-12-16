@@ -148,7 +148,7 @@ def test_the_rename_dialog_shows_the_name_equal_buttons_and_french_labels(rig):
     dialog = _dialog(fx.get(server, cookies["owner"], home)[2], seed.owned_id)
     field = dialog.select_one('input[name="name"]')
     assert field.attrs["value"] == "Kitchen" and field.attrs["maxlength"] == "40"
-    assert dialog.attrs["class"] == "modal modal--compact modal--top"
+    assert dialog.attrs["class"] == "modal modal--compact modal--top modal--roomy"
     assert dialog.select_one("h2").text() == "Rename frame"
     assert dialog.select_one('button[type="submit"]').text() == "Save"
     assert dialog.select_one("a.modal__dismiss--button").text() == "Cancel"

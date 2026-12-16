@@ -40,6 +40,7 @@ KNOBS = (
     "mgmt_ticket_body",    # raw body for POST /api/v2/tickets/password-change
     "mgmt_delete_status",  # HTTP status for DELETE /api/v2/users/<id>
     "mgmt_delete_body",    # raw body for DELETE /api/v2/users/<id>
+    "mgmt_patch_status",   # HTTP status for PATCH /api/v2/users/<id>
     "mgmt_delay_s",        # sleep before answering any Management call
 )
 
@@ -305,6 +306,7 @@ class _Management:
         self.users = {}
         self.requests = []
         self.token_forms = []
+        self.patched = None
 
     def _pause(self):
         delay = self.fake.knob("mgmt_delay_s", 0)
@@ -361,6 +363,35 @@ class _Management:
             if known == user_id:
                 del self.users[email]
                 return 204, ""
+        return 404, json.dumps({"error": "The user does not exist."})
+
+    def patch(self, path, bearer, body):
+        """Return (status, body_text) for PATCH /api/v2/users/<id> changing the
+        address: 200 for a known user, 409 when another user has the address,
+        404 for an unknown user. The last accepted document is kept in
+        `self.patched`."""
+        self._pause()
+        self.requests.append((path, body, bearer))
+        if bearer != "Bearer " + MGMT_TOKEN or not isinstance(body, dict):
+            return 401, json.dumps({"error": "Unauthorized"})
+        if "update:users" not in self.scopes:
+            return 403, json.dumps({"error": "Forbidden"})
+        status = self.fake.knob("mgmt_patch_status")
+        if status:
+            return status, "{}"
+        prefix = "/api/v2/users/"
+        user_id = urllib.parse.unquote(path[len(prefix):]) if path.startswith(prefix) else ""
+        email = str(body.get("email", "")).lower()
+        if not email or body.get("connection") != self.connection:
+            return 400, json.dumps({"error": "bad payload"})
+        if self.users.get(email, user_id) != user_id:
+            return 409, json.dumps({"error": "The specified new email already exists"})
+        for known_email, known in list(self.users.items()):
+            if known == user_id:
+                del self.users[known_email]
+                self.users[email] = user_id
+                self.patched = dict(body)
+                return 200, json.dumps({"user_id": user_id, "email": email})
         return 404, json.dumps({"error": "The user does not exist."})
 
     def _create_user(self, body):
@@ -455,6 +486,17 @@ def _make_handler(fake):
                 self._send(404, "not found")
                 return
             status, text = fake.mgmt.delete(parts.path, self.headers.get("Authorization"))
+            self._send(status, text, {"Content-Type": "application/json"})
+
+        def do_PATCH(self):
+            body = self._read_body()
+            parts = urllib.parse.urlsplit(self.path)
+            fake.record("PATCH", parts.path, {})
+            if fake.mgmt is None:
+                self._send(404, "not found")
+                return
+            status, text = fake.mgmt.patch(
+                parts.path, self.headers.get("Authorization"), body)
             self._send(status, text, {"Content-Type": "application/json"})
 
         def do_POST(self):

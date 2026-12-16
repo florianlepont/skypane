@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from companion import build_info, frame_status, i18n, layout, prefs
 from companion.ui import components as ui_components, groups as ui_groups, shell as ui_shell
-from companion.pages import account_delete_page, account_name_page, account_password_page, co_managers_card, pair_frame_page
+from companion.pages import account_address_page, account_delete_page, account_name_page, account_password_page, co_managers_card, pair_frame_page
 
 ACCOUNT_TITLE = i18n.msg("account.account", "Account")
 ACCOUNT_PURPOSE = i18n.msg(
@@ -204,12 +204,14 @@ def _deletion_html(deletion):
         owned, shared, has_places)
 
 
-def render(identity, ui_theme="auto", frames=(), now=None, deletion=None, password=False):
+def render(identity, ui_theme="auto", frames=(), now=None, deletion=None, password=False,
+           address=False):
     """The Account page body for `identity`, listing `frames` (the caller's
     own `FrameSummary` values). `now` (epoch seconds) dates the last-seen
     words. `deletion` (owned names, co-managed names, has places), when
     given, adds the Delete my account row and its confirmation; `password`
-    adds the Password row and its sheet."""
+    adds the Password row and its sheet; `address` makes the Email row open
+    the "Change your email address" sheet."""
     frames = tuple(frames)
     name_row = dialog = ""
     if identity.names is not None:
@@ -218,9 +220,14 @@ def render(identity, ui_theme="auto", frames=(), now=None, deletion=None, passwo
     password_row = account_password_page.row_html() if password else ""
     if password:
         dialog += account_password_page.dialog_html()
+    if address:
+        email_row = account_address_page.row_html(i18n.t(_EMAIL_TEXT), identity.email)
+        dialog += account_address_page.dialog_html()
+    else:
+        email_row = _value_row(_EMAIL_TEXT, identity.email)
     identity_html = (
         name_row
-        + _value_row(_EMAIL_TEXT, identity.email)
+        + email_row
         + password_row
         + _role_row(identity, frames))
     resolved_theme = ui_theme if ui_theme in layout.UI_THEME_CHOICES else "auto"

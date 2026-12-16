@@ -69,7 +69,7 @@ def dialog_html(owned_names, shared_names, has_places):
     return ui_modal.dialog_html(
         DIALOG_ID, i18n.t(TITLE), DELETE_ROUTE, layout.csrf_field(), body,
         i18n.t(SUBMIT), i18n.t(CANCEL), ACCOUNT_ROUTE, destructive=True,
-        confirm_only=True, return_on_close=True, variant="compact-top",
+        confirm_only=True, return_on_close=True, variant="sheet",
         scrim_close=True, danger_icon=TRASH_ICON)
 
 

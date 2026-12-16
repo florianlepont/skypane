@@ -124,8 +124,8 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **DEL-02**: The administrator deletes any other account from the Console, owners of frames included, with a confirmation listing what is erased.
 - [ ] **DEL-03**: A deletion erases the user row, names, sessions, memberships, places and the Auth0 identity, retires each owned frame with its directory and history archives wiped, and redacts the address in the audit log while keeping one deletion row.
 - [ ] **DEL-04**: `/frame-data` and `COMPLIANCE.md` explain how to delete, what is erased and the 14-day backup delay, in English and French.
-- [ ] **ACC-01**: A signed-in person changes their password from the Account page after confirming the current one at Auth0, and lands back on Account with a confirmation.
-- [ ] **ACC-02**: A signed-in person changes their e-mail address from the Account page after confirming their password at Auth0; the new address is their sign-in and their SkyPane address at once, and Auth0 sends a confirmation link to it.
+- [x] **ACC-01**: A signed-in person changes their password from the Account page after confirming the current one at Auth0, and lands back on Account with a confirmation.
+- [x] **ACC-02**: A signed-in person changes their e-mail address from the Account page after confirming their password at Auth0; the new address is their sign-in and their SkyPane address at once, and Auth0 sends a confirmation link to it.
 - [ ] **DEL-05**: A deletion is all or nothing: an interruption at any step leaves the database and the files unchanged.
 
 ## v2 Requirements
@@ -232,8 +232,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DEL-03 | Phase 86 | Pending |
 | DEL-04 | Phase 86 | Pending |
 | DEL-05 | Phase 86 | Pending |
-| ACC-01 | Phase 86 | Pending |
-| ACC-02 | Phase 86 | Pending |
+| ACC-01 | Phase 86 | Complete |
+| ACC-02 | Phase 86 | Complete |
 
 **Coverage:**
 - v1.3 requirements: 74 total (BAT-04 to BAT-06 moved to v1.5 on 2026-12-16; TEL, FBK and AUD added the same day)

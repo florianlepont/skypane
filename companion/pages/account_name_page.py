@@ -89,5 +89,5 @@ def dialog_html(first, last):
     return ui_modal.dialog_html(
         DIALOG_ID, i18n.t(TITLE), NAME_ROUTE, layout.csrf_field(), body,
         i18n.t(ui_save_bar.SAVE_TEXT), i18n.t(ui_save_bar.CANCEL_TEXT), ACCOUNT_ROUTE,
-        open_=error is not None, return_on_close=True, variant="compact-top",
+        open_=error is not None, return_on_close=True, variant="sheet",
         scrim_close=True)

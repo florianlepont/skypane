@@ -209,6 +209,7 @@ _UNAUTH_POST_REQUESTS = (
     "/account/name",
     "/account/delete",
     "/account/password",
+    "/account/address",
     "/welcome/address",
     "/start/name",
     "/start/style",
