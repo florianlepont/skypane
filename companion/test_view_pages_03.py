@@ -783,15 +783,23 @@ def test_flights_catalog_keys_all_present_in_merged_catalog():
 
 
 def test_home_recent_flight_age_is_an_element_reading_exactly_as_before(tmp_path):
-    """Home's detection age (in the flight card) is a <time data-relative> element carrying the
-    ROW's own instant, reading what the ladder reads in both languages"""
+    """Home's detection age (in the flight card of a frame past its check-in, which carries no
+    next-picture lines) is a <time data-relative> element carrying the ROW's own instant,
+    reading what the ladder reads in both languages; an on-time card leaves it out"""
     now = "2026-08-27T12:00:00+00:00"
     flight_ts = "2026-08-27T11:50:00+00:00"
     for lang in ("en", "fr"):
         sub = tmp_path / lang
         prefs.set_request_prefs(lang=lang)
         try:
-            rendered = home_page.render(_home_seeded_ctx(sub, now, flight_ts))
+            ctx = _home_seeded_ctx(sub, now, flight_ts)
+            on_time = home_page.render(ctx)
+            assert 'class="home-flight__next"' in on_time, lang
+            assert 'class="home-flight__detected"' not in on_time, lang
+            # A day without a check-in: the frame has lost contact.
+            ctx = _home_seeded_ctx(tmp_path / (lang + "-silent"), now, flight_ts)
+            ctx["last_checkin_ts"] = "2026-08-26T12:00:00+00:00"
+            rendered = home_page.render(ctx)
             expected_age = layout.relative_age_text(600, lang=lang)
             cell = re.search(r'<div class="home-flight__detected">[^<]*(<time .*?</time>)</div>', rendered)
             assert cell is not None, (

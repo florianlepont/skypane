@@ -51,6 +51,7 @@ MESSAGES = {
     "home.cadence_info_label": "À propos des mises à jour",
     "home.next_picture": "Image suivante %s",
     "home.cadence_rule": "Le cadre change d’image toutes les %s",
+    "home.cadence_rule_short": "Toutes les %s",
     "home.cadence_no_interval":
         "Pour économiser sa batterie, le cadre dort entre deux mises à jour\u00a0: "
         "il ne se rafraîchit donc pas en continu.",

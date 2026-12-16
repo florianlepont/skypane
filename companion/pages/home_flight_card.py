@@ -109,14 +109,17 @@ def _meta_html(row, now, cadence=""):
     callsign = row.get("callsign") or row.get("hex") or "—"
     airline = panel_render.display_airline_name(row.get("airline")) or ""
     ts = row.get("ts")
+    # Beside the next-picture lines the detection time is one duration too
+    # many; it stays when the card carries no such lines (a late or silent
+    # frame), where it is the only clue to the picture's age.
     detected = (
-        escape_html(i18n.t(DETECTED_TEXT)).replace("%s", layout.relative_time_html(ts, now))
-        if ts else "")
+        '<div class="home-flight__detected">%s</div>' % escape_html(i18n.t(DETECTED_TEXT)).replace(
+            "%s", layout.relative_time_html(ts, now))
+        if ts and not cadence else "")
     details = [part for part in (_route_text(row), row.get("aircraft_type") or "") if part]
     return (
         '<div class="home-flight__meta">%s<div class="home-flight__call tnum">%s</div>'
-        '<div class="home-flight__airline">%s</div>%s%s'
-        '<div class="home-flight__detected">%s</div></div>'
+        '<div class="home-flight__airline">%s</div>%s%s%s</div>'
     ) % (
         _badge_html(row.get("confirmed_state")), escape_html(callsign),
         escape_html(airline or i18n.t(AIRLINE_UNKNOWN_TEXT)),
