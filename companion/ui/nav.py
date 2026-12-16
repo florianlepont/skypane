@@ -507,22 +507,25 @@ REFRESH_PENDING_ATTR = "data-pending"
 # Duplicated rather than imported — freshness.js is a static asset, not
 # a Python module.
 
-# HEALTH: swaps each row's <summary> (state icon, verdict, value) and
-# nothing else inside the rows card. The row's <details> and its body are
-# never replaced: a replaced <details> would close a row the visitor had
-# opened, and a replaced body would leave battery-trend.js's chart
-# permanently dead (it captures its DOM once). The registry card and its
-# filter bar are excluded for list-filter.js's sake.
+# HEALTH: swaps each row's <summary> (state icon, verdict, value) and the
+# battery view's section whole (level, chart, readings): battery-trend.js
+# wires a replaced chart again on the swap event and keeps the visitor's
+# unit and period. Other rows' <details> are never replaced: a replaced
+# <details> would close a row the visitor had opened. The registry card
+# and its filter bar are excluded for list-filter.js's sake.
 
 # HOME: the regions that change between polls, plus the silent refresh
 # marker. The recent-flights SECTION, not its <ul>, is the target so the
 # empty-state-to-list transition is covered too. The frame-state card is
 # swapped whole: its two buttons are plain POST forms with no half-typed
-# value to lose. Not nested.
+# value to lose. The statistics card swaps its two panels only, never the
+# Day/Week radios above them, so the visitor's chosen period stays. Not
+# nested.
 
 # FLIGHTS: both renderings of the list (phone cards, desktop table) plus
 # the count and freshness line — a swap replacing only one would leave
-# the other stale after a resize.
+# the other stale after a resize. The filter chips' counts are swapped as
+# bare spans, never the chips themselves, which hold the radio inputs.
 
 # Deliberately excluded: list-filter.js resolves four elements once at
 # load and holds those references; replacing any detaches the node it
@@ -545,6 +548,7 @@ REFRESH_SWAP_SELECTORS_BY_PAGE = {
         'section[aria-labelledby="home-frame-controls"]',
         'section[aria-labelledby="home-flights"]',
         ".home-facts",
+        ".home-stats__panel",
     ),
     REFRESH_PAGE_DISPLAY: (
         ".page-header__freshness",
@@ -553,6 +557,7 @@ REFRESH_SWAP_SELECTORS_BY_PAGE = {
     REFRESH_PAGE_FLEET: (
         "#fleet-section-state",
         ".health-row__summary",
+        "#fleet-section-battery",
         ".sys-card__head",
         "div." + HEALTH_ANOMALY_CLASS,
         "section." + HEALTH_SOURCE_FAULT_CLASS,
@@ -563,6 +568,7 @@ REFRESH_SWAP_SELECTORS_BY_PAGE = {
         ".history-cards",
         ".data-table-wrap",
         "[data-filter-count]",
+        ".filter-chip__count",
     ),
 }
 
