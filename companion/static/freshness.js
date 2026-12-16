@@ -49,10 +49,10 @@
   var TOKEN_ATTR = "data-refresh-token";
   var TOKEN_RE = /^[0-9a-f]{16,64}$/;
 
-  // Every five minutes (30s * 10), a tick sends no If-None-Match at all,
+  // Every three and a half minutes (30s * 7), a tick sends no If-None-Match at all,
   // forcing a full render - bounding whatever input the server's own
   // token might still miss.
-  var FORCED_REFRESH_EVERY_N_TICKS = 10;
+  var FORCED_REFRESH_EVERY_N_TICKS = 7;
 
   // Marks a region holding an optimistic control whose server
   // confirmation has not arrived yet (layout.py's REFRESH_PENDING_ATTR);

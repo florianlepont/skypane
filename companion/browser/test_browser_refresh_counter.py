@@ -49,8 +49,9 @@ def test_counter_counts_up_and_starts_over_after_a_check(new_context, server, pa
         counter = page.locator(COUNTER)
         assert counter.is_visible()
         page.clock.run_for(12000)
-        assert counter.inner_text() == "Updated 12 s ago"
-        assert counter.locator("b").inner_text() == "12 s"
+        # The page's clock keeps running between the steps: a second more may have passed.
+        assert counter.inner_text() in ("Updated 12 s ago", "Updated 13 s ago")
+        assert counter.locator("b").inner_text() in ("12 s", "13 s")
         filled = 100 - _offset(page)
         assert 35 <= filled <= 45, filled
         # The ring is stepped by script: no animation keeps running on the page for it.
