@@ -97,3 +97,16 @@ Observed: the request was handed at the next check-in (23:23:33) and setup opene
 ## Results recorded in
 
 - `76-PHONE-MATRIX.md` (phones), `hardware/BRINGUP-LOG.md` (key, hold time, drills), `hardware/SLEEP-CURRENT.md` (B10).
+
+## Runs 2 and 3 (fw-v1.2.7 on 15 Dec, fw-v1.2.8 on 16 Dec)
+
+Recorded by the assistant from the live sessions; the boxes above stay for the owner.
+
+- B1: LED blinks at 3 s, setup screen in about 30 s, whole inside the calibrated window.
+- B2: iPhone saves the network; the captive page opens by itself on fw-v1.2.8 (not while the Camera app is in front, an iOS behaviour).
+- B3: wrong password falls back in the same wake; red band on the picture, red REFUSÉ setup screen via Réessayer, Refusé row in the app and the Console, all cleared by J'ai compris.
+- B7: Change Wi-Fi from the app and the Console, with the confirmation sheet and waiting block.
+- Right password: green band on one picture, then the normal image; Connecté pill in the app and the Console.
+- Empty 10 min window: hint screen, then back on the working network.
+- Other screens seen live: quiet hours, display off, retired. HORS LIGNE is cropped by the mat (fault screen ignored the calibrated window): fixed in PR 1117 for fw-v1.2.9.
+- Not run when the owner closed the phase on 16 Dec: B4, B5, B6, B8 (13.3-inch glass), B9 by hand (covered by `stub-server/test_no_wifi_secret_in_logs.py`), B10, Android phones.

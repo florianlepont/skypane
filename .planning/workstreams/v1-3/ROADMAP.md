@@ -55,7 +55,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 74.1: Frame Preparation Self-Test and Live Flashing Detail** (INSERTED) - After a frame is written, the page shows a live progress bar with the name of each stage, then a fourth step reads a self-test the frame reports over USB.
 - [x] **Phase 74.2: Per-Frame Screen Calibration** (INSERTED) - Each frame keeps its own visible window behind its mat, set from a calibration screen during preparation and adjustable from the console, so text is never cut by the mat. (completed 2026-12-14)
 - [x] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
-- [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
+- [x] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked. (completed 2026-12-16; the HORS LIGNE screen fix ships in fw-v1.2.9)
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A person who receives a frame goes from the box to the first plane with a phone only: a welcome QR code on the frame, email of the account the administrator invited, switch on, Wi-Fi, place, look, first image; the first invited person to sign in from that code owns the frame.
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** (MOVED to v1.5 by the owner on 2026-12-16, with field battery data from the frames' telemetry; see SEED-019) - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
 - [x] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 14px text), while the personal pages and the phone layout stay exactly as they are.
@@ -314,7 +314,18 @@ Plans:
 **Not in this phase**: Bluetooth provisioning (BLE-01, v2), memory of several networks beyond the last known-good one (NET-01, v2), a permanently available setup access point, credentials typed into the companion or the server.
 **Must not break**: the NVS key names and the `skypane` namespace, the `secret` partition (read-only for the application), radio and panel never powered together, golden hashes and `stub-server/test_measured_fields_freeze.py`, the OTA slot size gate.
 **Research**: deeper research needed (captive-portal behaviour on current iOS and Android and with Private DNS, on-device QR and font, entry thresholds, setup wake budget, image size headroom).
-**Plans**: TBD
+**Plans:** 9/9 plans complete
+
+Plans:
+- [x] 76-01-PLAN.md — Pure decisions of the Wi-Fi setup release
+- [x] 76-02-PLAN.md — The setup screen and its QR code
+- [x] 76-03-PLAN.md — Networks entered from a phone, kept only after they worked
+- [x] 76-04-PLAN.md — The setup session on the frame
+- [x] 76-05-PLAN.md — The server side, Change Wi-Fi, no secret on the server
+- [x] 76-06-PLAN.md — Bench on the EE04 and phone matrix (Android phones, router off and currents deferred by the owner)
+- [x] 76-07-PLAN.md — Releases (fw-v1.2.6 to fw-v1.2.8) and closure
+- [x] 76-08-PLAN.md — Firmware fixes from the bench
+- [x] 76-09-PLAN.md — Refusal and success feedback on the server, app and Console
 **UI hint**: yes
 
 ### Phase 77: Getting-Started Wizard and Gift Frames
@@ -547,7 +558,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 15/15 | Complete | 2026-12-14 |
 | 74.2. Per-Frame Screen Calibration | v1.3 | 15/15 | Complete    | 2026-12-14 |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 6/6 | Complete | 2026-12-11 |
-| 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
+| 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 9/9 | Complete | 2026-12-16 |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.5 | 0/TBD | Moved to v1.5 | - |
 | 79. Flat Console (Sidebar Layout) | v1.3 | 11/11 | Complete | 2026-12-14 |
