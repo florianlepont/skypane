@@ -26,7 +26,7 @@ reaches a path, a query or a filesystem call.
 """
 from urllib.parse import urlencode
 
-from companion import device_scope, i18n
+from companion import device_scope, frame_status, i18n
 from companion.pages import co_managers_card, diag_card, fleet_tiles
 from companion.ui import console_only
 from companion.ui.base import escape_html as _esc
@@ -238,14 +238,16 @@ def _ids_block(device, view):
 
 
 def _with_list_verdict(tiles, view, device):
-    """The connection tile in the colour the list gives the same frame: a frame the list
-    calls "No contact" is an error here too, never the milder late warning."""
+    """The connection tile in the colour and word the list gives the same frame: a frame
+    the list calls "No contact" is an error here too, never the milder late warning, and
+    never a red dot beside "Checking in normally"."""
     row = next((r for r in view.rows if r.frame_id == device.id), None)
     if tiles is None or row is None or not getattr(row, "offline", False):
         return tiles
     if tiles.connection.state not in ("ok", "warn"):
         return tiles
-    return tiles._replace(connection=tiles.connection._replace(state="error"))
+    return tiles._replace(connection=tiles.connection._replace(
+        state="error", verdict=i18n.t(frame_status.WORD_NO_CONTACT)))
 
 
 def frame_html(ctx, device, view, header_html="", focus=""):

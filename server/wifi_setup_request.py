@@ -26,6 +26,9 @@ from server.firmware import versions
 FILE_NAME = "wifi_setup_request.json"
 HANDED_NAME = "wifi_setup_handed.json"
 CAPABILITY = "wifi_setup"
+# How long a frame's setup screen stays open after the check-in that hands it a
+# request: the firmware's setup window (600 s) plus the time to draw the screen.
+SETUP_OPEN_S = 600 + 60
 _ACTOR_MAX = 320
 
 
@@ -110,6 +113,15 @@ def handed_at(state_dir: str) -> int | None:
     if isinstance(at, bool) or not isinstance(at, int) or at <= 0:
         return None
     return at
+
+
+def setup_open(state_dir: str, last_check_in: float, now: float) -> bool:
+    """Whether the frame is on the setup screen a request opened: one was handed
+    at its last check-in (`last_check_in`, epoch seconds) and its window, with
+    one minute's margin, has not run out at `now`. Never raises."""
+    handed = handed_at(state_dir)
+    return (handed is not None and handed >= last_check_in - 60
+            and now <= handed + SETUP_OPEN_S + 60)
 
 
 def cancel(state_dir: str) -> bool:

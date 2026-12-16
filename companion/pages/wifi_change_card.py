@@ -16,8 +16,9 @@ scripts blocked.
 """
 from typing import NamedTuple
 
-from companion import i18n
-from companion.ui import components as ui_components, console_only, groups as ui_groups
+from companion import i18n, prefs, static_files
+from companion.ui import (
+    components as ui_components, console_only, groups as ui_groups, modal as ui_modal)
 from companion.ui.base import escape_html as _esc, icon_html
 
 ROUTE = "/wifi-change"
@@ -48,16 +49,27 @@ WAIT_ATTR = "data-wifi-wait"
 
 _GROUP = i18n.msg("wifi_change.group", "Wi-Fi")
 _ROW = i18n.msg("wifi_change.row", "Change Wi-Fi")
-_PENDING_TITLE = i18n.msg("wifi_change.pending_title", "Change requested")
-_PENDING_AT = i18n.msg(
-    "wifi_change.pending_detail_at",
-    "The frame will show its setup screen at its next check-in, around %s. "
-    "Then follow the steps on the frame.")
-_PENDING = i18n.msg(
-    "wifi_change.pending_detail",
-    "The frame will show its setup screen at its next check-in. "
-    "Then follow the steps on the frame.")
-_PILL = i18n.msg("wifi_change.pill", "Pending")
+_CONFIRM_TITLE = i18n.msg("wifi_change.confirm_title", "Change Wi-Fi?")
+_CONFIRM_WHEN_AT = i18n.msg("wifi_change.confirm_when_at", "On the frame, around %s")
+_CONFIRM_WHEN = i18n.msg("wifi_change.confirm_when", "On the frame, at its next check-in")
+_CONFIRM_STEPS = (
+    i18n.msg("wifi_change.confirm_step_show", "At its next wake, the frame shows this code."),
+    i18n.msg("wifi_change.confirm_step_scan", "Scan it with your phone."),
+    i18n.msg("wifi_change.confirm_step_choose", "Choose the new network."))
+_CONFIRM_NOTE = i18n.msg(
+    "wifi_change.confirm_note", "If anything goes wrong, the frame keeps its old Wi-Fi.")
+_CONFIRM_DISMISS = i18n.msg("wifi_change.confirm_dismiss", "Cancel")
+_PREVIEW_ALT = i18n.msg("wifi_change.preview_alt", "The frame's Wi-Fi setup screen")
+_PROGRESS_TITLE = i18n.msg("wifi_change.progress_title", "Changing Wi-Fi")
+_PROGRESS_ASLEEP = i18n.msg(
+    "wifi_change.progress_asleep", "The frame is asleep; it wakes soon.")
+_PROGRESS_SCAN = i18n.msg("wifi_change.progress_scan", "Your turn: scan the frame's code.")
+_STEP_SENT = i18n.msg("wifi_change.step_sent", "Request sent")
+_STEP_WAKE = i18n.msg("wifi_change.step_wake", "Frame wakes up")
+_STEP_CODE = i18n.msg("wifi_change.step_code", "Code on the frame")
+_STEP_NETWORK = i18n.msg("wifi_change.step_network", "New network")
+_AROUND = i18n.msg("wifi_change.around", "around %s")
+_UNTIL = i18n.msg("wifi_change.until", "until %s")
 _CANCEL = i18n.msg("wifi_change.cancel", "Cancel the request")
 _UNSUPPORTED = i18n.msg(
     "wifi_change.unsupported", "This frame needs a firmware update first.")
@@ -72,7 +84,6 @@ _CONSOLE_PENDING_AT = i18n.msg(
     "Requested by %s at %s · setup screen around %s.")
 _CONSOLE_PENDING = i18n.msg(
     "wifi_change.console_pending", "Requested by %s at %s · setup screen at the next check-in.")
-_SETUP_TITLE = i18n.msg("wifi_change.setup_title", "Waiting for the frame")
 _SETUP = i18n.msg(
     "wifi_change.setup_detail",
     "The setup screen is open on the frame. Waiting for it to come back on a network.")
@@ -115,6 +126,13 @@ class View(NamedTuple):
     # it, and for a refusal the decoded Wi-Fi reason ("" when unknown).
     result_clock: str = ""
     reason: str = ""
+    # The frame's panel lies on its side (wider than tall): picks the picture
+    # of its setup screen. `setup_until_clock` is the local time its setup
+    # screen closes, "" when it is not open.
+    landscape: bool = False
+    setup_until_clock: str = ""
+    # The Frame settings page the confirmation returns to when dismissed.
+    page_path: str = ""
 
 
 def action_path(device_id, route):
@@ -142,8 +160,54 @@ def _action_row(view, route, icon, label, css):
         css, _form(view, route, button, "wifi-change__form"))
 
 
+CONFIRM_ID = "wifi-change-confirm"
+
+
+def _confirm_row(icon, label, css):
+    """A row that opens the confirmation; without script, its link shows it in place."""
+    inner = (
+        ui_groups.chip_html(icon)
+        + '<span class="row__text"><span class="row__label">%s</span></span>' % _esc(label)
+        + icon_html(ui_groups.CHEVRON_ICON_ID, ui_groups.CHEVRON_ICON_SIZE, "row__chevron"))
+    return '<li class="row row--action %s">%s</li>' % (
+        css, ui_modal.trigger_html(CONFIRM_ID, inner, "row__main"))
+
+
 def _ready_row(view):
-    return _action_row(view, ROUTE, "icon-wireless", i18n.t(_ROW), "wifi-change__ask")
+    return _confirm_row("icon-wireless", i18n.t(_ROW), "wifi-change__ask")
+
+
+def _preview_html(view):
+    src = static_files.wifi_setup_preview_route(view.landscape, prefs.current_lang())
+    return (
+        '<div class="wifi-preview wifi-preview--%s"><img src="%s" alt="%s" width="%d" '
+        'height="%d"></div>' % (
+            "landscape" if view.landscape else "portrait", _esc(src),
+            _esc(i18n.t(_PREVIEW_ALT)),
+            *(static_files.WIFI_SETUP_PREVIEW_CSS_SIZE[view.landscape])))
+
+
+def _confirm_body(view):
+    when = (i18n.t(_CONFIRM_WHEN_AT) % view.next_clock if view.next_clock
+            else i18n.t(_CONFIRM_WHEN))
+    steps = "".join(
+        '<li><span class="wifi-confirm__num" aria-hidden="true">%d</span>%s</li>' % (
+            n, _esc(i18n.t(text))) for n, text in enumerate(_CONFIRM_STEPS, 1))
+    return (
+        _preview_html(view)
+        + '<p class="wifi-confirm__when"><span>%s</span></p>' % _esc(when)
+        + '<ol class="wifi-confirm__steps">%s</ol>' % steps
+        + '<p class="wifi-confirm__note">%s</p>' % _esc(i18n.t(_CONFIRM_NOTE)))
+
+
+def confirm_dialog_html(view):
+    """The confirmation a Change Wi-Fi row opens: the picture of the frame's
+    setup screen, when it will show, three steps, then the request itself."""
+    return ui_modal.dialog_html(
+        CONFIRM_ID, i18n.t(_CONFIRM_TITLE), action_path(view.device_id, ROUTE),
+        ui_components.csrf_field(), _confirm_body(view), i18n.t(_ROW),
+        i18n.t(_CONFIRM_DISMISS), view.page_path,
+        secondary_dismiss=True, focus_title=True)
 
 
 def _result_status(title, detail, pill, tone, refused):
@@ -160,7 +224,7 @@ def _refused_rows(view):
     return (
         _result_status(i18n.t(_REFUSED_TITLE), i18n.t(_REFUSED) % view.result_clock,
                        i18n.t(_REFUSED_PILL), "error", True)
-        + _action_row(view, ROUTE, "icon-refresh", i18n.t(_RETRY), "wifi-change__retry")
+        + _confirm_row("icon-refresh", i18n.t(_RETRY), "wifi-change__retry")
         + _action_row(view, ACK_ROUTE, "icon-check", i18n.t(_ACK), "wifi-change__ack"))
 
 
@@ -175,21 +239,56 @@ def _wait_mark():
     return '<span class="wifi-wait" aria-hidden="true"></span>'
 
 
-def _setup_row():
-    return ui_groups.row(
-        i18n.t(_SETUP_TITLE), detail=i18n.t(_SETUP), value_html=_wait_mark(),
-        extra_class="wifi-change__status", attrs=WAIT_ATTR)
+_CHECK_SVG = (
+    '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" '
+    'stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M5 12l5 5 9-10"/></svg>')
+
+
+def _step(label, state, when=""):
+    """One step of the progress: done (ticked), now (turning) or later (grey)."""
+    mark = _CHECK_SVG if state == "done" else ""
+    chip = '<span class="wifi-progress__when">%s</span>' % _esc(when) if when else ""
+    return '<li class="wifi-progress__step wifi-progress__step--%s">' \
+        '<span class="wifi-progress__dot">%s</span><span>%s</span>%s</li>' % (
+            state, mark, _esc(label), chip)
+
+
+def _progress_steps(view, setup):
+    if setup:
+        until = i18n.t(_UNTIL) % view.setup_until_clock if view.setup_until_clock else ""
+        return (_step(i18n.t(_STEP_SENT), "done") + _step(i18n.t(_STEP_WAKE), "done")
+                + _step(i18n.t(_STEP_CODE), "now", until)), _step(i18n.t(_STEP_NETWORK), "later")
+    around = i18n.t(_AROUND) % view.next_clock if view.next_clock else ""
+    return (_step(i18n.t(_STEP_SENT), "done") + _step(i18n.t(_STEP_WAKE), "now", around)
+            + _step(i18n.t(_STEP_CODE), "later") + _step(i18n.t(_STEP_NETWORK), "later")), ""
+
+
+def _progress_row(view, setup):
+    """The Wi-Fi change under way: which step it is at, with a turning mark on it;
+    on the frame's setup screen, a picture of that screen."""
+    head = (
+        '<div class="wifi-progress__head">%s<span class="row__text">'
+        '<span class="row__label">%s</span><span class="row__detail">%s</span></span></div>' % (
+            ui_groups.chip_html("icon-wireless"), _esc(i18n.t(_PROGRESS_TITLE)),
+            _esc(i18n.t(_PROGRESS_SCAN if setup else _PROGRESS_ASLEEP))))
+    steps, after = _progress_steps(view, setup)
+    body = '<ol class="wifi-progress__steps">%s</ol>' % steps
+    if setup:
+        body += _preview_html(view) + '<ol class="wifi-progress__steps">%s</ol>' % after
+    return '<li class="row wifi-change__status wifi-progress wifi-progress--%s" %s>%s%s</li>' % (
+        STATE_SETUP if setup else STATE_PENDING, WAIT_ATTR, head, body)
 
 
 def _pending_rows(view):
-    detail = (
-        i18n.t(_PENDING_AT) % view.next_clock if view.next_clock else i18n.t(_PENDING))
-    status = ui_groups.row(
-        i18n.t(_PENDING_TITLE), detail=detail,
-        value_html=ui_components.pill_html(i18n.t(_PILL)), extra_class="wifi-change__status")
-    cancel = '<button type="submit" class="row__main">%s</button>' % _esc(i18n.t(_CANCEL))
-    return status + '<li class="row row--action wifi-change__cancel">%s</li>' % _form(
-        view, CANCEL_ROUTE, cancel, "wifi-change__form")
+    cancel = (
+        icon_html("icon-close", ui_groups.CHIP_ICON_SIZE, "wifi-change__cancel-icon")
+        + '<span class="row__text"><span class="row__label">%s</span></span>' % _esc(
+            i18n.t(_CANCEL)))
+    button = '<button type="submit" class="row__main">%s</button>' % cancel
+    return _progress_row(view, False) + (
+        '<li class="row row--action wifi-change__cancel">%s</li>' % _form(
+            view, CANCEL_ROUTE, button, "wifi-change__form"))
 
 
 def group_html(view):
@@ -203,15 +302,17 @@ def group_html(view):
     elif view.state == STATE_JOINED:
         rows = _joined_rows(view)
     elif view.state == STATE_SETUP:
-        rows = _setup_row()
+        rows = _progress_row(view, True)
     elif view.state == STATE_READY:
         rows = _ready_row(view)
     else:
         rows = ui_groups.row(
             i18n.t(_ROW), icon="icon-wireless", detail=i18n.t(_UNSUPPORTED),
             extra_class="wifi-change__unsupported")
+    dialog = confirm_dialog_html(view) if view.state in (
+        STATE_READY, STATE_JOINED, STATE_REFUSED) else ""
     return ui_groups.group(
-        rows, i18n.t(_GROUP), "frame-settings-wifi", extra_class="wifi-change")
+        rows, i18n.t(_GROUP), "frame-settings-wifi", extra_class="wifi-change") + dialog
 
 
 def _console_detail(view):
