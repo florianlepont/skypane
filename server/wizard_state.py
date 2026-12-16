@@ -14,7 +14,9 @@ The file also keeps what only the wizard knows:
 - `choices_done_at`: when the owner reached the last page, after which the
   frame shows its own picture instead of the "continue on your phone"
   screen;
-- `first_image_at`: when the device server first served that picture.
+- `first_image_at`: when the device server first served that picture;
+- `fast_from`: when the frame's fast check-ins started
+  (`server.wizard_fast`).
 """
 from __future__ import annotations
 
@@ -41,11 +43,15 @@ def _read_json(path: str) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def start(state_dir: str, now: int | None = None) -> None:
-    """Open the wizard for the frame in `state_dir` (a fresh claim)."""
+def start(state_dir: str, now: int | None = None, fast_from: int | None = None) -> None:
+    """Open the wizard for the frame in `state_dir` (a fresh claim);
+    `fast_from` is when its fast check-ins started before the claim, if they
+    did."""
     started = int(time.time()) if now is None else int(now)
-    atomic_io.atomic_write(
-        _path(state_dir), json.dumps({"started_at": started}) + "\n", mode=0o600)
+    data = {"started_at": started}
+    if fast_from is not None:
+        data["fast_from"] = int(fast_from)
+    atomic_io.atomic_write(_path(state_dir), json.dumps(data) + "\n", mode=0o600)
 
 
 def is_open(state_dir: str) -> bool:
@@ -124,3 +130,23 @@ def choices_done_at(state_dir: str) -> int | None:
     """When the owner reached the last page, or None."""
     value = _read_json(_path(state_dir)).get("choices_done_at")
     return value if isinstance(value, int) else None
+
+
+def wants_fast(state_dir: str) -> bool:
+    """True while the frame's wizard is open and its first picture after
+    the choices was not served yet."""
+    data = _read_json(_path(state_dir))
+    return (isinstance(data.get("started_at"), int) and "finished_at" not in data
+            and "first_image_at" not in data)
+
+
+def fast_from(state_dir: str) -> int | None:
+    """When the frame's fast check-ins started, or None."""
+    value = _read_json(_path(state_dir)).get("fast_from")
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def mark_fast_from(state_dir: str, now: int | None = None) -> None:
+    """The frame's fast check-ins start now (kept when already started).
+    Raises OSError when the file cannot be written."""
+    _change(state_dir, _stamp("fast_from", now))

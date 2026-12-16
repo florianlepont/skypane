@@ -39,7 +39,7 @@ from contextlib import AbstractContextManager
 from typing import NamedTuple
 
 from server import (
-    device_dirs, fleet_db, hardware, history_archive, wizard_state,
+    device_dirs, fleet_db, hardware, history_archive, wizard_fast, wizard_state,
 )
 from server.pairing import code as pairing_code
 
@@ -347,6 +347,12 @@ def resume_code_opens(conn: sqlite3.Connection, code_text: str, now: int | None 
     return normalised is not None and row is not None
 
 
+def _fast_start(root: str, pending_id: str) -> int | None:
+    """When the pending frame's fast check-ins started, carried into its
+    wizard so the claim does not restart them (`server.wizard_fast`)."""
+    return wizard_fast.pending_start(pairing_dir(root, pending_id))
+
+
 def claim_resume_code(
     conn: sqlite3.Connection,
     root: str,
@@ -371,7 +377,7 @@ def claim_resume_code(
                 raise ClaimRefused("pairing code not accepted")
             device_id, pending_id, created_dir = _claim_row(
                 conn, root, row, owner_user_id, actor, environ, {"via": "welcome_resume"})
-            wizard_state.start(created_dir, ts)
+            wizard_state.start(created_dir, ts, _fast_start(root, pending_id))
     except BaseException:
         if created_dir is not None:
             shutil.rmtree(created_dir, ignore_errors=True)
@@ -453,7 +459,7 @@ def claim_by_token(
             device_id, pending_id, created_dir = _claim_row(
                 conn, root, dict(found), owner_user_id, actor, environ,
                 {"via": "welcome"})
-            wizard_state.start(created_dir)
+            wizard_state.start(created_dir, fast_from=_fast_start(root, pending_id))
     except BaseException:
         if created_dir is not None:
             shutil.rmtree(created_dir, ignore_errors=True)
