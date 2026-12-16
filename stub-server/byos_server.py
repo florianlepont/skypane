@@ -101,7 +101,7 @@ if _SCRIPT_DIR not in sys.path:
     sys.path.append(_SCRIPT_DIR)
 
 from server import (
-    device_config, device_dirs, diag_report, fleet_db, fleet_ops, frame_window, hardware,
+    device_config, device_dirs, diag_report, fast_checkins, fleet_db, fleet_ops, frame_window, hardware,
     history_db, image_container, result_band, state_store, update_result, update_settings,
     wifi_setup_request, wifi_setup_result, wizard_fast,
 )
@@ -1083,28 +1083,38 @@ def _pending_response(args, headers, row):
     }
 
 
+def _fast_sleep_s(state_dir, sleep_s):
+    """`sleep_s` shortened by the fast check-ins: the getting-started
+    wizard's window (`server.wizard_fast`) and the reactive window armed by
+    a visit or an action (`server.fast_checkins`). The reactive window is
+    off while poll_cycle's battery-low latch is set, so a low battery keeps
+    its normal cadence."""
+    sleep_s = wizard_fast.claimed_sleep_s(state_dir, sleep_s)
+    if read_battery_low_active(state_dir):
+        return sleep_s
+    return fast_checkins.window_sleep_s(state_dir, sleep_s)
+
+
 def _composed_sleep_s(ctx, default_s, battery_mv, mode):
     """sleep_s for a registered frame's display answer. It composes, in
     order: the saved wake_interval_s (falling back to the --sleep default;
-    the check-interval experiment's value while it is active), shortened
-    during the getting-started wizard's fast check-ins
-    (`server.wizard_fast`), capped at 60 s while the calibration record is
-    active, then the flat off-state cadence
-    while display_enabled is false, the flat parked cadence while
-    poll_cycle's battery-empty hold is active (unless this poll's own
-    battery_mv already reports recovery), and the quiet-hours extension.
+    the check-interval experiment's value while it is active), capped at
+    60 s while the calibration record is active, the flat off-state cadence
+    while display_enabled is false, shortened by the fast check-ins (the
+    wizard's and the reactive window, which therefore also apply with the
+    display off), then the flat parked cadence while poll_cycle's
+    battery-empty hold is active (unless this poll's own battery_mv already
+    reports recovery), and the quiet-hours extension.
     Composition order is load-bearing: the cap shortens the base interval
-    only, so the three holds keep their own sleep - see each function's own
+    only, and the battery-empty hold and quiet hours come after the fast
+    check-ins so they keep their own sleep - see each function's own
     docstring above; do not reorder.
     """
     base_s = byos_calibration.capped_sleep_s(
-        wizard_fast.claimed_sleep_s(
-            ctx.state_dir, base_sleep_s(ctx.state_dir, default_s, battery_mv)),
-        mode)
+        base_sleep_s(ctx.state_dir, default_s, battery_mv), mode)
+    fast_s = _fast_sleep_s(ctx.state_dir, display_off_sleep_s(base_s, ctx.state_dir))
     return quiet_hours_sleep_s(
-        battery_critical_sleep_s(
-            display_off_sleep_s(base_s, ctx.state_dir),
-            ctx.state_dir, battery_mv, ctx.recover_mv),
+        battery_critical_sleep_s(fast_s, ctx.state_dir, battery_mv, ctx.recover_mv),
         ctx.state_dir)
 
 

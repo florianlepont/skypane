@@ -26,7 +26,7 @@ import time
 
 from collections.abc import Callable
 
-from server import atomic_io
+from server import atomic_io, fast_checkins
 
 WIZARD_FILENAME = "wizard.json"
 
@@ -76,8 +76,19 @@ def _change(state_dir: str, change: Callable[[dict], bool]) -> None:
         atomic_io.atomic_write(_path(state_dir), json.dumps(data) + "\n", mode=0o600)
 
 
+def _arm_fast_checkins(state_dir: str) -> None:
+    """A completed step arms the frame's fast check-ins again, so a long
+    step cannot outlast them. Best effort: a failed write costs only the
+    fast check-ins, never the step."""
+    try:
+        fast_checkins.arm(state_dir)
+    except OSError:
+        pass
+
+
 def mark_chosen(state_dir: str, step_key: str) -> None:
-    """Record that the owner saved step `step_key`'s choice."""
+    """Record that the owner saved step `step_key`'s choice, and arm the
+    frame's fast check-ins."""
     def change(data: dict) -> bool:
         chosen = data.get("chosen")
         chosen = [k for k in chosen if isinstance(k, str)] if isinstance(chosen, list) else []
@@ -86,6 +97,7 @@ def mark_chosen(state_dir: str, step_key: str) -> None:
         data["chosen"] = chosen + [step_key]
         return True
     _change(state_dir, change)
+    _arm_fast_checkins(state_dir)
 
 
 def chosen(state_dir: str) -> frozenset[str]:

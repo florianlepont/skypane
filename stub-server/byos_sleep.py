@@ -187,14 +187,14 @@ def read_timezone(state_dir):
 
 def display_off_sleep_s(base_sleep_s, state_dir):
     """Return the sleep_s to feed into quiet_hours_sleep_s() as its base:
-    exactly DISPLAY_OFF_SLEEP_S (300) when the display is off, otherwise
+    exactly DISPLAY_OFF_SLEEP_S (900) when the display is off, otherwise
     `base_sleep_s` unchanged - a flat replacement, not a max()/min(),
     since the pin must both shorten a long configured interval and
     lengthen a short one while off.
 
     Composition order is load-bearing: this result must be passed as
     quiet_hours_sleep_s()'s own base, never the reverse - inverted, an
-    active quiet-hours window would be overwritten by the flat 300s and
+    active quiet-hours window would be overwritten by the flat 900 s and
     the device would wake all night with the display off.
     """
     if read_display_enabled(state_dir) is False:

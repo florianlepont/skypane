@@ -18,9 +18,12 @@ window ends:
 - a claimed frame stops at once when its first picture after the wizard's
   choices was served, or when its wizard is finished.
 
-The window only ever shortens the frame's own cadence: the calibration cap,
-the off-state and battery-empty holds and quiet hours are applied after it
-(stub-server/byos_server.py), so they still win. The firmware accepts any
+The numbers are the reactive window's (`server.fast_checkins`), and each
+completed wizard step arms that window too, so a long step restarts the
+fast check-ins at the frame's next check-in. The window shortens the
+frame's own cadence and the display-off cadence; the battery-empty hold and
+quiet hours are applied after it (stub-server/byos_server.py), so they still
+win. The firmware accepts any
 sleep_s from 1 to 86400 s (firmware/main/validate.h).
 """
 from __future__ import annotations
@@ -29,10 +32,10 @@ import json
 import os
 import time
 
-from server import atomic_io, wizard_state
+from server import atomic_io, device_policy, wizard_state
 
-FAST_SLEEP_S = 15
-FAST_WINDOW_S = 600
+FAST_SLEEP_S = device_policy.FAST_CHECKIN_SLEEP_S
+FAST_WINDOW_S = device_policy.FAST_CHECKIN_WINDOW_S
 WINDOW_FILENAME = "fast_window.json"
 
 

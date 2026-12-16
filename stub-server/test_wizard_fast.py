@@ -4,8 +4,8 @@
 frame prepared for the wizard checks in every 15 s for at most 10 minutes
 from the moment it joins a network entered on its setup page, the claim
 keeps that window, a claimed frame stops at its first picture or when its
-wizard ends, and the display-off, battery-empty and quiet-hours holds still
-win."""
+wizard ends, the window also applies with the display off, and the
+battery-empty and quiet-hours holds still win."""
 import hashlib
 import json
 import os
@@ -182,9 +182,9 @@ def test_the_holds_still_win_over_the_fast_check_ins(tmp_path):
     device_dir = _claim(state_dir, owner)
     off = byos_calibration.mode_for(state_dir, MAC, NOW)
     assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == FAST
+    # The fast check-ins also apply with the display off.
     _write_config(device_dir, {"display_enabled": False})
-    assert byos_server._composed_sleep_s(
-        _ctx(device_dir), 300, 3900, off) == device_policy.DISPLAY_OFF_SLEEP_S
+    assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == FAST
     _quiet_hours_now(device_dir)
     assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) > 3000
 
@@ -210,3 +210,40 @@ def test_the_display_answer_carries_the_fast_sleep(tmp_path):
         assert status == 200 and doc["sleep_s"] > FAST
     finally:
         server.stop()
+
+
+def _write_poll_state(device_dir, values):
+    with open(os.path.join(device_dir, "poll_state.json"), "w") as fh:
+        json.dump(values, fh)
+
+
+def test_the_reactive_window_beats_display_off_but_not_the_battery_or_quiet_hours(tmp_path):
+    from server import fast_checkins
+    device_dir = str(tmp_path)
+    seed_live_like_state(device_dir)
+    off = byos_calibration.mode_for(device_dir, MAC, NOW)
+    assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == 300
+    fast_checkins.arm(device_dir)
+    assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == FAST
+    _write_config(device_dir, {"display_enabled": False})
+    assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == FAST
+    # Battery low: the reactive window is off, display off keeps its 15 minutes.
+    _write_poll_state(device_dir, {"battery_low_active": True})
+    assert byos_server._composed_sleep_s(
+        _ctx(device_dir), 300, 3900, off) == device_policy.DISPLAY_OFF_SLEEP_S
+    _write_poll_state(device_dir, {"battery_critical_active": True, "battery_low_active": True})
+    assert byos_server._composed_sleep_s(
+        _ctx(device_dir), 300, 3000, off) == device_policy.BATTERY_CRITICAL_SLEEP_S
+    _write_poll_state(device_dir, {})
+    _quiet_hours_now(device_dir)
+    assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) > 3000
+
+
+def test_a_completed_wizard_step_arms_the_reactive_window(tmp_path):
+    from server import fast_checkins
+    state_dir = str(tmp_path)
+    _pending, owner, _row = _register(state_dir)
+    device_dir = _claim(state_dir, owner)
+    assert fast_checkins.fast_until(device_dir, NOW) is None
+    wizard_state.mark_chosen(device_dir, "look")
+    assert fast_checkins.fast_until(device_dir) is not None
