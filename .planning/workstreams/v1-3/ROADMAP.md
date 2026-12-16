@@ -5,7 +5,7 @@
 - [x] **v1.0 — MVP** — shipped and archived on 2026-09-30 (see the root `.planning/milestones/`).
 - [ ] **v1.1 — Battery and Companion!** — Phases 44–47.2, tracked in the root `.planning/ROADMAP.md`. Phase 47.1 (wake-energy instrumentation and the baseline of the live frame) is open and is not touched by this roadmap.
 - [ ] **v1.2 — Fleet platform** — Phases 48–70, workstream `v1-2`. Phase 67.1 (second audit) is still to come there; Phase 70.1 belongs to v1.4.
-- [ ] **v1.3 — Ready to give** — Phases 71–78 (this workstream, `v1-3`). A frame can be prepared, handed to a relative and run in another home: update policy, remote diagnostics, Wi-Fi setup without a cable, a getting-started wizard, frame preparation from the admin console and battery validation.
+- [ ] **v1.3 — Ready to give** — Phases 71–85 (this workstream, `v1-3`; Phase 78 moved to v1.5). A frame can be prepared, handed to a relative and run in another home: update policy, remote diagnostics, Wi-Fi setup without a cable, a getting-started wizard, frame preparation from the admin console, beta-tester telemetry and feedback, and a closing audit before the frames leave.
 - [ ] **v1.4 — Photo** — planned, opened later (SEED-013 items 1, 2, 3 and 5, SEED-016, SEED-023 with Phase 70.1).
 
 ## Overview
@@ -63,6 +63,8 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
 - [x] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged. (completed 2026-12-15)
 - [ ] **Phase 83: Faster Frame Check-Ins** - A frame reacts within seconds while someone is looking at it (15 s for 10 minutes after a visit or an action), says plainly when it is slow on purpose (display off, quiet hours, battery), and stops waiting hours after a network failure (backoff capped at 1 hour).
+- [ ] **Phase 84: Beta Telemetry and Tester Feedback** - Once the beta frames are in their homes, the owner reads in one place how each frame is doing (check-ins, battery, crashes, Wi-Fi, updates, display) and what each tester says, sent from the personal app in a few taps, in English and French, inside the privacy record. (added 2026-12-16 at the owner's request)
+- [ ] **Phase 85: Global Audit Before Delivery** - The whole product is audited one last time (UX, UI, security, code quality and tidiness, docs and tests) before or just after the frames are delivered, and every finding is fixed or recorded with the owner's decision. (added 2026-12-16 at the owner's request; the last phase of v1.3)
 
 ## Phase Details
 
@@ -496,10 +498,45 @@ Plans:
 - [ ] 83-05-PLAN.md — Firmware backoff capped at 1 hour, released in fw-v1.2.9 (wave 1, release owner-gated)
 - [ ] 83-06-PLAN.md — ARCHITECTURE.md cadence rules, deploy, EE04 live check, verification (wave 3)
 
+### Phase 84: Beta Telemetry and Tester Feedback
+
+**Goal**: The first frames reach beta testers around 2026-12-25. From then on the owner learns from them without visiting their homes: one Console view per beta frame and one fleet summary that bring together what the frames already report (check-ins and missed check-ins, battery level and its daily drop, crashes and failed wakes, Wi-Fi failures, update results, display redraws, quiet hours and display off), plus a feedback channel in the personal app where a tester says what works, what does not and what they would like, with the frame's state attached automatically. The owner gets the information he needs to decide the next fixes and to start the v1.5 battery work (Phase 78, SEED-019) from field data.
+**Depends on**: Phases 72 and 75 (diagnostics already stored), Phase 77 (the testers' accounts and frames), Phase 83 (the cadence rules that make check-ins readable). Server and companion only by default; a firmware field is added only if discuss-phase finds a gap that matters.
+**Requirements**: TEL-01, TEL-02, TEL-03, FBK-01, FBK-02, FBK-03
+**Success Criteria** (what must be TRUE):
+
+  1. The administrator sees, for each frame, a health summary over a chosen period (24 h, 7 days, since delivery) built from the stored telemetry: check-ins expected and received, battery level and drop per day, crashes, failed wakes, Wi-Fi failures, update results, redraws; and a fleet view that ranks frames by what needs attention.
+  2. Every telemetry field the frames already send is read somewhere useful, or its absence from the views is a recorded choice (no field collected and never looked at).
+  3. A tester can send feedback from the personal app in a few taps (a mood or rating, a free text, optionally a photo of the frame), in English and French; the frame's state at that moment is attached without the tester typing it; the owner sees the feedback in the Console, per frame and as a list, and can mark it read or done.
+  4. The owner can export the telemetry summary and the feedback for his own analysis (CSV or JSON), from the Console, without SSH.
+  5. Privacy: the feedback, any photo and the new views are described on `/frame-data` and in `COMPLIANCE.md` (what is kept, how long, who sees it), in English and French; nothing new identifies a home (no SSID, BSSID or location), as DIAG-02 already rules.
+
+**Open before the first beta frame leaves home (owner, legal reading)**: telemetry about other households is personal data under the owner's own answers in `COMPLIANCE.md` ("Frame telemetry" section). The owner has answered the reviewer's questions himself, but the legal reading (CNIL/GDPR, ideally confirmed by a lawyer) is still open, and the checklist item "the setup flow and the frame's label link to `/frame-data`" is still unchecked. Tester feedback (free text, photos) adds new personal data and needs the same reading. This phase records the outcome; it does not replace it.
+**Decisions to take at discuss-phase**: where the feedback entry sits (Home, the frame page, a prompt after N days), whether a photo is allowed, retention of feedback, whether the owner is notified of new feedback (e-mail is out of scope today: in-app only), the list of health indicators and their thresholds, and whether a short bounded frame log (LOG-01, v2) is pulled forward.
+**Not in this phase**: battery reference and discharge measurements (Phase 78, v1.5), third-party analytics or telemetry services (out of scope), Wi-Fi light sleep (SEED-025, v1.5).
+**Plans:** not planned yet
+
+### Phase 85: Global Audit Before Delivery
+
+**Goal**: The last phase of v1.3 looks at the whole product as the testers and the owner will live with it, and leaves it clean. One audit pass covers UX (the tester's journey from the box to the first plane, the personal app, the frame's own screens), UI (the design system, light and dark, phone and desktop, English and French), security (device protocol, companion, Console, update path, deploy and secrets, since Phase 66), code quality and tidiness (dead code, duplication, function size, naming, comments, test quality and coverage, mypy and ruff exceptions), architecture and documentation (`ARCHITECTURE.md`, `deploy/README.md`, `COMPLIANCE.md` against the code), and the firmware. Each finding is fixed, or recorded with the owner's decision.
+**Depends on**: Phases 76, 77, 83 and 84 merged (the audit reads the code that ships to the testers). It can start on the parts that are already final.
+**Requirements**: AUD-01, AUD-02, AUD-03, AUD-04
+**Success Criteria** (what must be TRUE):
+
+  1. One audit register lists every finding with its area (UX, UI, security, code, docs, firmware), severity, evidence and outcome (fixed with a PR, or kept with the owner's decision); no critical or high finding stays open.
+  2. The UX and UI parts are run on the deployed site, on a phone and a desktop, in English and French, light and dark, following the tester's real journey, with screenshots for each finding.
+  3. The security part re-checks the Phase 66 areas against everything added since (Wi-Fi setup, the wizard and the first-owner rule, frame preparation, calibration, the reactive cadence, feedback and exports).
+  4. The code part ends with the CI gates green and tightened where the audit allows (coverage floor, function size, type checks), and dead code removed.
+  5. A short closing note says what changed, what was kept and why, and what goes to v1.4 or v1.5.
+
+**Decisions to take at discuss-phase**: the audit's order and depth per area, which model runs it (the UI/UX audit of 2026-12-14 is the format to reuse: register in a doc, fixes in grouped PRs), and whether it runs before 25 December or right after, given the delivery date.
+**Not in this phase**: new features, a redesign, a lawyer's review (the owner's own action).
+**Plans:** not planned yet
+
 ## Progress
 
 **Execution Order:**
-Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` schema steps; 74 touches no firmware behaviour). Phase 73 follows 72. Phase 75 follows 72 and 73; Phase 76 follows 75. Phase 77 follows 74 and 76. Phase 78 follows 71 and 74, with the live frame's discharge after the Phase 47.1 baseline window.
+Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` schema steps; 74 touches no firmware behaviour). Phase 73 follows 72. Phase 75 follows 72 and 73; Phase 76 follows 75. Phase 77 follows 74 and 76. Phase 78 follows 71 and 74, with the live frame's discharge after the Phase 47.1 baseline window (moved to v1.5). Phase 84 follows 77 and 83; Phase 85 comes last, after 76, 77, 83 and 84.
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -518,3 +555,5 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
 | 82. Flat Console on Phone | v1.3 | 8/8 | Complete | 2026-12-15 |
 | 83. Faster Frame Check-Ins | v1.3 | 0/6 | Planned | - |
+| 84. Beta Telemetry and Tester Feedback | v1.3 | 0/TBD | Not started | - |
+| 85. Global Audit Before Delivery | v1.3 | 0/TBD | Not started | - |

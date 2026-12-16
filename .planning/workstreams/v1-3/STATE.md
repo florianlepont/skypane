@@ -7,11 +7,11 @@ current_plan: N/A
 status: executing
 stopped_at: Phase 74.2 complete, ready to execute Phase 76
 last_updated: "2026-12-15T11:30:00.000Z"
-last_activity: 2026-12-15
-last_activity_desc: Phase 83 added (faster frame check-ins, owner request)
+last_activity: 2026-12-16
+last_activity_desc: Phases 84 (beta telemetry and tester feedback) and 85 (global audit) added, owner request
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
-  total_phases: 14
+  total_phases: 16
   completed_phases: 11
   total_plans: 117
   completed_plans: 115
@@ -75,6 +75,7 @@ Progress: [███████░░░] 71%
 ### Decisions
 
 - Phase numbering continues from v1.2 (Phase 70); Phase 70.1 belongs to v1.4 and is not used here.
+- Owner request of 2026-12-16: two last phases close v1.3, Phase 84 (beta telemetry and tester feedback; the legal reading of telemetry about other households is still open) and Phase 85 (global audit: UX, UI, security, code, docs, firmware).
 - Owner decisions of 2026-12-16: frames are delivered on 2026-12-25. Phase 83 (reactive check-ins) is v1.3; Phase 78 (battery reference) moves to v1.5 to use field battery data from telemetry; staying connected in Wi-Fi light sleep is v1.5 work (SEED-025).
 - Owner decisions of 2026-11-29: automatic updates for every frame, the live one included; the safety net is an admin-promoted recommended release per type, a pause per release and type, and a breaker. No staged rollout, no soak delay (SOAK-01 is v2).
 - Two firmware releases with one risk class each: Phase 75 observability only, Phase 76 Wi-Fi setup only. Each runs on the EE04 first, then on the live frame, then is promoted to recommended.
