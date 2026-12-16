@@ -74,11 +74,13 @@ bool fp_setup_join_payload(char *out, size_t cap, const char *suffix,
 
 /* How a setup screen is drawn: in the frame's companion language, with
  * the red "wrong password" band after a refused password, fitted into the
- * frame's visible window. */
+ * frame's visible window, titled DÉMARRAGE instead of WI-FI on a frame's
+ * first setup (first). */
 typedef struct {
     fp_setup_lang_t lang;
     bool failed;
     fp_setup_window_t window;
+    bool first;
 } fp_setup_screen_t;
 
 /* Renders the whole setup screen into buf (FP_FAULT_SCREEN_BYTES, the

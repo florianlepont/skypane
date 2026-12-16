@@ -114,7 +114,7 @@ static bool in_box(int x, int y, int bx, int by, int modules, int module_px)
 static fp_setup_screen_t full(fp_setup_lang_t lang, bool failed)
 {
     fp_setup_screen_t screen = {lang, failed,
-                                {0, 0, FP_FAULT_SCREEN_WIDTH, FP_FAULT_SCREEN_HEIGHT}};
+                                {0, 0, FP_FAULT_SCREEN_WIDTH, FP_FAULT_SCREEN_HEIGHT}, false};
     return screen;
 }
 
@@ -220,9 +220,16 @@ static void dump_all(const char *dir, uint8_t *field, uint8_t *buf)
             dump(dir, names[lang][failed], buf);
         }
     }
-    fp_setup_screen_t fitted = {FP_SETUP_LANG_FR, true, fp_setup_window_default()};
+    fp_setup_screen_t fitted = {FP_SETUP_LANG_FR, true, fp_setup_window_default(), false};
     assert(fp_setup_screen_render(buf, &fitted, "A1B2", "KXR7M2QP", NULL));
     dump(dir, "fr-failed-window.bin", buf);
+    static const char *const first_names[2] = {"fr-first.bin", "en-first.bin"};
+    for (int lang = 0; lang < 2; lang++) {
+        fp_setup_screen_t first = full((fp_setup_lang_t)lang, false);
+        first.first = true;
+        assert(fp_setup_screen_render(buf, &first, "A1B2", "KXR7M2QP", NULL));
+        dump(dir, first_names[lang], buf);
+    }
 }
 
 int main(int argc, char **argv)

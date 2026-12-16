@@ -5,7 +5,8 @@
  * (shared), the fallback block, the line under the QR code, the refused
  * screen's title (BAND) and line (RETRY), the hint's line, and the
  * hint's picture of the frame's back: its white (BACK) and black
- * (BACK_INK) pixels and the red ring round the keys (KEYS). Masks
+ * (BACK_INK) pixels and the red ring round the keys (KEYS), and the
+ * title of a frame's first setup (FIRST, DÉMARRAGE). Masks
  * are generated together by firmware/tools/gen_fault_screen.py --setup-all
  * from server/plane/render/giant/setup_screen.py part_canvas(). Pure C11,
  * no ESP-IDF. */
@@ -31,6 +32,7 @@ typedef enum {
     FP_SETUP_PART_BACK,
     FP_SETUP_PART_BACK_INK,
     FP_SETUP_PART_KEYS,
+    FP_SETUP_PART_FIRST,
     FP_SETUP_PART_COUNT,
 } fp_setup_part_t;
 
