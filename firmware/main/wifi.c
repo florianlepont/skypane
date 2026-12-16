@@ -433,6 +433,19 @@ static bool fall_back(fp_wifi_overlay_t *ov, fp_device_creds_t *secret,
            try_networks(tries, n, secret, FP_WIFI_FALLBACK_MS, err, &unused);
 }
 
+bool fp_wifi_needs_setup(void)
+{
+    fp_wifi_overlay_t ov;
+    fp_device_creds_t secret;
+    fp_net_try_t tries[FP_NET_MAX_TRIES];
+    size_t n = 0;
+    esp_err_t err = plan_tries(&ov, &secret, tries, &n);
+    fp_wifi_overlay_wipe(&ov);
+    memset(&secret, 0, sizeof(secret));
+    memset(tries, 0, sizeof(tries));
+    return err == FP_ERR_NEEDS_SETUP;
+}
+
 esp_err_t fp_wifi_connect(int timeout_ms)
 {
     /* Nothing to join fails the wake here, before any radio activity:

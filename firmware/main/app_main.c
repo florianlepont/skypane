@@ -60,6 +60,7 @@
 #include "wake_guard.h"
 #include "wake_record.h"
 #include "wifi.h"
+#include "welcome.h"
 #include "wifi_setup.h"
 
 /* fp_fault_screen_render()'s buffer contract must match the panel's own
@@ -183,7 +184,8 @@ static uint32_t hold_awake_while_usb_host(uint32_t seconds)
 
 /* The single exit from app_main. Radio off before sleep always (even on
  * a path where state_machine.c already stopped it - fp_wifi_stop() is
- * idempotent), then arm the timer and go. */
+ * idempotent), then arm the timer and go. 0 seconds arms no timer: only
+ * the setup keys or the power switch wake the frame (the welcome screen). */
 static void __attribute__((noreturn)) enter_deep_sleep(uint32_t seconds)
 {
     /* Previous-wake record for the next wake's X-Wake-Stats header. It is
@@ -202,8 +204,10 @@ static void __attribute__((noreturn)) enter_deep_sleep(uint32_t seconds)
     fp_wifi_stop();
     fp_panel_before_sleep(seconds);
     fp_setup_key_arm();
-    seconds = hold_awake_while_usb_host(seconds);
-    esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL);
+    if (seconds > 0) {
+        seconds = hold_awake_while_usb_host(seconds);
+        esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL);
+    }
     ESP_LOGI(TAG, "sleep enter sleep_s=%" PRIu32, seconds);
     /* This function is the single, noreturn exit from app_main() - every
      * branch (abnormal reset, deadline expiry, poll failure, deferred
@@ -466,6 +470,17 @@ void app_main(void)
     fp_selftest_run_if_first_start(boot_count);
 
     fp_wake_checkpoint();
+
+    /* After the self-test, so a frame prepared for the getting-started
+     * wizard is checked before it shows its welcome screen; then it sleeps
+     * until it is switched on again, and that power-on, with no network,
+     * opens the Wi-Fi setup screen below (welcome_gate.h). */
+    if (fp_welcome_due()) {
+        fp_welcome_show();
+        s_outcome = "welcome";
+        log_wake_timing();
+        enter_deep_sleep(0);
+    }
 
     if (fp_setup_key_held() &&
         fp_setup_flow_decide(FP_SETUP_EV_KEY_HELD) == FP_SETUP_OPEN_USER) {

@@ -48,6 +48,11 @@ esp_err_t fp_wifi_connect(int timeout_ms);
  * no join has been started this boot. Read-only. */
 uint32_t fp_wifi_attempts(void);
 
+/* True when the frame has no network to join (fp_wifi_connect() would
+ * return FP_ERR_NEEDS_SETUP): none provisioned and none entered on the
+ * setup page. Reads NVS only, no radio. */
+bool fp_wifi_needs_setup(void);
+
 /* True when the most recent fp_wifi_connect() joined the candidate, so
  * the caller commits it after a 200 or drops it after a failure. */
 bool fp_wifi_joined_candidate(void);

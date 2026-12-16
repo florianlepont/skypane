@@ -80,7 +80,7 @@ from PIL import Image  # noqa: E402
 
 import server.panel_format as pf  # noqa: E402
 from server import hardware  # noqa: E402
-from server.plane.render.giant import setup_screen, status  # noqa: E402
+from server.plane.render.giant import setup_screen, status, welcome_screen  # noqa: E402
 
 HEADER_PATH = os.path.join(HERE, "..", "main", "fault_screen_mask.h")
 DEFAULT_PREVIEW_PATH = os.path.join(
@@ -181,6 +181,30 @@ SETUP_SCREENS = dict(
     + [_setup_screen(part, lang)
        for part in setup_screen.LANG_PARTS for lang in setup_screen.LANGS])
 _SCREENS.update(SETUP_SCREENS)
+
+
+def _welcome_screen(part):
+    """The `_SCREENS` entry of one part of the welcome screen
+    (`welcome_screen.PARTS`); its back is the setup hint's, moved."""
+    key = "welcome-" + part
+    upper = part.upper()
+    return key, {
+        "flat_canvas_fn": lambda size: welcome_screen.part_canvas(size, part),
+        "preview_canvas_fn": lambda size: welcome_screen.build_welcome(size),
+        "header_path": os.path.join(HERE, "..", "main", "welcome_%s_mask.h" % (part,)),
+        "include_guard": "FP_WELCOME_%s_MASK_HEADER_H" % (upper,),
+        "macro_prefix": "FP_WELCOME_%s_MASK_" % (upper,),
+        "bits_symbol": "fp_welcome_%s_mask_bits" % (part,),
+        "source_comment": "server/plane/render/giant/welcome_screen.py part_canvas(size, %r)"
+        % (part,),
+        "regen_suffix": " --screen %s" % (key,),
+        "default_preview_path": os.path.join(
+            tempfile.gettempdir(), "skypane-%s-preview.png" % (key,)),
+    }
+
+
+WELCOME_SCREENS = dict(_welcome_screen(part) for part in welcome_screen.PARTS)
+_SCREENS.update(WELCOME_SCREENS)
 
 
 def _panel_size(panel):
@@ -505,13 +529,14 @@ def main():
     )
     parser.add_argument(
         "--setup-all", action="store_true",
-        help="Write every Wi-Fi setup mask and layout header, both panels",
+        help="Write every Wi-Fi setup and welcome mask and the setup layout "
+        "header, both panels",
     )
     args = parser.parse_args()
 
     if args.setup_all:
         for panel in sorted(_PANELS):
-            for screen in SETUP_SCREENS:
+            for screen in [*SETUP_SCREENS, *WELCOME_SCREENS]:
                 path = os.path.normpath(_header_path(screen, panel))
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(render_header_text(screen, panel))

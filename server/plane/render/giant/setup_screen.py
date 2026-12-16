@@ -223,6 +223,12 @@ def _draw_fallback(draw: ImageDraw.ImageDraw, lay: SetupLayout, lang: str, ink: 
     _text(draw, lay.page_x, lay.value_y, PORTAL_ADDRESS, value_font, ink)
 
 
+def casing_size(size: Size) -> Size:
+    """(width, height) of the back's picture at panel `size`."""
+    with Image.open(os.path.join(ASSET_DIR, "casing-back-%dx%d.png" % size)) as src:
+        return int(src.width), int(src.height)
+
+
 def _casing(size: Size) -> Casing:
     return CASINGS[(size[0], size[1])]
 

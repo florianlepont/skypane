@@ -2,6 +2,8 @@
  * SPDX-License-Identifier: Apache-2.0 */
 #include "validate.h"
 
+#include "nvs_schema.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -244,4 +246,19 @@ fp_imgfmt_latch_t fp_imgfmt_latch_for_download(int announced,
 fp_imgfmt_latch_t fp_imgfmt_latch_for_body(int announced)
 {
     return announced == 2 ? FP_IMGFMT_LATCH_V2 : FP_IMGFMT_LATCH_V1;
+}
+
+bool fp_claim_token_valid(const char *s)
+{
+    if (!s) {
+        return false;
+    }
+    size_t n = 0;
+    for (; s[n]; n++) {
+        char c = s[n];
+        if (!((c >= 'A' && c <= 'Z') || (c >= '2' && c <= '7'))) {
+            return false;
+        }
+    }
+    return n == FP_NVS_CLAIM_LEN;
 }
