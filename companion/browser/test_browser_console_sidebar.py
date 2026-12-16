@@ -287,7 +287,8 @@ def test_a_personal_toast_keeps_its_own_offset_and_look(new_context, rig):
     from companion import flash
 
     with console_page(new_context, rig.server, "/", WIDE) as page:
-        page.goto(rig.server.base_url() + "/?flash=" + flash.FLASH_KEY_QUIET_ON)
+        # Home says quiet hours on with its info panel; Display keeps the toast.
+        page.goto(rig.server.base_url() + "/display?flash=" + flash.FLASH_KEY_QUIET_ON)
         page.wait_for_selector(_TOAST, state="visible")
         page.wait_for_function(
             "s => document.querySelector(s).getAnimations().every(a => a.playState === 'finished')",
