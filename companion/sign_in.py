@@ -18,10 +18,10 @@ import re
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from companion import access, auth, battery, co_managers, device_scope, flash, i18n, layout, login_page, oidc, prefs
+from companion import access, account_delete, auth, battery, co_managers, device_scope, flash, i18n, layout, login_page, oidc, prefs
 from companion.console import pairing as console_pairing
 from companion.ui import shell as ui_shell
-from companion.pages import account_page, co_managers_card, frame_name_page
+from companion.pages import account_delete_page, account_page, co_managers_card, frame_name_page
 from server import fleet_db, fleet_sessions, hardware, state_store
 
 # Shown as the Email value when the principal carries no address.
@@ -67,7 +67,7 @@ _ACCOUNT_FLASH_KEYS = (
     co_managers_card.FLASH_LEFT, co_managers_card.FLASH_ADD_REFUSED,
     co_managers_card.FLASH_FAILED, co_managers_card.FLASH_LEAVE_NOOP,
     co_managers_card.FLASH_FRAME_REMOVED, co_managers_card.FLASH_FRAME_REMOVE_REFUSED,
-    frame_name_page.FLASH_FRAME_RENAMED)
+    frame_name_page.FLASH_FRAME_RENAMED, account_delete_page.FLASH_FAILED)
 
 
 def _login_hint(value):
@@ -435,7 +435,8 @@ class SignInMixin:
         prefs.set_request_prefs(lang=self._lang_from_request())
         theme = self._resolved_ui_theme()
         body = account_page.render(
-            identity, ui_theme=theme, frames=self._own_frame_summaries(principal))
+            identity, ui_theme=theme, frames=self._own_frame_summaries(principal),
+            deletion=account_delete.offer(self, principal))
         page = layout.page_shell(
             title=i18n.t(account_page.ACCOUNT_TITLE), active=layout.nav_slug(ACCOUNT_ROUTE),
             body=body, ui_theme=theme, health_alert=None, flash=self._account_flash_html(),
