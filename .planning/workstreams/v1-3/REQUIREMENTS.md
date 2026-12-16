@@ -29,14 +29,14 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Wi-Fi setup without a cable (SEED-013 item 6)
 
-- [ ] **WIFI-01**: A frame with no usable network shows instructions, a QR code and a temporary passphrase on its panel and opens a temporary access point; the user enters the home network from a phone; the Wi-Fi password is never sent to the server.
-- [ ] **WIFI-02**: A new network replaces a working one only after one successful check-in; the last known-good network is kept.
-- [ ] **WIFI-03**: Entering setup mode is rate-limited (unprovisioned or Wi-Fi association failures only, with a total budget of windows), so a router outage cannot drain the battery.
-- [ ] **WIFI-04**: A moved frame can be put into setup mode deliberately; the gesture is chosen and bench-tested in the phase.
-- [ ] **WIFI-05**: The setup screen is replaced after use, on both panel sizes.
-- [ ] **WIFI-06**: Setup works from an iPhone and two Android phones, recorded as a test matrix.
-- [ ] **WIFI-07**: Existing frames keep working on their provisioned network, and the application never writes the `secret` partition.
-- [ ] **WIFI-08**: A "Change Wi-Fi" button, on the frame's settings page in the companion and on the frame's page in the admin console, asks the frame to open its setup mode at its next check-in; the network and password are still entered on the frame's own page, never on the site.
+- [x] **WIFI-01**: A frame with no usable network shows instructions, a QR code and a temporary passphrase on its panel and opens a temporary access point; the user enters the home network from a phone; the Wi-Fi password is never sent to the server.
+- [x] **WIFI-02**: A new network replaces a working one only after one successful check-in; the last known-good network is kept.
+- [x] **WIFI-03**: Entering setup mode is rate-limited (unprovisioned or Wi-Fi association failures only, with a total budget of windows), so a router outage cannot drain the battery.
+- [x] **WIFI-04**: A moved frame can be put into setup mode deliberately; the gesture is chosen and bench-tested in the phase.
+- [x] **WIFI-05**: The setup screen is replaced after use, on both panel sizes.
+- [x] **WIFI-06**: Setup works from an iPhone and two Android phones, recorded as a test matrix.
+- [x] **WIFI-07**: Existing frames keep working on their provisioned network, and the application never writes the `secret` partition.
+- [x] **WIFI-08**: A "Change Wi-Fi" button, on the frame's settings page in the companion and on the frame's page in the admin console, asks the frame to open its setup mode at its next check-in; the network and password are still entered on the frame's own page, never on the site.
 
 ### Getting-started wizard (SEED-013 item 4)
 
@@ -161,14 +161,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DIAG-03 | Phase 72 | Complete |
 | DIAG-04 | Phase 72 | Complete |
 | DIAG-05 | Phase 75 | Closed by owner decision (not measured) |
-| WIFI-01 | Phase 76 | Pending |
-| WIFI-02 | Phase 76 | Pending |
-| WIFI-03 | Phase 76 | Pending |
-| WIFI-04 | Phase 76 | Pending |
-| WIFI-05 | Phase 76 | Pending |
-| WIFI-06 | Phase 76 | Pending |
-| WIFI-07 | Phase 76 | Pending |
-| WIFI-08 | Phase 76 | Pending |
+| WIFI-01 | Phase 76 | Complete |
+| WIFI-02 | Phase 76 | Complete |
+| WIFI-03 | Phase 76 | Complete |
+| WIFI-04 | Phase 76 | Complete |
+| WIFI-05 | Phase 76 | Complete |
+| WIFI-06 | Phase 76 | Complete |
+| WIFI-07 | Phase 76 | Complete |
+| WIFI-08 | Phase 76 | Complete |
 | WIZ-01 | Phase 77 | Pending |
 | WIZ-02 | Phase 77 | Pending |
 | WIZ-03 | Phase 77 | Pending |

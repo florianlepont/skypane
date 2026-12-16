@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: 76
-current_phase_name: Firmware Release 2 (Wi-Fi Setup Without a Cable)
+current_phase: 77
+current_phase_name: Getting-Started Wizard and Gift Frames
 current_plan: N/A
 status: executing
-stopped_at: Phase 74.2 complete, ready to execute Phase 76
-last_updated: "2026-12-16T12:30:00.000Z"
+stopped_at: Phase 76 complete, Phase 77 in progress (bench and fw-v1.2.9 remain)
+last_updated: "2026-12-16T17:00:00.000Z"
 last_activity: 2026-12-16
-last_activity_desc: Phase 83 complete (owner go on 2026-12-16)
+last_activity_desc: Phase 76 complete (owner go on 2026-12-16)
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 16
-  completed_phases: 12
+  completed_phases: 13
   total_plans: 117
   completed_plans: 115
   percent: 71
@@ -30,10 +30,10 @@ See: .planning/PROJECT.md (updated 2026-10-28) and `.planning/workstreams/v1-3/R
 
 ## Current Position
 
-Phase: 76 — Firmware Release 2 (Wi-Fi Setup Without a Cable)
-Plan: 6
-Status: Ready to execute
-Last activity: 2026-12-16 — Phase 83 complete (owner go); the backoff cap reaches frames with fw-v1.2.9
+Phase: 77 — Getting-Started Wizard and Gift Frames
+Plan: 8
+Status: Executing (EE04 bench of the frame pages, then fw-v1.2.9)
+Last activity: 2026-12-16 — Phase 76 complete (owner go); the HORS LIGNE screen fix reaches frames with fw-v1.2.9
 
 Progress: [███████░░░] 71%
 
