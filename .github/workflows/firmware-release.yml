@@ -67,6 +67,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      # Reads, and on a miss fills, the ESP-IDF image mirror.
+      packages: write
     concurrency:
       group: firmware-release
       cancel-in-progress: false
@@ -76,6 +78,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Make the ESP-IDF image available
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./firmware/ci_idf_image.sh
 
       - name: Build the release firmware image
         # Same containerised build a developer runs locally; the tag
