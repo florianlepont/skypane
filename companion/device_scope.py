@@ -27,7 +27,7 @@ import urllib.parse
 from companion import access, prefs
 from server import (
     device_config, device_dirs, fleet_db, frame_calibration, frame_window,
-    hardware, history_db, state_store, wake)
+    hardware, history_db, state_store, wake, wifi_setup_request)
 
 # Never carries a MAC, token or secret: the type is safe to hand to templates.
 # `margins` is the frame's four hidden-pixel counts (a frame_window.Margins) or
@@ -299,7 +299,8 @@ def device_status(device, now_epoch):
 
     Offline means the frame missed its next wake by one more wake interval: the last check-in
     is older than twice the device's own wake interval, or, when quiet hours hold the frame
-    asleep, the end of the quiet hours plus one interval has passed."""
+    asleep, the end of the quiet hours plus one interval has passed. A frame whose last
+    check-in opened its Wi-Fi setup screen is online until that screen's window ends."""
     last = last_check_in_epoch(device.state_dir)
     if last is None:
         return STATUS_NEVER_SEEN
@@ -308,6 +309,9 @@ def device_status(device, now_epoch):
     if interval is None:
         interval = DEFAULT_WAKE_INTERVAL_S
     if now_epoch - last <= 2 * interval:
+        return STATUS_ONLINE
+    # A frame on the Wi-Fi setup screen a request opened is silent on purpose.
+    if wifi_setup_request.setup_open(device.state_dir, last, now_epoch):
         return STATUS_ONLINE
     held_until = _quiet_hours_wake_epoch(last, cfg)
     if held_until is not None and now_epoch <= held_until + interval:

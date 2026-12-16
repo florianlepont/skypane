@@ -114,11 +114,6 @@ def _result_view(ctx, device, next_clock):
         reason=_reason_text(result.reason))
 
 
-# How long a frame's setup screen stays open after the check-in that hands it
-# the request: the frame's setup window plus the time to draw the screen.
-_SETUP_OPEN_S = 600 + 60
-
-
 def _landscape(device):
     profile = hardware.REGISTRY.get(device.hardware_type)
     return profile is not None and profile.width > profile.height
@@ -126,7 +121,7 @@ def _landscape(device):
 
 def _until_clock(ctx, device):
     handed = wifi_setup_request.handed_at(device.state_dir)
-    return "" if handed is None else _clock(_iso_of(handed + _SETUP_OPEN_S), ctx.now)
+    return "" if handed is None else _clock(_iso_of(handed + wifi_setup_request.SETUP_OPEN_S), ctx.now)
 
 
 def view_for(ctx, device, facts):
