@@ -4,12 +4,14 @@
 #
 # Docker Hub limits anonymous pulls per address, and GitHub-hosted
 # runners share their addresses, so a pull of the image straight from
-# Docker Hub can fail with "429 Too Many Requests". The image is kept in
+# Docker Hub fails with "429 Too Many Requests". The image is kept in
 # this repository's GitHub container registry instead:
 #
 #   1. pull ghcr.io/<owner>/skypane-idf:<tag> (no Docker Hub involved);
-#   2. on a miss, pull the image from Docker Hub, retrying with backoff,
-#      and push it to the registry so the next job finds it there;
+#   2. on a miss, pull the same Docker Hub image through Google's public
+#      Docker Hub cache (mirror.gcr.io), then from Docker Hub itself,
+#      each retried with backoff, and push it to the registry so the
+#      next job finds it there;
 #   3. tag what was pulled with the upstream name, so firmware/build.sh
 #      runs it unchanged (docker run uses a local image before pulling).
 #
@@ -40,23 +42,33 @@ if docker pull --quiet "${MIRROR}"; then
     exit 0
 fi
 
-echo "ESP-IDF image not in ${MIRROR} yet; pulling ${UPSTREAM} from Docker Hub"
-delay=20
-attempt=1
-until docker pull --quiet "${UPSTREAM}"; do
-    if [ "${attempt}" -ge 6 ]; then
-        echo "ERROR: could not pull ${UPSTREAM} after ${attempt} attempts" >&2
-        exit 1
-    fi
-    echo "Pull failed (attempt ${attempt}); retrying in ${delay} s"
-    sleep "${delay}"
-    attempt=$((attempt + 1))
-    delay=$((delay * 2))
-done
+# Pulls $1 with retries and backoff; tags it with the upstream name.
+pull_with_retries() {
+    delay=20
+    attempt=1
+    until docker pull --quiet "$1"; do
+        if [ "${attempt}" -ge 4 ]; then
+            echo "Could not pull $1 after ${attempt} attempts"
+            return 1
+        fi
+        echo "Pull of $1 failed (attempt ${attempt}); retrying in ${delay} s"
+        sleep "${delay}"
+        attempt=$((attempt + 1))
+        delay=$((delay * 2))
+    done
+    docker tag "$1" "${UPSTREAM}"
+}
+
+echo "ESP-IDF image not in ${MIRROR} yet"
+if ! pull_with_retries "mirror.gcr.io/${UPSTREAM}" \
+        && ! pull_with_retries "${UPSTREAM}"; then
+    echo "ERROR: could not pull ${UPSTREAM} from any source" >&2
+    exit 1
+fi
 
 docker tag "${UPSTREAM}" "${MIRROR}"
 if docker push --quiet "${MIRROR}"; then
-    echo "ESP-IDF image: ${UPSTREAM} from Docker Hub, now mirrored to ${MIRROR}"
+    echo "ESP-IDF image: ${UPSTREAM}, now mirrored to ${MIRROR}"
 else
-    echo "::warning::could not push ${MIRROR}; this job used Docker Hub directly"
+    echo "::warning::could not push ${MIRROR}; the next job pulls from outside again"
 fi
