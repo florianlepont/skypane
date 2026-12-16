@@ -102,7 +102,7 @@ _MOTION_TOKENS = ("--motion-fast", "--motion-slow", "--motion-enter", "--motion-
 _MOTION_LAYER_TOKENS = (
     "--motion-spring", "--motion-spring-duration", "--motion-view-transition", "--motion-press",
     "--motion-shimmer", "--motion-reveal", "--motion-count", "--motion-picture",
-    "--motion-unlock", "--motion-counter-step")
+    "--motion-unlock", "--motion-refresh-cycle")
 _MOTION_EXCEPTION_TOKENS = ("--motion-toast-dwell", "--motion-toast-dwell-long")
 # Read by motion.js (the pull-to-refresh spinner's turn), spent by no CSS rule.
 _SCRIPT_TOKENS = ("--motion-spin",)

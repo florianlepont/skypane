@@ -639,7 +639,9 @@
   }
 
   function paintCounter() {
-    if (!counterEl) {
+    // Nothing to paint while the counter is not laid out (a phone, where
+    // the sidebar shows none).
+    if (!counterEl || counterEl.getClientRects().length === 0) {
       return;
     }
     var textEl = counterEl.querySelector(COUNTER_TEXT_SELECTOR);
@@ -670,6 +672,18 @@
       var share = Math.min(1, elapsed / AUTO_REFRESH_INTERVAL_MS);
       arc.setAttribute("stroke-dashoffset", String(Math.round(100 - share * 100)));
     }
+  }
+
+  // The ring's looping fill animation (style.css) starts again from empty
+  // at each successful check, in step with the age shown beside it.
+  function restartCounterRing() {
+    var arc = counterEl && counterEl.querySelector(COUNTER_ARC_SELECTOR);
+    if (!arc) {
+      return;
+    }
+    arc.style.animation = "none";
+    void arc.getBoundingClientRect();
+    arc.style.animation = "";
   }
 
   function startCounter() {
@@ -732,6 +746,7 @@
 
   function succeed() {
     lastCheckedMs = Date.now();
+    restartCounterRing();
     retryDelayMs = 0;
     cancelRetry();
     clearState();
