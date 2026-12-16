@@ -72,12 +72,27 @@
       "number": "82",
       "name": "Flat Console on Phone",
       "status": "complete"
+    },
+    {
+      "number": "83",
+      "name": "Faster Frame Check-Ins",
+      "status": "pending"
+    },
+    {
+      "number": "84",
+      "name": "Beta Telemetry and Tester Feedback",
+      "status": "pending"
+    },
+    {
+      "number": "85",
+      "name": "Global Audit Before Delivery",
+      "status": "pending"
     }
   ],
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 8 of 14 · 71% · executing"
+    "reason": "Phase 8 of 14 \u00b7 71% \u00b7 executing"
   },
   "updated_at": "2026-12-14T21:53:49.187Z"
 }
