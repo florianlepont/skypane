@@ -61,6 +61,10 @@ WORDS: Dict[str, Dict[str, str]] = {
 }
 # The giant title of the screen; the same word in both languages.
 TITLE = "WI-FI"
+# The giant title on a frame's first setup (prepared for the
+# getting-started wizard, no network yet): the person is starting, not
+# only choosing a Wi-Fi.
+FIRST_TITLE: Dict[str, str] = {"fr": "DÉMARRAGE", "en": "SETUP"}
 # The giant title after a refused password, on the red screen.
 REFUSED_TITLE: Dict[str, str] = {"fr": "REFUSÉ", "en": "REFUSED"}
 # The one line under the QR code, by language.
@@ -82,13 +86,14 @@ HINT_LINES: Dict[str, str] = {
 
 # The fixed parts, each cut into its own mask: the Wi-Fi mark and the
 # giant title (shared by both languages and by the hint screen), the
+# first-setup title ("first"), the
 # fallback block at the bottom, the line under the QR code, the refused
 # screen's title ("band") and line ("retry"), the hint's line, and the
 # hint's picture of the frame's back: its white ("back") and black
 # ("back_ink") pixels and the red ring round the three keys ("keys").
 PARTS = ("icon", "title", "fallback", "lines", "band", "retry", "hint",
-         "back", "back_ink", "keys")
-LANG_PARTS = ("fallback", "lines", "band", "retry", "hint")
+         "back", "back_ink", "keys", "first")
+LANG_PARTS = ("fallback", "lines", "band", "retry", "hint", "first")
 SHARED_PARTS = ("icon", "title", "back", "back_ink", "keys")
 # The colour each part is stamped in; White when not listed.
 PART_INK: Dict[str, int] = {"back_ink": pf.IDX_BLACK, "keys": pf.IDX_RED}
@@ -278,6 +283,8 @@ def _draw_part(draw: ImageDraw.ImageDraw, size: Size, part: str, lang: str,
         _draw_title(draw, lay, TITLE, ink)
     elif part == "band":
         _draw_title(draw, lay, REFUSED_TITLE[lang], ink)
+    elif part == "first":
+        _draw_title(draw, lay, FIRST_TITLE[lang], ink)
     elif part in line:
         _text(draw, lay.text_x, lay.text_y, line[part][lang], fonts.inter_bold(lay.text_px), ink)
     elif part == "fallback":
@@ -320,28 +327,32 @@ def _field(size: Size, flat: bool, failed: bool = False) -> Image.Image:
     return field
 
 
-def compose_fixed(canvas: Image.Image, size: Size, lang: str, failed: bool) -> None:
+def compose_fixed(canvas: Image.Image, size: Size, lang: str, failed: bool,
+                  first: bool = False) -> None:
     """The fixed parts on `canvas` (a field of `size`), as the firmware
-    stamps them: the mark, the fallback block, then the title and the line
-    under the QR code, or their refused versions on a failed screen."""
+    stamps them: the mark, the fallback block, then the title (the
+    first-setup one when `first`) and the line under the QR code, or their
+    refused versions on a failed screen."""
     _stamp_part(canvas, size, "icon", lang)
     _stamp_part(canvas, size, "fallback", lang)
-    for part in (("band", "retry") if failed else ("title", "lines")):
+    title = "first" if first else "title"
+    for part in (("band", "retry") if failed else (title, "lines")):
         _stamp_part(canvas, size, part, lang)
 
 
 def build_setup(size: Size, *, flat: bool = False, lang: str = DEFAULT_LANG,
                 failed: bool = False, ssid_suffix: Optional[str] = None,
                 passphrase: Optional[str] = None,
-                window: Optional[Window] = None) -> Image.Image:
+                window: Optional[Window] = None, first: bool = False) -> Image.Image:
     """"P"-mode setup screen of `size` in `lang`; `failed` after a refused
-    password draws it white on solid red, titled REFUSÉ. With `ssid_suffix`
+    password draws it white on solid red, titled REFUSÉ; `first` titles it
+    for a frame's first setup (DÉMARRAGE). With `ssid_suffix`
     and `passphrase` the QR box and the run-time characters are drawn as
     the firmware draws them; with `window` the result is fitted into that
     visible window."""
     size = (int(size[0]), int(size[1]))
     canvas = _field(size, flat, failed)
-    compose_fixed(canvas, size, lang, failed)
+    compose_fixed(canvas, size, lang, failed, first)
     if ssid_suffix is not None and passphrase is not None:
         _draw_runtime(canvas, size, ssid_suffix, passphrase)
     return fit_window(canvas, window) if window else canvas

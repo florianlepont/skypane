@@ -211,10 +211,12 @@ static void draw_text(uint8_t *buf, int x, int y, const char *text)
 /* The fixed parts on the field: the mark, the fallback block, then the
  * sentence, moved down under the red band after a refused password. */
 static void draw_fixed(uint8_t *buf, fp_setup_lang_t lang, bool failed,
-                       fp_hold_screen_tick_fn tick)
+                       bool first, fp_hold_screen_tick_fn tick)
 {
     /* A refused password asks the owner to act: white ink on solid red,
-     * titled REFUSÉ; otherwise the dithered dark field titled WI-FI. */
+     * titled REFUSÉ; otherwise the dithered dark field titled WI-FI, or
+     * DÉMARRAGE on a first setup. */
+    fp_setup_part_t title = first ? FP_SETUP_PART_FIRST : FP_SETUP_PART_TITLE;
     const fp_hold_mask_t *icon = fp_setup_mask(FP_SETUP_PART_ICON, lang);
     if (failed) {
         fp_hold_screen_render_solid(buf, icon, FP_HOLD_FIELD_RED, tick);
@@ -222,7 +224,7 @@ static void draw_fixed(uint8_t *buf, fp_setup_lang_t lang, bool failed,
         fp_hold_screen_render(buf, icon, tick);
     }
     fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_FALLBACK, lang), 0);
-    fp_setup_mask_stamp(buf, fp_setup_mask(failed ? FP_SETUP_PART_BAND : FP_SETUP_PART_TITLE, lang), 0);
+    fp_setup_mask_stamp(buf, fp_setup_mask(failed ? FP_SETUP_PART_BAND : title, lang), 0);
     fp_setup_mask_stamp(buf, fp_setup_mask(failed ? FP_SETUP_PART_RETRY : FP_SETUP_PART_LINES, lang), 0);
 }
 
@@ -239,7 +241,7 @@ bool fp_setup_screen_render(uint8_t *buf, const fp_setup_screen_t *screen,
         memset(join, 0, sizeof join);
         return false;
     }
-    draw_fixed(buf, screen->lang, screen->failed, tick);
+    draw_fixed(buf, screen->lang, screen->failed, screen->first, tick);
     draw_qr(buf, join, FP_SETUP_JOIN_QR_X, FP_SETUP_JOIN_QR_Y, FP_SETUP_JOIN_QR_MODULE_PX);
     memset(join, 0, sizeof join);
     draw_text(buf, FP_SETUP_SUFFIX_X, FP_SETUP_SUFFIX_Y, suffix);
