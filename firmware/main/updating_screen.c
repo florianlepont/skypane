@@ -27,7 +27,9 @@ static const fp_hold_mask_t kUpdatingMask = {
     .bits = fp_updating_mask_bits,
 };
 
-void fp_updating_screen_render(uint8_t *buf, fp_hold_screen_tick_fn tick)
+void fp_updating_screen_render(uint8_t *buf, const fp_setup_window_t *window,
+                               fp_hold_screen_tick_fn tick)
 {
     fp_hold_screen_render(buf, &kUpdatingMask, tick);
+    fp_setup_window_fit(buf, window);
 }
