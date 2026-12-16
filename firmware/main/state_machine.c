@@ -27,6 +27,7 @@
 #include "ota.h"
 #include "ota_policy.h"
 #include "panel.h"
+#include "setup_prefs.h"
 #include "updating_screen.h"
 #include "wake_guard.h"
 #include "wifi.h"
@@ -141,7 +142,8 @@ static void draw_updating_screen(void)
     if (!buf) {
         ESP_LOGW(TAG, "ota updating screen skipped: no PSRAM");
     } else {
-        fp_updating_screen_render(buf, fp_wake_feed);
+        fp_setup_window_t window = fp_setup_prefs_window();
+        fp_updating_screen_render(buf, &window, fp_wake_feed);
         esp_err_t err = fp_panel_draw(buf);
         heap_caps_free(buf);
         if (err == ESP_OK) {

@@ -14,6 +14,7 @@
 
 #include "fault_screen.h" /* FP_FAULT_SCREEN_BYTES - the shared full-panel buffer size every hold screen renders into */
 #include "hold_screen.h"
+#include "setup_window.h"
 
 #define FP_UPDATING_SCREEN_BYTES FP_FAULT_SCREEN_BYTES
 
@@ -28,5 +29,7 @@
  * PROTOCOL.md §1 packed format). Fully overwrites every byte -
  * deterministic, so two renders into two differently pre-filled buffers
  * are byte-identical. `tick` is called (if non-NULL) roughly every 64
- * rows. */
-void fp_updating_screen_render(uint8_t *buf, fp_hold_screen_tick_fn tick);
+ * rows. The screen is shrunk into `window`, the part of the panel the
+ * mat leaves visible; NULL keeps the whole panel. */
+void fp_updating_screen_render(uint8_t *buf, const fp_setup_window_t *window,
+                               fp_hold_screen_tick_fn tick);

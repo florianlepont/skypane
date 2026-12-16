@@ -64,8 +64,8 @@ static void render_is_deterministic_and_fully_overwrites(void)
     memset(a, 0x00, FP_UPDATING_SCREEN_BYTES);
     memset(b, 0xFF, FP_UPDATING_SCREEN_BYTES);
 
-    fp_updating_screen_render(a, NULL);
-    fp_updating_screen_render(b, NULL);
+    fp_updating_screen_render(a, NULL, NULL);
+    fp_updating_screen_render(b, NULL, NULL);
 
     assert(memcmp(a, b, FP_UPDATING_SCREEN_BYTES) == 0);
     free(a);
@@ -76,7 +76,7 @@ static void every_nibble_is_black_or_white(void)
 {
     uint8_t *buf = alloc_buf();
     memset(buf, 0xAA, FP_UPDATING_SCREEN_BYTES);
-    fp_updating_screen_render(buf, NULL);
+    fp_updating_screen_render(buf, NULL, NULL);
 
     for (size_t i = 0; i < FP_UPDATING_SCREEN_BYTES; i++) {
         uint8_t hi = (uint8_t)(buf[i] >> 4);
@@ -90,7 +90,7 @@ static void every_nibble_is_black_or_white(void)
 static void masked_pixels_are_always_white(void)
 {
     uint8_t *buf = alloc_buf();
-    fp_updating_screen_render(buf, NULL);
+    fp_updating_screen_render(buf, NULL, NULL);
 
     for (int row = 0; row < FP_FAULT_SCREEN_HEIGHT; row++) {
         for (int col = 0; col < FP_FAULT_SCREEN_WIDTH; col++) {
@@ -111,7 +111,7 @@ static void updating_output_differs_from_no_connection_output(void)
     uint8_t *no_connection = malloc(FP_FAULT_SCREEN_BYTES);
     assert(no_connection != NULL);
 
-    fp_updating_screen_render(updating, NULL);
+    fp_updating_screen_render(updating, NULL, NULL);
     fp_fault_screen_render(no_connection, NULL, NULL);
 
     assert(memcmp(updating, no_connection, FP_UPDATING_SCREEN_BYTES) != 0);
@@ -130,11 +130,11 @@ static void tick_is_invoked_enough_times_and_null_tick_is_accepted(void)
     uint8_t *buf = alloc_buf();
 
     s_tick_count = 0;
-    fp_updating_screen_render(buf, count_tick);
+    fp_updating_screen_render(buf, NULL, count_tick);
     assert(s_tick_count >= FP_FAULT_SCREEN_HEIGHT / 64);
 
     /* Must not crash with a NULL tick. */
-    fp_updating_screen_render(buf, NULL);
+    fp_updating_screen_render(buf, NULL, NULL);
     free(buf);
 }
 
@@ -172,8 +172,36 @@ static void render_output_matches_golden_digest(void)
     assert(FP_UPDATING_SCREEN_BYTES == 960000);
 #endif
     uint8_t *buf = alloc_buf();
-    fp_updating_screen_render(buf, NULL);
+    fp_updating_screen_render(buf, NULL, NULL);
     assert(fnv1a64(buf, FP_UPDATING_SCREEN_BYTES) == FP_UPDATING_SCREEN_GOLDEN_DIGEST);
+    free(buf);
+}
+
+/* A calibrated window shrinks the screen into the visible area: Black
+ * outside it, the dithered field and the white ink inside it. */
+static void a_window_keeps_the_screen_inside_the_visible_area(void)
+{
+    uint8_t *buf = alloc_buf();
+    fp_setup_window_t inner = {40, 30, FP_FAULT_SCREEN_WIDTH - 100,
+                               FP_FAULT_SCREEN_HEIGHT - 70};
+    fp_updating_screen_render(buf, &inner, NULL);
+    size_t white = 0;
+    for (int row = 0; row < FP_FAULT_SCREEN_HEIGHT; row++) {
+        for (int col = 0; col < FP_FAULT_SCREEN_WIDTH; col++) {
+            bool inside = col >= inner.x && col < inner.x + inner.w &&
+                          row >= inner.y && row < inner.y + inner.h;
+            bool is_white = nibble_at(buf, row, col);
+            if (!inside) {
+                assert(!is_white);
+            }
+            white += inside && is_white;
+        }
+    }
+    assert(white > 1000);
+    uint8_t *full = alloc_buf();
+    fp_updating_screen_render(full, NULL, NULL);
+    assert(memcmp(buf, full, FP_UPDATING_SCREEN_BYTES) != 0);
+    free(full);
     free(buf);
 }
 
@@ -186,6 +214,7 @@ int main(void)
     updating_output_differs_from_no_connection_output();
     tick_is_invoked_enough_times_and_null_tick_is_accepted();
     hash_sentinel_is_not_a_server_hash_shape();
+    a_window_keeps_the_screen_inside_the_visible_area();
     printf("test_updating_screen: all tests passed\n");
     return 0;
 }
