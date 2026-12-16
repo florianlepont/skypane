@@ -37,16 +37,18 @@ reached, so the first wait after an action stays up to one wake interval
 | 2 min | about 13 days | about 40 days |
 | 1 min | about 6 days | about 20 days |
 
-A 15-minute window at 60 s instead of 300 s adds about 12 wakes, about
-6 mAh, about 0.2 % of the EE04's pack.
+A 15-minute window at 30 s (cycle about 44 s with about 14 s awake) is
+about 20 wakes instead of 3, about 10 mAh, about 0.3 % of the EE04's pack.
 </inventory>
 
 <decisions>
 ## Owner decisions (2026-12-16)
 
 - **D-01 Reactive mode: yes.** A frame that its owner or an administrator
-  has just looked at or acted on checks in every 60 s for 15 minutes; each
-  new visit or action restarts the 15 minutes.
+  has just looked at or acted on checks in every 30 s (owner, 2026-12-16
+  09:59, changed from 60 s) for 15 minutes; each new visit or action
+  restarts the 15 minutes. The window is an end time only: once it passes
+  the frame returns to 5 minutes by itself, whether or not the owner left.
 - **D-02 Page visits count.** Opening a page of that frame starts the window,
   so a style change made right after applies at the next minute.
 - **D-03 No shorter global interval.** 2 minutes refused (battery); the normal
@@ -55,6 +57,13 @@ A 15-minute window at 60 s instead of 300 s adds about 12 wakes, about
   left as it is; no firmware release in this phase.
 - **D-05 Pages refresh every 10 s while the window is open** (option 0 of the
   card, "Mode reactif + pages").
+- **D-06 Automatic page refreshes never open or extend the window.** Only a
+  real page load (navigation) or an action does, so a tab left open stops
+  the short cadence after 15 minutes.
+- **D-07 Staying connected is not in this phase.** Awake draw is about
+  125 mA (15 minutes about 31 mAh, against about 10 mAh for 30 s wakes); a
+  light-sleep Wi-Fi with server push would need a firmware release and is
+  left for later.
 
 ## Where the window starts (list shown to the owner 2026-12-16)
 

@@ -480,7 +480,7 @@ Plans:
   3. The battery cost of the short cadence is stated from `hardware/BATTERY-MODEL.md` (about 0.49 mAh per wake) and does not apply below the battery-low level.
   4. Architecture and deploy documents describe the cadence rules.
 
-**Decisions** (owner, 2026-12-16): reactive mode, 60 s for 15 minutes after a visit to a frame's page or an action on it, restarted by each new one; the normal interval stays 5 minutes (2 minutes refused for the battery); the firmware failure backoff is unchanged; pages refresh every 10 s while the window is open. Full list of pages and actions in `83-CONTEXT.md`.
+**Decisions** (owner, 2026-12-16): reactive mode, 30 s for 15 minutes after a visit to a frame's page or an action on it, restarted by each new one (automatic page refreshes do not count); the normal interval stays 5 minutes (2 minutes refused for the battery); the firmware failure backoff is unchanged; pages refresh every 10 s while the window is open. Full list of pages and actions in `83-CONTEXT.md`.
 **Not in this phase**: a firmware release, waking a frame in deep sleep (its radio is off: impossible), any change to quiet hours, any production deploy without the owner's go.
 **Plans:** 3 plans (3 waves)
 
