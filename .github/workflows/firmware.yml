@@ -54,6 +54,10 @@ jobs:
     name: Build EE02 firmware image
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
     timeout-minutes: 30
+    # Reads, and on a miss fills, the ESP-IDF image mirror.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,6 +81,13 @@ jobs:
 
       - name: Check the claim token key matches the Prepare page
         run: sh firmware/tests/check_claim_key.sh
+
+      - name: Make the ESP-IDF image available
+        # From this repository's container registry, filled from Docker
+        # Hub on a miss; Docker Hub alone rate-limits shared runners.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./firmware/ci_idf_image.sh
 
       - name: Build firmware image
         # Same containerised invocation used locally; the container
@@ -121,11 +132,22 @@ jobs:
     name: Build second-board firmware image
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
     timeout-minutes: 30
+    # Reads, and on a miss fills, the ESP-IDF image mirror.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Make the ESP-IDF image available
+        # From this repository's container registry, filled from Docker
+        # Hub on a miss; Docker Hub alone rate-limits shared runners.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./firmware/ci_idf_image.sh
 
       - name: Build second-board firmware image
         # Same containerised invocation as the EE02 build; the board is
