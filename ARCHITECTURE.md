@@ -875,6 +875,22 @@ streams every frame's hourly and raw rows as NDJSON, filtered by frame,
 hardware type and UTC range, and audits each accepted read. A frame's Battery
 page links to its own download; a fleet-wide or per-type read is made by URL.
 
+**Account changes and deletion.** A person changes their password or e-mail
+address from Account after a step-up sign-in (`companion/step_up.py`: a forced
+Auth0 sign-in bound to the same user, checked by `auth_time`, carrying the
+action's payload in the server-side attempt). The password goes through an
+Auth0 password-change ticket (`companion/account_password.py`); the address
+is changed at Auth0 (`PATCH /api/v2/users`, Auth0 mails a confirmation link)
+and then in `users.email` (`companion/account_address.py`). Sign-in matches
+the stored (issuer, subject), so neither change breaks it. Deleting an
+account, from Account (`companion/account_delete.py`) or the Console Users
+page (`companion/console/users.py`), runs `server/account_deletion.py` in one
+fleet transaction: owned frames are retired with their directory and history
+archives wiped, the person's places, sessions, co-manager rows and user row
+go, and the audit log is redacted; then `companion/identity_delete.py` deletes
+the Auth0 user (`delete:users`). The Management scopes the companion needs
+are `create:users`, `create:user_tickets`, `delete:users` and `update:users`.
+
 **Hardware profiles.** `server/hardware.py` is a committed registry of
 hardware types: resolution, palette, layout family (portrait or landscape),
 battery profile with recorded provenance, firmware target and, for a framed

@@ -25,6 +25,11 @@ MESSAGES = {
         "Cette page décrit ce que fait SkyPane. Ce n’est pas un avis "
         "juridique. Des questions ? Demandez à la personne qui gère "
         "SkyPane.",
+    "frame_data.delete":
+        "Pour supprimer votre compte et ses données\u00a0: Compte, puis Supprimer mon "
+        "compte. Votre connexion, vos noms, vos lieux et les données de vos cadres "
+        "sont effacés aussitôt. Les sauvegardes du serveur s’effacent d’elles-mêmes "
+        "sous %d jours.",
     "frame_data.contact":
         "Pour voir, effacer ou vous opposer aux données de votre cadre, "
         "écrivez à %s.",

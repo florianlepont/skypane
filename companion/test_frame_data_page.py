@@ -304,6 +304,17 @@ def test_the_page_gives_an_address_for_requests(rig, lang):
     assert _flat(sentence) in text
 
 
+@pytest.mark.parametrize("lang", _LANGS)
+def test_the_page_says_how_to_delete_an_account(rig, lang):
+    """Anyone reading the page, signed in or not, learns that the account and its
+    data are deleted from Account and when the backups follow."""
+    _status, _headers, body = rig.get(None, lang)
+    text = " ".join(_visible(body).split())
+    sentence = i18n.t_lang(frame_data_page._DELETE, lang) % frame_data_page.BACKUP_COPIES_KEPT
+    assert _flat(sentence) in text
+    assert ("Delete my account" if lang == "en" else "Supprimer mon compte") in text
+
+
 # --- nothing about a person or a frame ----------------------------------------
 
 @pytest.mark.parametrize("lang", _LANGS)
