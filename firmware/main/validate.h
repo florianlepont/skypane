@@ -76,6 +76,12 @@ bool fp_fw_version_valid(const char *v);
  * A-Z and 2-7, no padding. */
 bool fp_claim_token_valid(const char *s);
 
+/* True when s is a companion origin (nvs_schema.h FP_NVS_COMPANION):
+ * "https://" then a host of letters, digits, dots and hyphens, then
+ * optionally ":" and 1 to 5 digits, nothing else, at most
+ * FP_NVS_COMPANION_MAX characters. */
+bool fp_companion_origin_valid(const char *s);
+
 /* Parses value as a firmware image size in bytes: must be an exact
  * integer in 1..FP_FW_MAX_IMAGE_BYTES. Rejects NaN, zero, negatives,
  * fractions and anything past one OTA slot. *out is written only on

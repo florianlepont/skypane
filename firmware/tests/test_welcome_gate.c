@@ -10,6 +10,9 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
+
+#include "../main/nvs_schema.h"
 
 #include "../main/validate.h"
 #include "../main/welcome_gate.h"
@@ -40,10 +43,36 @@ static void claim_cases(void)
     assert(!fp_claim_token_valid("ABCDEFGHIJKLMNOPQRSTUVWXY="));  /* padding */
 }
 
+static void companion_cases(void)
+{
+    assert(fp_companion_origin_valid("https://cadre.example.org"));
+    assert(fp_companion_origin_valid("https://cadre.example.org:8443"));
+    assert(fp_companion_origin_valid("https://a"));
+    assert(!fp_companion_origin_valid(NULL));
+    assert(!fp_companion_origin_valid(""));
+    assert(!fp_companion_origin_valid("https://"));
+    assert(!fp_companion_origin_valid("http://cadre.example.org"));
+    assert(!fp_companion_origin_valid("https://cadre.example.org/"));
+    assert(!fp_companion_origin_valid("https://cadre.example.org/welcome"));
+    assert(!fp_companion_origin_valid("https://cadre.example.org:"));
+    assert(!fp_companion_origin_valid("https://cadre.example.org:123456"));
+    assert(!fp_companion_origin_valid("https://a\"b.example"));
+    assert(!fp_companion_origin_valid("https://user@cadre.example.org"));
+    char longest[FP_NVS_COMPANION_MAX + 2];
+    memcpy(longest, "https://", 8);
+    memset(longest + 8, 'c', FP_NVS_COMPANION_MAX - 8);
+    longest[FP_NVS_COMPANION_MAX] = 0;
+    assert(fp_companion_origin_valid(longest));
+    longest[FP_NVS_COMPANION_MAX] = 'c';
+    longest[FP_NVS_COMPANION_MAX + 1] = 0;
+    assert(!fp_companion_origin_valid(longest));
+}
+
 int main(void)
 {
     gate_cases();
     claim_cases();
+    companion_cases();
     printf("welcome_gate: all tests passed\n");
     return 0;
 }

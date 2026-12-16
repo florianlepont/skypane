@@ -137,10 +137,11 @@ def _assert_flashed(rig):
     items = fp.chip_secret_items(page)
     assert [(i.namespace, i.key) for i in items] == [
         ("skypane", "enrol_secret"), ("skypane", "api_base"), ("skypane", "claim"),
-        ("skypane", "selftest_req")]
+        ("skypane", "companion"), ("skypane", "selftest_req")]
     assert fp.HEX64.match(items[0].value) and items[1].value == fp.API_BASE
     assert fp.CLAIM_TOKEN.match(items[2].value)
-    assert items[3].value == "1"
+    assert items[3].value == "https://frame.example.test"
+    assert items[4].value == "1"
     return items[0].value
 
 

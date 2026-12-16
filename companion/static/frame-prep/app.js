@@ -1059,7 +1059,7 @@ function start() {
       });
       return;
     }
-    run.ready = { mac: chip.mac, apiBase: answer.api_base };
+    run.ready = { mac: chip.mac, apiBase: answer.api_base, companion: answer.companion_origin };
     show({
       state: "ready", status: texts.ready || "", address: chip.mac, chipName: chipName(chip),
       busy: false,
@@ -1104,10 +1104,13 @@ function start() {
     let failure = null;
     let committed = null;
     try {
-      image = buildSecretImage(
-        { secret, apiBase: target.apiBase, claim, selfTest: true },
-        session.manifest.regions.secret.size,
-      );
+      const inputs = { secret, apiBase: target.apiBase, claim, selfTest: true };
+      // The frame's setup pages send the person on to the companion; a server
+      // without its address configured prepares a frame without it.
+      if (typeof target.companion === "string" && target.companion) {
+        inputs.companion = target.companion;
+      }
+      image = buildSecretImage(inputs, session.manifest.regions.secret.size);
       const secretHash = await sha256Hex(secret);
       const claimHash = await sha256Hex(claim);
       const built = plan.buildWritePlan(session.manifest, session.files, image);

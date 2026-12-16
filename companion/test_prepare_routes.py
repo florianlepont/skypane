@@ -15,12 +15,14 @@ import fleet_console_support as fx
 import skypane_frame_set as built
 from companion import prefs
 from companion.console import prepare as console_prepare
-from companion_app_server import http_request, with_csrf
+from companion_app_server import DEFAULT_PUBLIC_URL, http_request, with_csrf
 from server import fleet_db, fleet_ops, hardware
 
 LIVE = hardware.LEGACY_KEY
 TAG = "fw-v1.2.2"
 API_BASE = "https://devices.example.test"
+# The companion origin the test app server is configured with.
+COMPANION_ORIGIN = DEFAULT_PUBLIC_URL
 MAC = "02:00:00:00:00:01"
 SECRET_HASH = hashlib.sha256(b"fake-enrolment-secret-a").hexdigest()
 OTHER_HASH = hashlib.sha256(b"fake-enrolment-secret-b").hexdigest()
@@ -149,7 +151,8 @@ def test_verdict_http_names_the_frame_and_whether_a_reset_could_apply(
     status, headers, answer = _check(server, cookie, mac=mac)
     assert status == 200
     assert headers["Cache-Control"] == "no-store"
-    assert answer == {"verdict": verdict, "reset_allowed": reset_allowed, "api_base": API_BASE}
+    assert answer == {"verdict": verdict, "reset_allowed": reset_allowed, "api_base": API_BASE,
+        "companion_origin": COMPANION_ORIGIN}
 
 
 def test_verdict_http_offers_no_reset_for_a_registered_frame_of_another_type(rig):

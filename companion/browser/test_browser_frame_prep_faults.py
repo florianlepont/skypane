@@ -285,10 +285,11 @@ def test_dirty_chip_has_the_plan_written_over_stale_bytes_and_nothing_else_touch
     items = nvs_decode.decode(region)
     assert [(item.namespace, item.key) for item in items] == [
         ("skypane", "enrol_secret"), ("skypane", "api_base"), ("skypane", "claim"),
-        ("skypane", "selftest_req")]
+        ("skypane", "companion"), ("skypane", "selftest_req")]
     assert items[1].value == fp.API_BASE
     assert fp.CLAIM_TOKEN.match(items[2].value)
-    assert items[3].value == "1"
+    assert items[3].value == "https://frame.example.test"
+    assert items[4].value == "1"
     # A single 0x5a can occur by chance in a checksum of the new image, so a
     # leftover is looked for as a run of the stale fill, and as anything but
     # erased flash after the two pages the image occupies.

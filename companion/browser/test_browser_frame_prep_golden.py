@@ -29,6 +29,7 @@ ENROL_HEX = HEX_PATTERN * 4
 BASE = "https://frames.example.org"
 REQUEST_KEY = "selftest_req"
 CLAIM_KEY = "claim"
+COMPANION_KEY = "companion"
 BASE32_26 = re.compile(r"^[A-Z2-7]{26}$")
 REQUEST_VALUE = "1"
 REFUSAL_CODES = {"base_scheme", "base_length", "no_comma", "no_newline"}
@@ -102,6 +103,8 @@ def _case_args(case):
     args = {"secret": values["enrol_secret"], "apiBase": values["api_base"]}
     if CLAIM_KEY in values:
         args["claim"] = values[CLAIM_KEY]
+    if COMPANION_KEY in values:
+        args["companion"] = values[COMPANION_KEY]
     if REQUEST_KEY in values:
         args["selfTest"] = True
     return args
@@ -120,11 +123,16 @@ def test_golden_equality_with_the_real_generators_vectors(page):
     assert len(doc["cases"]) >= 15
     requested = [c["name"] for c in doc["cases"] if REQUEST_KEY in dict(c["items"])]
     assert sorted(requested) == [
-        "len127_claim_selftest", "len127_selftest", "shortest_selftest",
+        "len127_claim_selftest", "len127_selftest", "long_companion_selftest",
+        "shortest_selftest", "typical_claim_companion_selftest",
         "typical_claim_selftest", "typical_selftest"]
     claimed = [c["name"] for c in doc["cases"] if CLAIM_KEY in dict(c["items"])]
     assert sorted(claimed) == [
-        "len127_claim_selftest", "typical_claim", "typical_claim_selftest"]
+        "len127_claim_selftest", "long_companion_selftest", "typical_claim",
+        "typical_claim_companion_selftest", "typical_claim_selftest"]
+    with_companion = [c["name"] for c in doc["cases"] if COMPANION_KEY in dict(c["items"])]
+    assert sorted(with_companion) == [
+        "long_companion_selftest", "typical_claim_companion_selftest"]
 
 
 def test_golden_case_images_read_back_with_the_independent_reader(page):
@@ -196,6 +204,22 @@ def test_a_malformed_claim_is_refused(page, claim):
     args = {"secret": ENROL_HEX, "apiBase": BASE, "claim": claim}
     result = page.evaluate(_REFUSED_JS, {"args": args, "size": 12288})
     assert result == {"threw": True, "message": "bad_claim"}
+
+
+CLAIM = "ABCDEFGHIJKLMNOPQRSTUVWXY2"
+
+
+@pytest.mark.parametrize("companion, claim", [
+    ("https://cadre.example.org", None),  # only with a claim token
+    ("http://cadre.example.org", CLAIM), ("https://cadre.example.org/", CLAIM),
+    ("https://cadre.example.org/x", CLAIM), ("cadre.example.org", CLAIM), ("", CLAIM),
+    ("https://" + "c" * 89, CLAIM), ('https://a"b.example', CLAIM), (None, CLAIM), (7, CLAIM)])
+def test_a_malformed_or_lone_companion_is_refused(page, companion, claim):
+    args = {"secret": ENROL_HEX, "apiBase": BASE, "companion": companion}
+    if claim is not None:
+        args["claim"] = claim
+    result = page.evaluate(_REFUSED_JS, {"args": args, "size": 12288})
+    assert result == {"threw": True, "message": "bad_companion"}
 
 
 def test_crc32_has_the_contract_of_python_zlib(page):

@@ -31,7 +31,7 @@ from companion import audit, page_policy, route_types
 from companion.console import prepare as console_prepare
 from companion.pages import prepare_page, reset_page
 from companion.ui import base as ui_base
-from server import fleet_ops
+from server import companion_origin, fleet_ops
 
 RESET_PATH = reset_page.RESET_ROUTE
 CHECK_PATH = RESET_PATH + "/check"
@@ -58,7 +58,8 @@ def _check_answer(h):
         conn, h.args.state_dir, parsed.mac, parsed.hardware_type))
     return Answer(200, {
         "verdict": verdict.verdict, "reset_allowed": verdict.replace_allowed,
-        "api_base": console_prepare.device_api_base()}, not verdict.replace_allowed)
+        "api_base": console_prepare.device_api_base(),
+        "companion_origin": companion_origin.origin()}, not verdict.replace_allowed)
 
 
 def _commit_answer(h):

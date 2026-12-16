@@ -208,13 +208,14 @@ def test_new_frame_is_flashed_then_registered_with_the_hash_of_the_secret_on_the
     items = _chip_items(page)
     assert [(i.namespace, i.key) for i in items] == [
         ("skypane", "enrol_secret"), ("skypane", "api_base"), ("skypane", "claim"),
-        ("skypane", "selftest_req")]
+        ("skypane", "companion"), ("skypane", "selftest_req")]
     secret = items[0].value
     assert HEX64.match(secret)
     assert items[1].value == API_BASE
     # The request is the constant "1": it changes neither the secret the server
     # keeps a hash of nor the address the frame is registered with.
-    assert items[3].value == "1"
+    assert items[3].value == "https://frame.example.test"
+    assert items[4].value == "1"
     claim = items[2].value
 
     rows = _pending_rows(rig.server.state_dir, CHIP_MAC)

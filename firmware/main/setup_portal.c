@@ -96,6 +96,9 @@ fp_portal_route_t fp_portal_route(const char *method, const char *uri)
         return FP_PORTAL_REDIRECT;
     }
     if (strcmp(method, "POST") == 0) {
+        if (path_is(uri, "/bye")) {
+            return FP_PORTAL_BYE;
+        }
         return path_is(uri, "/save") ? FP_PORTAL_SAVE : FP_PORTAL_REDIRECT;
     }
     if (strcmp(method, "GET") != 0) {
@@ -110,8 +113,18 @@ fp_portal_route_t fp_portal_route(const char *method, const char *uri)
     if (path_is(uri, "/other")) {
         return FP_PORTAL_OTHER;
     }
-    if (path_is(uri, "/done")) {
-        return FP_PORTAL_DONE;
+    static const struct {
+        const char *path;
+        fp_portal_route_t route;
+    } PAGES[] = {
+        {"/done", FP_PORTAL_DONE},       {"/wifi", FP_PORTAL_WIFI},
+        {"/join", FP_PORTAL_JOIN},       {"/status", FP_PORTAL_STATUS},
+        {"/a320.webp", FP_PORTAL_PLANE}, {"/panel.webp", FP_PORTAL_PANEL},
+    };
+    for (size_t i = 0; i < sizeof PAGES / sizeof PAGES[0]; i++) {
+        if (path_is(uri, PAGES[i].path)) {
+            return PAGES[i].route;
+        }
     }
     return FP_PORTAL_REDIRECT;
 }
@@ -259,6 +272,11 @@ static void put(fp_portal_buf_t *b, const char *s)
     put_n(b, s, strlen(s));
 }
 
+void fp_portal_put(fp_portal_buf_t *b, const char *s)
+{
+    put(b, s);
+}
+
 /* Appends s with &, <, >, " and ' escaped. */
 static void put_esc(fp_portal_buf_t *b, const char *s)
 {
@@ -272,6 +290,11 @@ static void put_esc(fp_portal_buf_t *b, const char *s)
         default: put_n(b, s, 1); break;
         }
     }
+}
+
+void fp_portal_put_esc(fp_portal_buf_t *b, const char *s)
+{
+    put_esc(b, s);
 }
 
 void fp_portal_put_urlenc(fp_portal_buf_t *b, const char *s)
@@ -306,19 +329,30 @@ const char *fp_portal_signal_words(fp_portal_lang_t lang, int rssi)
     return t->sig_weak;
 }
 
-static void page_head(fp_portal_buf_t *b, fp_portal_lang_t lang,
-                      const char *title)
+void fp_portal_page_head(fp_portal_buf_t *b, fp_portal_lang_t lang,
+                         const char *title, const char *extra_css,
+                         const char *extra_head)
 {
     put(b, "<!DOCTYPE html><html lang=\"");
     put(b, lang == FP_PORTAL_EN ? "en" : "fr");
     put(b, "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" "
            "content=\"width=device-width,initial-scale=1\"><title>");
     put_esc(b, title);
-    put(b, "</title><style>" FP_SETUP_PAGE_CSS "</style></head><body><main>"
-           "<p class=\"brand\">" FP_SETUP_ICON_LOGO "SkyPane</p>");
+    put(b, "</title><style>" FP_SETUP_PAGE_CSS);
+    put(b, extra_css ? extra_css : "");
+    put(b, "</style>");
+    put(b, extra_head ? extra_head : "");
+    put(b, "</head><body><main><p class=\"brand\">" FP_SETUP_ICON_LOGO
+           "SkyPane</p>");
 }
 
-static void page_tail(fp_portal_buf_t *b, bool script)
+static void page_head(fp_portal_buf_t *b, fp_portal_lang_t lang,
+                      const char *title)
+{
+    fp_portal_page_head(b, lang, title, NULL, NULL);
+}
+
+void fp_portal_page_tail(fp_portal_buf_t *b, bool script)
 {
     put(b, "</main>");
     if (script) {
@@ -345,6 +379,12 @@ static bool seen_before(const fp_portal_net_t *nets, size_t n, const char *name)
         }
     }
     return false;
+}
+
+bool fp_portal_row_shown(const fp_portal_net_t *nets, size_t i)
+{
+    const char *name = nets[i].ssid;
+    return fp_wifi_ssid_valid(name) && !seen_before(nets, i, name);
 }
 
 static void net_row(fp_portal_buf_t *b, fp_portal_lang_t lang,
@@ -378,8 +418,7 @@ void fp_portal_page_list(fp_portal_buf_t *b, fp_portal_lang_t lang,
     put(b, "</h2><ul>");
     size_t rows = 0;
     for (size_t i = 0; nets && i < n && rows < FP_PORTAL_MAX_ROWS; i++) {
-        const char *name = nets[i].ssid;
-        if (!fp_wifi_ssid_valid(name) || seen_before(nets, i, name)) {
+        if (!fp_portal_row_shown(nets, i)) {
             continue;
         }
         net_row(b, lang, &nets[i]);
@@ -389,7 +428,7 @@ void fp_portal_page_list(fp_portal_buf_t *b, fp_portal_lang_t lang,
            "</span><span class=\"txt\"><span class=\"lbl\">");
     put_esc(b, t->other);
     put(b, "</span></span>" FP_SETUP_ICON_NEXT "</a></li></ul>");
-    page_tail(b, false);
+    fp_portal_page_tail(b, false);
 }
 
 static void error_line(fp_portal_buf_t *b, fp_portal_lang_t lang, int err)
@@ -443,7 +482,7 @@ void fp_portal_page_network(fp_portal_buf_t *b, fp_portal_lang_t lang,
     put(b, "<button type=\"submit\">");
     put_esc(b, t->save);
     put(b, "</button></form>");
-    page_tail(b, !open);
+    fp_portal_page_tail(b, !open);
 }
 
 void fp_portal_page_other(fp_portal_buf_t *b, fp_portal_lang_t lang, int err)
@@ -463,7 +502,7 @@ void fp_portal_page_other(fp_portal_buf_t *b, fp_portal_lang_t lang, int err)
     put(b, "</ul><button type=\"submit\">");
     put_esc(b, t->save);
     put(b, "</button></form>");
-    page_tail(b, true);
+    fp_portal_page_tail(b, true);
 }
 
 static void done_row(fp_portal_buf_t *b, bool ok, const char *lbl,
@@ -492,5 +531,5 @@ void fp_portal_page_done(fp_portal_buf_t *b, fp_portal_lang_t lang,
     done_row(b, true, t->done_row, t->done_row_det);
     done_row(b, false, t->wrong_row, t->wrong_row_det);
     put(b, "</ul>");
-    page_tail(b, false);
+    fp_portal_page_tail(b, false);
 }

@@ -10,7 +10,14 @@
  * passphrase lives in this session's memory only and is zeroed at the
  * end; no SSID or password is logged or sent anywhere. A window that
  * closes with nothing saved leaves the hint to hold a key on the panel
- * (setup_hint.h) instead of a QR code that no longer works. */
+ * (setup_hint.h) instead of a QR code that no longer works.
+ *
+ * A frame prepared for the getting-started wizard (claim token and
+ * companion origin in the secret partition) that has no network yet gets
+ * the first-setup pages instead (wizard_portal.h): the typed network is
+ * staged and tried at once with the access point kept up; a refusal
+ * forgets it and the pages offer Réessayer, a join keeps it staged and
+ * the session ends once the phone left with Continuer or after a while. */
 #pragma once
 
 #include <stdint.h>

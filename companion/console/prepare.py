@@ -40,7 +40,7 @@ from companion import audit, device_scope, page_policy, route_types, throttle
 from companion.console import pairing
 from companion.pages import prepare_page, reset_page
 from companion.ui import base as ui_base
-from server import device_dirs, fleet_db, fleet_ops, hardware
+from server import companion_origin, device_dirs, fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
 from server.firmware import registry as firmware_registry
 
@@ -355,7 +355,8 @@ def _check_answer(h):
         conn, h.args.state_dir, parsed.mac, parsed.hardware_type))
     return Answer(200, {
         "verdict": verdict.verdict, "reset_allowed": verdict.replace_allowed,
-        "api_base": device_api_base()}, verdict.verdict != fleet_ops.PREPARE_NEW)
+        "api_base": device_api_base(), "companion_origin": companion_origin.origin()},
+        verdict.verdict != fleet_ops.PREPARE_NEW)
 
 
 def frame_id_for(conn, mac):
