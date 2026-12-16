@@ -604,7 +604,8 @@ is relaxed.
 
 - **What this is:** data the project collects itself from its own frames, not a third-party source.
   Frames will sit in other households, so the people who receive one must be able to read what it
-  sends. The signed-in page `/frame-data` (English and French, linked from Account) says it in
+  sends. The public page `/frame-data` (English and French, open without an account, linked from Account,
+  the setup flow and the frame's label) says it in
   plain words; this section is the record behind that page. A test ties the page to the stored
   columns and to the retention constants (`companion/test_frame_data_page.py`), so a field added
   later without a disclosure fails the build.
@@ -757,12 +758,12 @@ reviewed by a lawyer.
 - [x] Decided: the hourly summary has no end date.
 - [x] The page wording is confirmed and the footer sentence is kept.
 - [x] The contact address for household requests is shown on `/frame-data`.
-- [ ] The setup flow and the frame's label link to `/frame-data`.
+- [x] The setup flow and the frame's label link to `/frame-data`, which opens without an account.
 - [x] The Caddy filter has been deployed (2026-12-02). `X-Wake-Stats` no longer appears in the
       lines written since; the `X-Diag` filter is the same rule and is proven once a frame sends
       that header.
 
-The page this section backs is `/frame-data`, behind sign-in.
+The page this section backs is `/frame-data`, open to anyone, signed in or not.
 
 ---
 

@@ -83,6 +83,7 @@ _PUBLIC_EXEMPTIONS = {
     ("GET", routes.Exact("/login/auth0")),
     ("GET", routes.Exact("/callback")),
     ("GET", routes.Exact(routes.CREDITS_ROUTE)),
+    ("GET", routes.Exact("/frame-data")),
     ("GET", routes.Exact("/welcome")),
     ("GET", routes.Exact("/welcome/address")),
     ("POST", routes.Exact("/welcome/address")),
@@ -100,7 +101,7 @@ _GATED_ROUTE_IDS = [
 
 def test_public_routes_are_exactly_login_and_static_assets():
     """The only routes with a PUBLIC access are GET /login, the
-    GET sign-in start and callback, the credits page, the welcome link from a
+    GET sign-in start and callback, the credits page, the frame-data disclosure, the welcome link from a
     frame (which checks its own token), the bearer-token exports (which
     authenticate themselves), and one GET per companion/static_files.py STATIC_ROUTES entry - nothing
     else in the table ever grants pre-session access.
@@ -111,6 +112,7 @@ def test_public_routes_are_exactly_login_and_static_assets():
         ("GET", routes.Exact("/login/auth0")),
         ("GET", routes.Exact("/callback")),
         ("GET", routes.Exact(routes.CREDITS_ROUTE)),
+        ("GET", routes.Exact("/frame-data")),
         ("GET", routes.Exact("/welcome")),
         ("GET", routes.Exact("/welcome/address")),
         ("POST", routes.Exact("/welcome/address")),
@@ -129,9 +131,6 @@ _PAIR_FRAME_ROUTES = {
     ("GET", routes.Exact("/pair-frame")),
     ("POST", routes.Exact("/pair-frame")),
 }
-
-_FRAME_DATA_ROUTES = {("GET", routes.Exact("/frame-data"))}
-
 
 _WIZARD_ROUTES = {
     ("GET", routes.Exact("/start")),
@@ -163,7 +162,7 @@ def test_signed_in_routes_are_account_its_name_the_preference_logout_and_session
         ("POST", routes.Exact(routes.SESSION_CHECK_ROUTE)),
         ("POST", routes.Exact("/account/name")),
         ("GET", routes.Exact("/welcome/claim")),
-    } | _PAIR_FRAME_ROUTES | _FRAME_DATA_ROUTES | _WIZARD_ROUTES
+    } | _PAIR_FRAME_ROUTES | _WIZARD_ROUTES
 
 
 def test_every_other_route_is_admin_only_or_an_owner_device_route():
@@ -175,7 +174,7 @@ def test_every_other_route_is_admin_only_or_an_owner_device_route():
         ("POST", routes.Exact(routes.SESSION_CHECK_ROUTE)),
         ("POST", routes.Exact("/account/name")),
         ("GET", routes.Exact("/welcome/claim")),
-    } | _PAIR_FRAME_ROUTES | _FRAME_DATA_ROUTES | _WIZARD_ROUTES
+    } | _PAIR_FRAME_ROUTES | _WIZARD_ROUTES
     for r in routes.ROUTES:
         if (r.method, r.matcher) in handwritten_non_admin:
             continue

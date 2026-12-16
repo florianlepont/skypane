@@ -477,9 +477,9 @@ reported or that its headers were refused. The Home note
 sentence and one tip for the household when the frame restarted unexpectedly,
 lost power, had trouble joining Wi-Fi or reported a screen fault in the last
 three days; it is chosen from fixed texts, so no value from the data can reach
-it. The signed-in `/frame-data` page (`companion/frame_data.py`,
-`companion/pages/frame_data_page.py`) is a static page, open to every invited
-user, that lists what a frame reports, why, how long it is kept, who sees it
+it. The public `/frame-data` page (`companion/frame_data.py`,
+`companion/pages/frame_data_page.py`) is a static page, open to anyone (signed in
+with the navigation, otherwise bare), that lists what a frame reports, why, how long it is kept, who sees it
 and which copies and logs also hold it; `COMPLIANCE.md` is its written record.
 
 **Detection.** `server/plane/detect.py` queries a geofenced bounding box
