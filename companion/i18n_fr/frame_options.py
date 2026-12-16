@@ -53,9 +53,11 @@ MESSAGES = {
     "frame_options.unpair_button": "Dissocier…",
     "frame_options.unpair_title": "Dissocier « %s » ?",
     "frame_options.unpair_stops":
-        "Il cesse de se mettre à jour et affiche un écran « retiré ».",
-    "frame_options.unpair_kept":
-        "Ses données sont conservées et vous pourrez le réactiver plus tard.",
+        "Son propriétaire et ses co-gestionnaires n’y ont plus accès. "
+        "Il affiche un écran « retiré ».",
+    "frame_options.unpair_wipes":
+        "Pour le réutiliser, il faudra l’associer de nouveau\u00a0: "
+        "ses réglages et son historique seront effacés.",
     "frame_options.unpair_confirm": "Dissocier le cadre",
     "frame_options.cancel": "Annuler",
 }

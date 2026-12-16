@@ -214,7 +214,10 @@ def test_dialogs_post_to_the_unchanged_routes_with_csrf(fleet):
     assert "Factory reset \u201cKitchen\u201d?" in factory and "btn--danger" in factory
     unpair = _dialog(frame_page, "dlg-unpair-" + _slug(seed.owned_id))
     assert "Unpair \u201cKitchen\u201d?" in unpair and "btn--danger" in unpair
-    assert "retired" in unpair and "data is kept" in unpair
+    assert "Its owner and co-managers lose access to it." in unpair and "retired" in unpair
+    assert "it must be paired again: its settings and history will be erased." in unpair
+    assert "data is kept" not in unpair
+    assert unpair.count("modal__effect--warn") == 2 and "modal__effect--ok" not in unpair
     # Reassign is a button beside the owner that opens one confirmation dialog.
     reassign = _dialog(frame_page, "dlg-reassign-" + _slug(seed.owned_id))
     assert reassign is not None
