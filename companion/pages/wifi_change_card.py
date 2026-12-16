@@ -309,8 +309,11 @@ def group_html(view):
         rows = ui_groups.row(
             i18n.t(_ROW), icon="icon-wireless", detail=i18n.t(_UNSUPPORTED),
             extra_class="wifi-change__unsupported")
-    dialog = confirm_dialog_html(view) if view.state in (
-        STATE_READY, STATE_JOINED, STATE_REFUSED) else ""
+    # The dialog is rendered in every supported state, even those with no
+    # row opening it: the background refresh swaps the group and the dialog
+    # separately and never adds a node, so a wait that ends in a refusal
+    # still finds the dialog its "Change" row opens.
+    dialog = confirm_dialog_html(view) if view.state != STATE_UNSUPPORTED else ""
     return ui_groups.group(
         rows, i18n.t(_GROUP), "frame-settings-wifi", extra_class="wifi-change") + dialog
 

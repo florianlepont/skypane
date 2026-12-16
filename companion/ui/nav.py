@@ -511,6 +511,11 @@ REFRESH_PAGE_FLIGHTS = nav_slug(FLIGHTS_ROUTE)
 # The Console Fleet page refreshes its health rows and the Fleet navigation
 # dot in place; it carries no freshness token (every tick is a full 200).
 REFRESH_PAGE_FLEET = nav_slug(console_routes.FLEET_ROUTE)
+# Frame settings sits under Account in the navigation but refreshes its
+# Wi-Fi block on its own key (page_shell()'s `refresh_page`); the value is
+# the page's route without its slash (companion/pages/co_managers_card.py's
+# FRAME_SETTINGS_ROUTE). No freshness token: every tick is a full 200.
+REFRESH_PAGE_FRAME_SETTINGS = "frame-settings"
 
 # The two cross-file literals the new-row highlight is built on,
 # duplicated into freshness.js rather than imported, and pinned equal by
@@ -569,6 +574,11 @@ REFRESH_PENDING_ATTR = "data-pending"
 # does need list-filter.js to re-run after a swap, since the server
 # renders the list unfiltered.
 
+# FRAME SETTINGS: the Change Wi-Fi block only (its group and the
+# confirmation dialog it opens, a dialog skipped while open), so a request's wait, the
+# frame's refusal or success and the return to "Change" show without a
+# reload. Every other block of the page is a form and is never swapped.
+
 # DISPLAY: only the strip and freshness line — a deliberate asymmetry
 # with Home. Everything else on that page is a form, and a swap must
 # never touch a form: it would discard a half-typed value silently.
@@ -594,6 +604,11 @@ REFRESH_SWAP_SELECTORS_BY_PAGE = {
         "div." + HEALTH_ANOMALY_CLASS,
         "section." + HEALTH_SOURCE_FAULT_CLASS,
         'a[href$="/fleet"]',
+        ".fleet-wifi-list",
+    ),
+    REFRESH_PAGE_FRAME_SETTINGS: (
+        'section[aria-labelledby="frame-settings-wifi"]',
+        "#wifi-change-confirm",
     ),
     REFRESH_PAGE_FLIGHTS: (
         ".page-header__freshness",

@@ -317,7 +317,12 @@
       ".sys-card__head",
       "div.health-anomaly",
       "section.health-source-fault",
-      'a[href$="/fleet"]'
+      'a[href$="/fleet"]',
+      ".fleet-wifi-list"
+    ],
+    "frame-settings": [
+      'section[aria-labelledby="frame-settings-wifi"]',
+      "#wifi-change-confirm"
     ],
     "flights": [
       ".page-header__freshness",
@@ -372,6 +377,12 @@
           continue;
         }
         if (existing.querySelector && existing.querySelector(BUBBLE_SELECTOR)) {
+          continue;
+        }
+        // An open dialog (the Wi-Fi confirmation), or a region holding
+        // one, waits until it is closed.
+        if (existing.hasAttribute && existing.hasAttribute("open")
+            || (existing.querySelector && existing.querySelector("dialog[open]"))) {
           continue;
         }
         var replacement = document.importNode(fetchedNodes[i], true);

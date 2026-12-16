@@ -562,7 +562,8 @@ def _shell_modifier(active, bare):
 def page_shell(
         title, active, body, ui_theme="auto", flash=None, banner=None,
         health_alert=None, lang=None, device_config=None, scripts=(),
-        refresh_token=None, console_page=False, styles=(), no_tab=False, bare=False, splash=True):
+        refresh_token=None, console_page=False, styles=(), no_tab=False, bare=False, splash=True,
+        refresh_page=None):
     """Return a complete HTML5 document wrapping `body` in the shared shell.
 
     `title` and nav labels are escaped here. `body`, `flash` and `banner` are
@@ -592,6 +593,10 @@ def page_shell(
     other caller (including the rejected-settings-save re-render) omits
     it, so that page carries no such attribute at all.
 
+    `refresh_page` (default `None`, meaning `active`) is the page key on
+    `<body>` that picks freshness.js's swap regions, for a page whose
+    navigation entry is another page's (Frame settings, under Account).
+
     `console_page` (default `False`) marks a Console page of a frame (Health,
     Device, the Airline editor), which never carries the foreign-frame strip.
 
@@ -614,9 +619,8 @@ def page_shell(
     tab_bar_html = "" if bare else _tab_bar_html(
         active, health_alert=health_alert, device_config=device_config,
         ui_theme=resolved_theme, no_tab=no_tab, consulting=bool(frame_notice))
-    body_attrs = _body_attrs_html(active, tab_bar_html, refresh_token)
-    flash_html = flash or ""
-    banner_html = banner or ""
+    body_attrs = _body_attrs_html(refresh_page or active, tab_bar_html, refresh_token)
+    flash_html, banner_html = flash or "", banner or ""
     body, flash_html = _splice_flash(body, flash_html)
     # One unsaved-changes dialog per page that has a save bar, so no page can
     # forget it and no page carries two (the Components catalogue renders its

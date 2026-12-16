@@ -807,10 +807,11 @@ def test_swap_registry_has_one_definition_site_and_one_key_set(freshness_js):
         ".sys-card__head",
         "div.health-anomaly",
         "section.health-source-fault",
-        'a[href$="/fleet"]'), (
+        'a[href$="/fleet"]',
+        ".fleet-wifi-list"), (
         "the Fleet page's regions: a frame's State section, each health row's summary, a frame's "
         "Battery section, each System card's header, the anomaly banner, the "
-        "source-fault block and the Fleet navigation link")
+        "source-fault block, the Fleet navigation link and a frame's Change Wi-Fi row")
 
     js = freshness_js
     block = re.search(r"var SWAP_SELECTORS_BY_PAGE = \{(.*?)\n  \};", js, flags=re.S)
