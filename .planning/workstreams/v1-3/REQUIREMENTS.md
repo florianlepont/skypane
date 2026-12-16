@@ -118,6 +118,14 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **AUD-03**: Security re-checks the Phase 66 areas against everything added since (Wi-Fi setup, wizard, frame preparation, calibration, reactive cadence, feedback, exports).
 - [ ] **AUD-04**: The code part ends with the CI gates green and tightened where possible, dead code removed, and a closing note on what goes to v1.4 or v1.5.
 
+### Account and data deletion (owner request of 2026-12-16)
+
+- [ ] **DEL-01**: A signed-in person deletes their own account from the Account page in one confirmation, is signed out and sees a done page; the last active administrator cannot.
+- [ ] **DEL-02**: The administrator deletes any other account from the Console, owners of frames included, with a confirmation listing what is erased.
+- [ ] **DEL-03**: A deletion erases the user row, names, sessions, memberships, places and the Auth0 identity, retires each owned frame with its directory and history archives wiped, and redacts the address in the audit log while keeping one deletion row.
+- [ ] **DEL-04**: `/frame-data` and `COMPLIANCE.md` explain how to delete, what is erased and the 14-day backup delay, in English and French.
+- [ ] **DEL-05**: A deletion is all or nothing: an interruption at any step leaves the database and the files unchanged.
+
 ## v2 Requirements
 
 Deferred; tracked but not in the current roadmap.
@@ -217,12 +225,17 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUD-02 | Phase 85 | Pending |
 | AUD-03 | Phase 85 | Pending |
 | AUD-04 | Phase 85 | Pending |
+| DEL-01 | Phase 86 | Pending |
+| DEL-02 | Phase 86 | Pending |
+| DEL-03 | Phase 86 | Pending |
+| DEL-04 | Phase 86 | Pending |
+| DEL-05 | Phase 86 | Pending |
 
 **Coverage:**
-- v1.3 requirements: 67 total (BAT-04 to BAT-06 moved to v1.5 on 2026-12-16; TEL, FBK and AUD added the same day)
-- Mapped to phases: 67
+- v1.3 requirements: 72 total (BAT-04 to BAT-06 moved to v1.5 on 2026-12-16; TEL, FBK and AUD added the same day)
+- Mapped to phases: 72
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-12-16 after adding Phases 84 and 85 (TEL-01 to TEL-03, FBK-01 to FBK-03, AUD-01 to AUD-04)*
+*Last updated: 2026-12-16 after adding Phase 86 (DEL-01 to DEL-05)*
