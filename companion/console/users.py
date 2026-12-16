@@ -11,9 +11,11 @@ Security invariants:
   the last-administrator and self-action guards cannot be raced. A refusal
   rolls the change back and is audited afterwards as a denied row.
 - Disabling, unlinking or deleting deletes the user's sessions in the same
-  transaction. A delete is refused while the person owns a frame, for the
-  signed-in administrator and for the last active administrator, and its
-  audit row names the person by e-mail because the id means nothing after.
+  transaction. A delete runs the shared account deletion
+  (`server.account_deletion`): the person's frames are retired and emptied,
+  their address is redacted from the audit log, then their Auth0 identity is
+  deleted. It is refused for the signed-in administrator and for the last
+  active administrator, and nothing changes.
 - The page never shows the issuer or subject of a linked identity.
 - An invitation link is a one-time credential. It is rendered once, into the
   response of the POST that created it, sent `no-store` with `Pragma:
@@ -27,11 +29,11 @@ import re
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from companion import audit, auth0_management, i18n, route_types, static_files
+from companion import audit, identity_delete, auth0_management, i18n, route_types, static_files
 from companion.console import flash as console_flash
 from companion.ui import base as ui_base
 from companion.pages import users_page
-from server import fleet_db, fleet_sessions
+from server import account_deletion, fleet_db, fleet_sessions
 
 # Same literals as companion/console/routes.py (which imports this module, so
 # it cannot be imported at module level); a test pins that the two agree.
@@ -56,7 +58,8 @@ FLASH_DISABLED = "users.disabled"
 FLASH_ENABLED = "users.enabled"
 FLASH_UNLINKED = "users.unlinked"
 FLASH_DELETED = "users.deleted"
-FLASH_OWNS_FRAME = "users.owns_frame"
+FLASH_DELETED_FRAME = "users.deleted_frame"
+FLASH_DELETED_FRAMES = "users.deleted_frames"
 FLASH_LAST_ADMIN = "users.last_admin"
 FLASH_SELF_ACTION = "users.self_action"
 FLASH_NOT_FOUND = "users.not_found"
@@ -85,18 +88,20 @@ console_flash.register_flash(
         "admin_users.flash_identity_unlinked_detail",
         "{email} is signed out; their sign-in account is linked again at "
         "their next sign-in."))
+_DELETED_TITLE = i18n.msg("admin_users.flash_user_deleted", "User deleted")
 console_flash.register_flash(
-    FLASH_DELETED, "success",
-    i18n.msg("admin_users.flash_user_deleted", "User deleted"),
-    i18n.msg(
-        "admin_users.flash_user_deleted_detail",
-        "{email} was removed. The audit log keeps their address."))
+    FLASH_DELETED, "success", _DELETED_TITLE,
+    i18n.msg("admin_users.flash_user_deleted_detail", "{email} was deleted."))
 console_flash.register_flash(
-    FLASH_OWNS_FRAME, "error", _REFUSED_TITLE,
+    FLASH_DELETED_FRAME, "success", _DELETED_TITLE,
     i18n.msg(
-        "admin_users.flash_owns_frame_detail",
-        "{email} still owns the frame {frame}. Reassign or retire the frame "
-        "first. Nothing was modified."))
+        "admin_users.flash_user_deleted_frame_detail",
+        "{email} was deleted. Their frame is in Retired, emptied."))
+console_flash.register_flash(
+    FLASH_DELETED_FRAMES, "success", _DELETED_TITLE,
+    i18n.msg(
+        "admin_users.flash_user_deleted_frames_detail",
+        "{email} was deleted. Their frames are in Retired, emptied."))
 console_flash.register_flash(
     FLASH_LAST_ADMIN, "error", _REFUSED_TITLE,
     i18n.msg(
@@ -138,6 +143,14 @@ class _NotLinked(Exception):
 # ---- page ---------------------------------------------------------------
 
 
+def _deletion_facts(conn, user_id):
+    """What the Delete user confirmation lists for `user_id`."""
+    facts = account_deletion.preview(conn, user_id)
+    return {
+        "owned_names": tuple(f.name or f.device_id for f in facts.owned),
+        "has_places": facts.places > 0}
+
+
 def _build_rows(conn, actor_id):
     raw = fleet_db.list_users_with_frame_counts(conn)
     active_admins = fleet_db.count_active_admins(conn)
@@ -150,7 +163,8 @@ def _build_rows(conn, actor_id):
             last_seen=None if row["last_seen_at"] is None else float(row["last_seen_at"]),
             frame_count=int(row["frame_count"]), is_self=int(row["id"]) == actor_id,
             is_last_admin=is_active_admin and active_admins <= 1,
-            co_managed_count=int(row["co_managed_count"])))
+            co_managed_count=int(row["co_managed_count"]),
+            **_deletion_facts(conn, int(row["id"]))))
     return tuple(rows)
 
 
@@ -355,12 +369,10 @@ def _actor_id(h):
     return None if principal is None else principal.user_id
 
 
-def _run_action(h, user_id, action, change, success_flash, audit_by_email=False):
+def _run_action(h, user_id, action, change, success_flash):
     """Run `change(conn, actor_id, row)` and write its audit row in one
     transaction. `change` returns (audit detail, flash params) or raises a
     guard error, in which case nothing is kept and a denied row is written.
-    `audit_by_email` names the audit target by the person's e-mail instead of
-    their id, for an action after which the id means nothing.
     Returns the redirect response.
     """
     conn = fleet_db.connect(h.args.state_dir)
@@ -370,7 +382,7 @@ def _run_action(h, user_id, action, change, success_flash, audit_by_email=False)
                 row = fleet_db.get_user_account(conn, user_id)
                 if row is None:
                     raise _UnknownUser()
-                target = str(row["email"]) if audit_by_email else str(user_id)
+                target = str(user_id)
                 detail, params = change(conn, _actor_id(h), row)
                 if detail is not None:
                     audit.record_in(h, conn, action, "user", target, "ok", detail or None)
@@ -378,11 +390,6 @@ def _run_action(h, user_id, action, change, success_flash, audit_by_email=False)
             return h.redirect(USERS_PATH, set_cookie=_back(FLASH_NOT_FOUND))
         except _NotLinked:
             return h.redirect(USERS_PATH, set_cookie=_back(FLASH_NOT_LINKED))
-        except fleet_db.UserOwnsFrame as exc:
-            audit.record_standalone(
-                h, action, "user", target, "denied", {"reason": "owns_frame"})
-            return h.redirect(USERS_PATH, set_cookie=_back(
-                FLASH_OWNS_FRAME, email=row["email"], frame=exc.frame_name))
         except (fleet_db.LastAdminError, fleet_db.SelfActionError) as exc:
             reason = "self" if isinstance(exc, fleet_db.SelfActionError) else "last_admin"
             audit.record_standalone(
@@ -498,18 +505,35 @@ def handle_unlink(h, m):
     return _run_action(h, user_id, "user.unlink", change, FLASH_UNLINKED)
 
 
+def _deleted_flash(result):
+    count = len(result.retired)
+    key = FLASH_DELETED if count == 0 else (
+        FLASH_DELETED_FRAME if count == 1 else FLASH_DELETED_FRAMES)
+    return _back(key, email=result.email)
+
+
 def handle_delete(h, m):
     user_id = _target_id(m)
     if user_id is None:
         return _unknown_id(h)
-
-    def change(conn, actor_id, row):
-        fleet_db.delete_user_guarded(
-            conn, actor_id, user_id, actor=audit.actor_for(h))
-        return {"role": row["role"]}, {"email": row["email"]}
-
-    return _run_action(
-        h, user_id, "user.delete", change, FLASH_DELETED, audit_by_email=True)
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        result = account_deletion.delete_account(
+            conn, h.args.state_dir, user_id, audit.actor_for(h),
+            account_deletion.VIA_CONSOLE)
+    except account_deletion.NotFound:
+        return _unknown_id(h)
+    except (fleet_db.LastAdminError, fleet_db.SelfActionError) as exc:
+        reason = "self" if isinstance(exc, fleet_db.SelfActionError) else "last_admin"
+        audit.record_standalone(
+            h, account_deletion.ACTION_DELETE, "user", str(user_id), "denied",
+            {"reason": reason})
+        flash = FLASH_SELF_ACTION if reason == "self" else FLASH_LAST_ADMIN
+        return h.redirect(USERS_PATH, set_cookie=_back(flash))
+    finally:
+        conn.close()
+    identity_delete.delete_identity(h.args.state_dir, result)
+    return h.redirect(USERS_PATH, set_cookie=_deleted_flash(result))
 
 
 ROUTES = (

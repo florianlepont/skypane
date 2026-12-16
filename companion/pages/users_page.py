@@ -101,11 +101,18 @@ _DEMOTE_WHAT = i18n.msg(
 _DEMOTE_SUBMIT = i18n.msg("admin_users.demote_submit", "Remove rights")
 _DEMOTE_KEEP = i18n.msg("admin_users.demote_keep", "Keep as administrator")
 _DELETE_TITLE = i18n.msg("admin_users.delete_user_title", "Delete this user?")
-_DELETE_KEEP = i18n.msg("admin_users.delete_user_keep", "Keep this user")
-_DELETE_WHAT = i18n.msg(
-    "admin_users.delete_user_removed_for_good", "%s is removed from SkyPane for good.")
-_DELETE_DETAIL = i18n.msg(
-    "admin_users.delete_user_loses_access", "They lose access to their frames.")
+_DELETE_CANCEL = i18n.msg("admin_users.delete_user_cancel", "Cancel")
+_DELETE_ACCOUNT = i18n.msg(
+    "admin_users.delete_user_account",
+    "Their account, name and e-mail are erased. This person can no longer sign in.")
+_DELETE_FRAME = i18n.msg(
+    "admin_users.delete_user_frame",
+    "Their frame “%s” moves to Retired: its settings and history are erased.")
+_DELETE_PLACES = i18n.msg(
+    "admin_users.delete_user_places", "Their saved places are erased.")
+_DELETE_AUDIT = i18n.msg(
+    "admin_users.delete_user_audit",
+    "The audit log keeps a trace of the deletion, without their address.")
 _RENEW_BUTTON = i18n.msg("admin_users.send_new_invitation", "Send a new invitation")
 
 _INVITE_BUTTON = i18n.msg("admin_users.invite_a_user_button", "+ Invite a user")
@@ -213,6 +220,8 @@ class UserRow(NamedTuple):
     is_self: bool
     is_last_admin: bool
     co_managed_count: int = 0
+    owned_names: tuple[str, ...] = ()
+    has_places: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -414,17 +423,25 @@ def delete_dialog_id(row):
     return "dlg-delete-user-%d" % row.user_id
 
 
+def _delete_effects(row):
+    """What deleting `row` erases, one warning per item, then what is kept."""
+    items = [(i18n.t(_DELETE_ACCOUNT), False)]
+    items += [(i18n.t(_DELETE_FRAME) % name, False) for name in row.owned_names]
+    if row.has_places:
+        items.append((i18n.t(_DELETE_PLACES), False))
+    items.append((i18n.t(_DELETE_AUDIT), True))
+    return ui_modal.effects_html(items)
+
+
 def _delete_dialog(row):
-    """The confirmation the menu's Delete user item opens."""
-    body = '<p class="modal__note">%s</p>%s' % (
-        _esc(i18n.t(_DELETE_WHAT) % row.email),
-        ui_modal.more_html('<p class="modal__note">%s</p>' % _t(_DELETE_DETAIL)))
+    """The confirmation the menu's Delete user item opens: the address under
+    the title, then the table of what goes and what stays."""
     return ui_modal.dialog_html(
         delete_dialog_id(row), i18n.t(_DELETE_TITLE),
         _action_path(row, _routes().USER_DELETE_SUFFIX),
-        _ui().csrf_field(), body, i18n.t(_DELETE_BUTTON), i18n.t(_DELETE_KEEP),
-        _routes().USERS_ROUTE, destructive=True, confirm_only=True,
-        variant="compact")
+        _ui().csrf_field(), _delete_effects(row), i18n.t(_DELETE_BUTTON),
+        i18n.t(_DELETE_CANCEL), _routes().USERS_ROUTE, subtitle=row.email,
+        secondary_dismiss=True, destructive=True, confirm_only=True)
 
 
 def role_dialog_id(user_id):

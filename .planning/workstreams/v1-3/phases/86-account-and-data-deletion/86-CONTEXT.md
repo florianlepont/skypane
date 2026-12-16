@@ -82,6 +82,31 @@ reading of the whole record (the owner's own action, `COMPLIANCE.md`).
   what is erased and the 14-day backup delay; `COMPLIANCE.md` "Retention" and
   "Who sees what" say the same.
 
+### Password and e-mail change (owner, 2026-12-16 evening)
+
+- **D-12** The phase also covers changing one's password and e-mail address
+  ("Account and Data"); the owner chose to keep them in Phase 86.
+- **D-13** Account › Identity gets two rows: "E-mail ›" (the address as
+  value) and "Mot de passe · Changer ›". Each opens a compact sheet (approved
+  text): "Changer le mot de passe" / "On vous redemande votre mot de passe
+  actuel, puis vous choisissez le nouveau." / Annuler, Continuer; "Changer
+  d’adresse mail" / field "Nouvelle adresse" / "Vous confirmerez votre mot de
+  passe, puis vous vous connecterez avec cette adresse." / Annuler,
+  Continuer.
+- **D-14** Both continue through a fresh Auth0 sign-in (`prompt=login`, the
+  current address prefilled) bound to the same person; only then is the
+  change made. Password: Auth0's own change-password page (Management API
+  password-change ticket, already granted `create:user_tickets`), then back
+  to Account with "Mot de passe modifié". Address: Auth0 user e-mail updated
+  with a verification mail to the new address (`update:users`), the local
+  address updated in the same step, back to Account with "Adresse modifiée ·
+  Confirmez-la avec le lien envoyé à <adresse>."
+- **D-15** The old address cannot be warned: SkyPane sends no mail of its own
+  and Auth0 has no "address changed" template (told to the owner).
+- **D-16** Auth0 tenant settings to check with the owner before the beta: the
+  name shown on the sign-in page (today "Etats Sauvages") and an external
+  e-mail provider (the built-in one is for tests: 10 mails a minute).
+
 ### Claude's discretion
 
 Module boundaries, the schema step for the audit redaction, test layout,
@@ -95,4 +120,7 @@ exact English strings (the French ones above are the approved text).
   planche-ordinateur-*, 1-compte, 2-confirmer, 3-supprime, light and dark).
 - Console: `suppression-compte/maquettes-console-v2/` (c1-menu, c2-confirmer
   table form, c3-apres toast, c4-flotte).
+- Password and address: `compte-auth0/maquettes-v1/` (1-compte,
+  2-mot-de-passe, 3-mot-de-passe-change, 4-adresse, 5-adresse-changee, phone
+  and desktop, light and dark; approved 2026-12-16 21:16 Paris).
 </canonical_refs>

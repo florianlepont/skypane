@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Delete user over real HTTP: the owned-frame, self and last-administrator
-refusals, what a successful delete removes (sessions, co-manager rows, the
-user record), and the audit trail that keeps the e-mail."""
+"""Delete user over real HTTP: the confirmation's table, the self and
+last-administrator refusals, what a successful delete removes (sessions,
+co-manager rows, the user record, owned frames retired and emptied, places),
+and the audit trail that no longer holds the address."""
 import pytest
 
 import fleet_console_support as fx
 from companion import prefs
+from companion_markup import parse_html
 from server import fleet_db
 
 
@@ -47,16 +49,41 @@ def _user_count(state_dir, user_id):
     return _sql(state_dir, "SELECT COUNT(*) FROM users WHERE id = ?", (user_id,))[0][0]
 
 
-def test_a_person_who_owns_a_frame_is_refused_with_the_frame_name(rig):
+def test_the_confirmation_lists_what_goes_in_the_table(rig):
+    server, seed, cookie = rig
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        fleet_db.add_location(
+            conn, "Home", 48.7, 2.4, "Europe/Paris", owner_user_id=seed.owner_id)
+    finally:
+        conn.close()
+    page = parse_html(fx.get(server, cookie, "/users")[2])
+    dialog = page.select_one("dialog#dlg-delete-user-%d" % seed.owner_id)
+    assert fx.OWNER_EMAIL in dialog.select_one(".modal__head").text()
+    rows = [(li.attrs["class"].split()[-1], li.text().strip())
+            for li in dialog.select(".modal__effects li")]
+    assert rows == [
+        ("modal__effect--warn",
+         "Their account, name and e-mail are erased. This person can no longer sign in."),
+        ("modal__effect--warn",
+         "Their frame “Kitchen” moves to Retired: its settings and history are erased."),
+        ("modal__effect--warn", "Their saved places are erased."),
+        ("modal__effect--ok",
+         "The audit log keeps a trace of the deletion, without their address.")]
+    assert dialog.select_one(".btn--danger").text().strip() == "Delete user"
+
+
+def test_a_person_who_owns_a_frame_is_deleted_and_the_frame_retired(rig):
     server, seed, cookie = rig
     status, headers, _ = _delete(server, cookie, seed.owner_id)
     assert status == 303
     page = _flash_page(server, cookie, headers)
-    assert "Reassign or retire the frame first" in page and "Kitchen" in page
-    assert _user_count(server.state_dir, seed.owner_id) == 1
-    assert fx.audit_rows(server.state_dir, "user.delete")[0]["outcome"] == "denied"
-    assert [row["outcome"] for row in fx.audit_rows(server.state_dir, "user.delete")] == [
-        "denied"]
+    assert "Their frame is in Retired, emptied." in page
+    assert _user_count(server.state_dir, seed.owner_id) == 0
+    assert _sql(server.state_dir, "SELECT COUNT(*) FROM devices WHERE owner_user_id = ?",
+                (seed.owner_id,)) == [(0,)]
+    retired = fx.audit_rows(server.state_dir, "device.retire")
+    assert any('"via": "account_delete"' in row["detail"] for row in retired)
 
 
 def test_the_signed_in_administrator_cannot_delete_themselves(rig):
@@ -104,18 +131,18 @@ def test_a_delete_removes_sessions_co_manager_rows_and_the_record(rig):
     assert len(removal) == 1 and '"via": "user_deleted"' in removal[0]["detail"]
 
 
-def test_the_audit_row_keeps_the_email_and_the_audit_page_shows_it(rig):
+def test_the_audit_log_no_longer_holds_the_address(rig):
     server, seed, cookie = rig
     assert _delete(server, cookie, seed.user_id)[0] == 303
     rows = fx.audit_rows(server.state_dir, "user.delete")
-    assert len(rows) == 1
-    assert rows[0]["target_type"] == "user" and rows[0]["target_id"] == fx.USER_EMAIL
-    assert rows[0]["outcome"] == "ok"
-    body = fx.get(server, cookie, "/audit")[2]
-    assert "User deleted" in body and fx.USER_EMAIL in body
+    assert [row["outcome"] for row in rows] == ["ok"]
+    assert rows[0]["target_type"] == "user"
+    assert rows[0]["target_id"] == "deleted user #%d" % seed.user_id
+    dump = repr(_sql(server.state_dir, "SELECT * FROM audit_log"))
+    assert fx.USER_EMAIL not in dump
 
 
-def test_locations_the_person_created_survive_without_an_owner(rig):
+def test_locations_the_person_created_are_deleted(rig):
     server, seed, cookie = rig
     conn = fleet_db.connect(server.state_dir)
     try:
@@ -124,8 +151,8 @@ def test_locations_the_person_created_survive_without_an_owner(rig):
     finally:
         conn.close()
     assert _delete(server, cookie, seed.user_id)[0] == 303
-    assert _sql(server.state_dir, "SELECT owner_user_id FROM locations WHERE id = ?",
-                (location_id,)) == [(None,)]
+    assert _sql(server.state_dir, "SELECT COUNT(*) FROM locations WHERE id = ?",
+                (location_id,)) == [(0,)]
 
 
 def test_an_unknown_user_changes_nothing(rig):
