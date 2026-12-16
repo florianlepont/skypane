@@ -533,6 +533,7 @@ def test_flights_declares_its_refresh_regions_and_never_the_filter_input(tmp_pat
         ".history-cards": '<div class="history-cards"',
         ".data-table-wrap": 'class="data-table-wrap"',
         "[data-filter-count]": "data-filter-count ",
+        ".filter-chip__count": 'class="filter-chip__count"',
     }
     assert sorted(witnesses) == sorted(selectors), (
         "Flights' registry entry is %r, and this check knows how to witness %r"
