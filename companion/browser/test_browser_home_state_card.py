@@ -60,6 +60,7 @@ def _assert_zone_arrangement(page, label):
 # The action sits under the frame's /devices/<id> prefix.
 SCREEN_BUTTON = 'form[action$="/quick/display"] button[role="switch"]'
 QUIET_PILL = ".home-pill--quiet"
+SETTINGS_PILL = ".home-pill--settings"
 FLASH = '.toast-region--flash .toast[role="status"]'
 
 
@@ -110,7 +111,9 @@ def test_blocks_layout_targets_and_keyboard(
     try:
         page.locator('section[aria-labelledby="home-frame-state"]').wait_for(state="visible")
         _assert_zone_arrangement(page, viewport_name)
-        for selector in (".home-pill--switch", QUIET_PILL, ".home-pill--place", ".home-battery-pill"):
+        for selector in (
+                SETTINGS_PILL, ".home-pill--switch", QUIET_PILL, ".home-pill--place",
+                ".home-battery-pill"):
             box = page.locator(selector).bounding_box()
             assert box is not None
             assert box["height"] >= 44, "%s: %s is %sx%s" % (
@@ -128,6 +131,9 @@ def test_blocks_layout_targets_and_keyboard(
         page.keyboard.press("Shift+Tab")
         page.keyboard.press("Shift+Tab")
         assert _has_visible_focus_indicator(page, SCREEN_BUTTON), "no focus ring on the screen switch"
+        page.keyboard.press("Shift+Tab")
+        assert _has_visible_focus_indicator(page, SETTINGS_PILL), "no focus ring on the settings pill"
+        page.locator(SCREEN_BUTTON).focus()
         page.evaluate("() => { window.__noReload = true; }")
         page.keyboard.press("Space")
         # The switch flips in place and the title block follows without a page load.

@@ -44,7 +44,7 @@ CONTRAST_FLOOR = 4.5
 # (route, selector, expected computed values, interactive). The expected values are the ones the
 # stylesheets computed when every one of these was still a literal.
 SAMPLES = (
-    ("/", ".home-pill",
+    ("/", ".home-pill--switch",
      {"padding": "0px 6px 0px 14px", "gap": "8px", "borderRadius": "32px"}, False),
     ("/", ".home-flight__meta", {"gap": "6px"}, False),
     ("/", ".home-stats__head", {"gap": "12px"}, False),
@@ -298,7 +298,7 @@ def test_sampled_elements_keep_their_padding_margin_gap_and_radius(
 
 # One sample per page whose text and background the contrast floor is measured on (no colour
 # changes here, so the pair is the one the page already had).
-TEXT_SAMPLES = (".home-pill", ".filter-bar__search input", ".rarity-pill", ".refresh-pill",
+TEXT_SAMPLES = (".home-pill--switch", ".filter-bar__search input", ".rarity-pill", ".refresh-pill",
                 ".row-menu__item", ".special-add__summary", "a.calendar-manage")
 
 
