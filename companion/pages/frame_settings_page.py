@@ -150,17 +150,18 @@ def _back_link_html():
             escape_html(i18n.t(_BACK_TEXT))))
 
 
-def render(view, facts, wifi=None):
+def render(view, facts, wifi=None, freshness_html=None):
     """The page body for one frame's `view` and update `facts`
     (`firmware_frames.frame_update_for`), with its Wi-Fi group when `wifi`
-    (`wifi_change_card.View`) is given."""
+    (`wifi_change_card.View`) is given. `freshness_html` (the page's refresh
+    marker) goes inside the header, where its hidden pill reserves no space."""
     title = i18n.t(TITLE_TEXT)
     title_html = _back_link_html() + '<h1 class="page-title">%s</h1>' % escape_html(title)
     path = update_settings_page.frame_path
     return (
         layout.page_header(
             title, purpose=i18n.t(PURPOSE_TEXT) % view.name, title_html=title_html,
-            purpose_hint=True)
+            purpose_hint=True, freshness_html=freshness_html)
         + update_settings_page.trouble_html(facts)
         + update_settings_page.card_html(
             facts, path(view.device_id, update_settings_page.ACCEPT_ROUTE),

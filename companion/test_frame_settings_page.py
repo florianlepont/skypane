@@ -59,6 +59,16 @@ def test_the_page_is_headed_frame_settings_with_a_way_back_to_account(rig):
     assert "Everything you can change about Kitchen." in " ".join(tree.text().split())
 
 
+def test_the_refresh_marker_sits_inside_the_header_so_nothing_opens_the_page_above_it(rig):
+    # Outside the header the marker's paragraph reserved a blank line above
+    # the way back; inside it, the header's own rules keep it out of flow.
+    _body, tree = _page(rig)
+    main = tree.select_one("main")
+    assert main.select(".page-header .page-header__freshness [data-loaded-at]")
+    assert len(main.select(".page-header__freshness")) == len(
+        main.select(".page-header .page-header__freshness"))
+
+
 def test_the_owner_groups_name_access_updates_and_what_the_frame_reports(rig):
     _body, tree = _page(rig)
     labels = _labels(tree)
