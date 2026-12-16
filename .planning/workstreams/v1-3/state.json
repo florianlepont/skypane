@@ -72,6 +72,21 @@
       "number": "82",
       "name": "Flat Console on Phone",
       "status": "complete"
+    },
+    {
+      "number": "83",
+      "name": "Faster Frame Check-Ins",
+      "status": "pending"
+    },
+    {
+      "number": "84",
+      "name": "Beta Telemetry and Tester Feedback",
+      "status": "pending"
+    },
+    {
+      "number": "85",
+      "name": "Global Audit Before Delivery",
+      "status": "pending"
     }
   ],
   "next": {
