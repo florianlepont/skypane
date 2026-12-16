@@ -560,11 +560,11 @@ Plans:
 
 **Decisions**: `86-CONTEXT.md` (owner, 2026-12-16); mockups in project files `suppression-compte/`.
 **Not in this phase**: journald and Caddy log retention, a data export, the lawyer's reading.
-**Plans:** 1/6 plans complete (4 waves)
+**Plans:** 2/6 plans complete (4 waves)
 
 Plans:
 - [x] 86-01-PLAN.md — Audit-log redaction: schema v7 and the redaction helper (wave 1)
-- [ ] 86-02-PLAN.md — One account deletion: frames retired and emptied, places, user row, archives (wave 2)
+- [x] 86-02-PLAN.md — One account deletion: frames retired and emptied, places, user row, archives (wave 2)
 - [ ] 86-03-PLAN.md — Auth0: delete the sign-in identity (wave 2)
 - [ ] 86-04-PLAN.md — Personal app: Delete my account row, confirmation and done page (wave 3)
 - [ ] 86-05-PLAN.md — Console: delete a person who owns a frame, table-form confirmation (wave 3)
@@ -594,4 +594,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 83. Faster Frame Check-Ins | v1.3 | 6/6 | Complete | 2026-12-16 |
 | 84. Beta Telemetry and Tester Feedback | v1.3 | 0/TBD | Not started | - |
 | 85. Global Audit Before Delivery | v1.3 | 0/TBD | Not started | - |
-| 86. Account and Data Deletion | v1.3 | 1/6 | In progress | - |
+| 86. Account and Data Deletion | v1.3 | 2/6 | In progress | - |

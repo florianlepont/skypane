@@ -472,7 +472,7 @@ def claim_by_token(
 
 
 @contextlib.contextmanager
-def _guarded(busy_guard: BusyGuard | None, directory: str | None) -> Iterator[None]:
+def guarded(busy_guard: BusyGuard | None, directory: str | None) -> Iterator[None]:
     """Hold the injected poll guard for `directory`, or refuse when busy."""
     if busy_guard is None or directory is None:
         yield
@@ -483,7 +483,7 @@ def _guarded(busy_guard: BusyGuard | None, directory: str | None) -> Iterator[No
         yield
 
 
-def _require_canonical_path(state_path: str, device_id: object) -> None:
+def require_canonical_path(state_path: str, device_id: object) -> None:
     """Refuse a wipe unless the stored path is exactly `devices/<its own id>`."""
     if not isinstance(device_id, str) or not device_dirs.is_valid_device_id(device_id):
         raise OpsError("state path does not belong to this frame")
@@ -491,7 +491,7 @@ def _require_canonical_path(state_path: str, device_id: object) -> None:
         raise OpsError("state path does not belong to this frame")
 
 
-def _move_aside(root: str, state_path: str) -> tuple[str, str] | None:
+def move_aside(root: str, state_path: str) -> tuple[str, str] | None:
     """Rename the device directory next to itself; returns (directory, aside).
 
     Same filesystem, so the rename is atomic. None when there is no directory.
@@ -508,8 +508,8 @@ def _move_aside(root: str, state_path: str) -> tuple[str, str] | None:
     return directory, aside
 
 
-def _restore_aside(moved: tuple[str, str] | None) -> None:
-    """Undo `_move_aside`, discarding any fresh directory created since."""
+def restore_aside(moved: tuple[str, str] | None) -> None:
+    """Undo `move_aside`, discarding any fresh directory created since."""
     if moved is None:
         return
     directory, aside = moved
@@ -518,7 +518,7 @@ def _restore_aside(moved: tuple[str, str] | None) -> None:
     os.rename(aside, directory)
 
 
-def _discard_aside(moved: tuple[str, str] | None) -> None:
+def discard_aside(moved: tuple[str, str] | None) -> None:
     """Delete the renamed directory after COMMIT; a failure is logged only."""
     if moved is None:
         return
@@ -533,7 +533,7 @@ def _reset_directory(
 ) -> tuple[str, str] | None:
     """Move the old directory aside and seed a fresh one; verify the panel."""
     profile = hardware.get_profile(hardware_type, environ)
-    moved = _move_aside(root, state_path)
+    moved = move_aside(root, state_path)
     try:
         directory = device_dirs.provision_device_dir(
             root, state_path[len(device_dirs.DEVICES_DIRNAME) + 1:],
@@ -546,13 +546,13 @@ def _reset_directory(
         ):
             raise OpsError("fresh panel image missing or the wrong size")
     except BaseException:
-        _restore_aside(moved)
+        restore_aside(moved)
         raise
     return moved
 
 
 @contextlib.contextmanager
-def _transaction_keeping_directory(
+def transaction_keeping_directory(
     conn: sqlite3.Connection, moved: list[tuple[str, str] | None]
 ) -> Iterator[None]:
     """A fleet transaction whose directory move is undone on any failure.
@@ -567,10 +567,10 @@ def _transaction_keeping_directory(
         if conn.in_transaction:
             conn.execute("ROLLBACK")
         for pair in moved:
-            _restore_aside(pair)
+            restore_aside(pair)
         raise
     for pair in moved:
-        _discard_aside(pair)
+        discard_aside(pair)
 
 
 def archive_history_or_refuse(
@@ -723,22 +723,22 @@ def reactivate_frame(
         raise NotFound("no such retired frame")
     previous = first["previous_state_path"]
     if previous is not None:
-        _require_canonical_path(str(previous), first["previous_device_id"])
+        require_canonical_path(str(previous), first["previous_device_id"])
     directory = _directory_for(None if previous is None else str(previous), root)
     moved: list[tuple[str, str] | None] = []
-    with _guarded(busy_guard, directory):
+    with guarded(busy_guard, directory):
         if directory is not None:
             archive_history_or_refuse(
                 conn, root, str(previous), str(first["previous_device_id"]),
                 "reactivate", actor,
             )
-        with _transaction_keeping_directory(conn, moved):
+        with transaction_keeping_directory(conn, moved):
             row = fleet_db.get_pending(conn, pending_id)
             if row is None or row["status"] != fleet_db.PENDING_STATUS_RETIRED:
                 raise NotFound("no such retired frame")
             fleet_db.reactivate_pending(conn, pending_id)
             if directory is not None:
-                moved.append(_move_aside(root, str(previous)))
+                moved.append(move_aside(root, str(previous)))
             fleet_db.audit_append(
                 conn, actor, ACTION_REACTIVATE, "pending", pending_id, "ok",
                 {"previous_device_id": row["previous_device_id"]},

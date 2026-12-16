@@ -376,7 +376,7 @@ def test_reassign_never_touches_a_frame_directory(conn, root, owner, monkeypatch
 
     for name in ("wipe_device_dir", "resolve_state_dir", "provision_device_dir"):
         monkeypatch.setattr(device_dirs, name, fail)
-    monkeypatch.setattr(fleet_ops, "_move_aside", fail)
+    monkeypatch.setattr(fleet_ops, "move_aside", fail)
     fleet_ops.reassign_frame(conn, did, new_owner, ACTOR)
     assert conn.execute(
         "SELECT owner_user_id FROM devices WHERE id = ?", (did,)).fetchone()[0] == new_owner
@@ -570,14 +570,14 @@ def _archive_files(root):
 def _spy_on_move_aside(monkeypatch, conn, root):
     """Record what exists when the old directory is first moved aside."""
     seen = {}
-    real = fleet_ops._move_aside
+    real = fleet_ops.move_aside
 
     def spy(*args, **kwargs):
         seen["files"] = _archive_files(root)
         seen["ok_rows"] = _archive_rows(conn, "ok")
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(fleet_ops, "_move_aside", spy)
+    monkeypatch.setattr(fleet_ops, "move_aside", spy)
     return seen
 
 
