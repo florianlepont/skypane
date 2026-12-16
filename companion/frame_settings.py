@@ -53,10 +53,14 @@ def handle_get(h, m):
     facts = firmware_frames.frame_update_for(ctx, m.device)
     shell = layout.page_shell(
         title=i18n.t(page.TITLE_TEXT), active=layout.nav_slug(page.ACCOUNT_ROUTE),
-        body=page.render(
-            _view(h, m.device, principal), facts, wifi_change.view_for(ctx, m.device, facts)), ui_theme=ctx.ui_theme,
+        # The silent marker starts freshness.js's loop, which keeps the Wi-Fi
+        # block current (REFRESH_PAGE_FRAME_SETTINGS).
+        body=layout.refresh_marker_html(ctx.now) + page.render(
+            _view(h, m.device, principal), facts, wifi_change.view_for(ctx, m.device, facts)),
+        ui_theme=ctx.ui_theme,
         flash=flash.flash_toast_html(ctx.flash_key, ctx.flash, h.path),
-        health_alert=ctx.health_severity, device_config=ctx.device_config)
+        health_alert=ctx.health_severity, device_config=ctx.device_config,
+        refresh_page=layout.REFRESH_PAGE_FRAME_SETTINGS, scripts=(layout.FRESHNESS_SCRIPT_SRC,))
     return h.send_html(200, shell)
 
 
