@@ -62,7 +62,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
 - [x] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
 - [x] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged. (completed 2026-12-15)
-- [ ] **Phase 83: Faster Frame Check-Ins** - A frame reacts within seconds while someone is looking at it (15 s for 10 minutes after a visit or an action), says plainly when it is slow on purpose (display off, quiet hours, battery), and stops waiting hours after a network failure (backoff capped at 1 hour).
+- [x] **Phase 83: Faster Frame Check-Ins** - A frame reacts within seconds while someone is looking at it (15 s for 10 minutes after a visit or an action), says plainly when it is slow on purpose (display off, quiet hours, battery), and stops waiting hours after a network failure (backoff capped at 1 hour). (completed 2026-12-16; the backoff cap reaches frames with fw-v1.2.9)
 - [ ] **Phase 84: Beta Telemetry and Tester Feedback** - Once the beta frames are in their homes, the owner reads in one place how each frame is doing (check-ins, battery, crashes, Wi-Fi, updates, display) and what each tester says, sent from the personal app in a few taps, in English and French, inside the privacy record. (added 2026-12-16 at the owner's request)
 - [ ] **Phase 85: Global Audit Before Delivery** - The whole product is audited one last time (UX, UI, security, code quality and tidiness, docs and tests) before or just after the frames are delivered, and every finding is fixed or recorded with the owner's decision. (added 2026-12-16 at the owner's request; the last phase of v1.3)
 
@@ -488,15 +488,15 @@ Plans:
 
 **Decisions**: `83-CONTEXT.md` (owner, 2026-12-16).
 **Not in this phase**: Wi-Fi light sleep (SEED-025, v1.5), waking during quiet hours, a shorter normal interval, battery measurements (Phase 78, v1.5).
-**Plans:** 6 plans (3 waves)
+**Plans:** 6/6 plans complete (3 waves)
 
 Plans:
-- [ ] 83-01-PLAN.md — One fast window for reactive mode and wizard, in the sleep composition; display off 15 min (wave 1)
-- [ ] 83-02-PLAN.md — Arming from visits and actions (app and Console), never from auto-refresh (wave 2)
-- [ ] 83-03-PLAN.md — Pages refresh every 10 s while armed or open; next-wake estimate knows the window (wave 2)
-- [ ] 83-04-PLAN.md — The three animated info panels in the personal app, per the approved mockup (wave 2)
-- [ ] 83-05-PLAN.md — Firmware backoff capped at 1 hour, released in fw-v1.2.9 (wave 1, release owner-gated)
-- [ ] 83-06-PLAN.md — ARCHITECTURE.md cadence rules, deploy, EE04 live check, verification (wave 3)
+- [x] 83-01-PLAN.md — One fast window for reactive mode and wizard, in the sleep composition; display off 15 min (wave 1)
+- [x] 83-02-PLAN.md — Arming from visits and actions (app and Console), never from auto-refresh (wave 2)
+- [x] 83-03-PLAN.md — Pages refresh every 10 s while armed or open; next-wake estimate knows the window (wave 2)
+- [x] 83-04-PLAN.md — The three animated info panels in the personal app, per the approved mockup (wave 2)
+- [x] 83-05-PLAN.md — Firmware backoff capped at 1 hour, released in fw-v1.2.9 (wave 1, release owner-gated; code merged, the release goes out with fw-v1.2.9)
+- [x] 83-06-PLAN.md — ARCHITECTURE.md cadence rules, deploy, EE04 live check, verification (wave 3)
 
 ### Phase 84: Beta Telemetry and Tester Feedback
 
@@ -554,6 +554,6 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
 | 82. Flat Console on Phone | v1.3 | 8/8 | Complete | 2026-12-15 |
-| 83. Faster Frame Check-Ins | v1.3 | 0/6 | Planned | - |
+| 83. Faster Frame Check-Ins | v1.3 | 6/6 | Complete | 2026-12-16 |
 | 84. Beta Telemetry and Tester Feedback | v1.3 | 0/TBD | Not started | - |
 | 85. Global Audit Before Delivery | v1.3 | 0/TBD | Not started | - |

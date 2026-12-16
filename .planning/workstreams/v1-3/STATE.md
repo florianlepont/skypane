@@ -6,13 +6,13 @@ current_phase_name: Firmware Release 2 (Wi-Fi Setup Without a Cable)
 current_plan: N/A
 status: executing
 stopped_at: Phase 74.2 complete, ready to execute Phase 76
-last_updated: "2026-12-15T11:30:00.000Z"
+last_updated: "2026-12-16T12:30:00.000Z"
 last_activity: 2026-12-16
-last_activity_desc: Phases 84 (beta telemetry and tester feedback) and 85 (global audit) added, owner request
+last_activity_desc: Phase 83 complete (owner go on 2026-12-16)
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 16
-  completed_phases: 11
+  completed_phases: 12
   total_plans: 117
   completed_plans: 115
   percent: 71
@@ -33,7 +33,7 @@ See: .planning/PROJECT.md (updated 2026-10-28) and `.planning/workstreams/v1-3/R
 Phase: 76 — Firmware Release 2 (Wi-Fi Setup Without a Cable)
 Plan: 6
 Status: Ready to execute
-Last activity: 2026-12-15 — Phase 83 added (faster frame check-ins)
+Last activity: 2026-12-16 — Phase 83 complete (owner go); the backoff cap reaches frames with fw-v1.2.9
 
 Progress: [███████░░░] 71%
 
