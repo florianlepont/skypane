@@ -1591,9 +1591,13 @@ owner's, in the Auth0 dashboard:
 
 1. Create a **Machine to Machine** application (a separate one from the
    Regular Web Application above).
-2. Authorise it for the **Auth0 Management API** with exactly three
-   permissions, `create:users`, `create:user_tickets` and `delete:users`,
-   and no other (no read or update permission). `delete:users` lets a
+2. Authorise it for the **Auth0 Management API** with exactly four
+   permissions, `create:users`, `create:user_tickets`, `delete:users` and
+   `update:users`, and no other (no read permission). `update:users` lets a
+   person change their e-mail address from Account; without it the change
+   fails with "Your address could not be changed" and the audit row says
+   `permission_denied`. `create:user_tickets` also serves the Account
+   password change. `delete:users` lets a
    deleted SkyPane account take its Auth0 user with it (Applications > APIs
    > Auth0 Management API > Machine to Machine Applications, open the
    application's permissions, tick `delete:users`, Update). Without it the

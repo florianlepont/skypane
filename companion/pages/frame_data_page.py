@@ -47,6 +47,12 @@ _FOOTER = i18n.msg(
     "frame_data.footer",
     "This page describes what SkyPane does. It is not legal advice. Questions: ask "
     "the person who runs SkyPane.")
+# How a person deletes their account and its data themselves.
+_DELETE = i18n.msg(
+    "frame_data.delete",
+    "To delete your account and its data: Account, then Delete my account. Your "
+    "sign-in, names, places and frames' data are erased at once. The server's "
+    "backups erase themselves within %d days.")
 # Where a household sends a request about its data; the person who runs the service answers.
 CONTACT_ADDRESS = "florian@algernon.is"
 _CONTACT = i18n.msg(
@@ -344,6 +350,8 @@ def render(back=True):
             _copies_rows(), label=i18n.t(_COPIES_GROUP), label_id="frame-data-copies",
             label_icon="icon-server", extra_class=GROUP_CLASS)
         + ui_groups.group_panel(
-            '<p class="text-label">%s</p><p class="text-label">%s</p>' % (
+            '<p class="text-label">%s</p><p class="text-label">%s</p>'
+            '<p class="text-label">%s</p>' % (
                 layout.escape_html(i18n.t(_FOOTER)),
+                layout.escape_html(i18n.t(_DELETE) % int(BACKUP_COPIES_KEPT)),
                 layout.escape_html(i18n.t(_CONTACT) % CONTACT_ADDRESS))))

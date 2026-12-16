@@ -665,6 +665,7 @@ flash; it is never uploaded.
 | History archives of removed or re-activated frames | no end date; disclosed as they are (they may hold diagnostic values) | `server/history_archive.py` |
 | Web server access log | rolled over at 10 MiB, the newest 5 files kept | `deploy/Caddyfile` |
 | Device server log | not set by this project; the host's log service decides | `stub-server/byos_server.py` prints to the service's output |
+| An account after "Delete my account" (or a Console deletion) | erased at once: the account row, names, sessions, co-manager rows, the places the person created, the Auth0 sign-in identity, and the directory and history archives of every frame they own (the frame waits under Retired, empty); the audit log keeps a `user.delete` row with the address redacted everywhere; backups hold the old values until they roll off (the newest 14) | `server/account_deletion.py`, `companion/identity_delete.py` |
 
 ### Who sees what
 
@@ -674,6 +675,9 @@ flash; it is never uploaded.
   restarted unexpectedly, lost power, had trouble joining Wi-Fi or reported a screen fault in the
   last three days. No value, code, figure or step name reaches them, and a test fetching every
   signed-in page proves it (`companion/test_diag_no_leak.py`).
+- **The person themselves** can change their e-mail address and password from Account (after
+  typing their password again at Auth0) and delete their account and its data there in two taps;
+  an administrator can do the same deletion from the Console, even for a person who owns frames.
 - **Nobody else.** Nothing is passed on to another company or service. The Anthropic API receives
   only airline callsign prefixes (see its section above), never a frame, person or telemetry value.
 - **The bearer-token exports** (`/api/export/battery-history` and the other exports) are off unless
@@ -723,6 +727,7 @@ These are questions, not answers.
   (the backup copy on the owner's computer, the sign-in tenant)?
 - Is a record of processing activities or an impact assessment needed for this telemetry?
 - How is a household's request (access, erasure, objection) received and answered, and by whom?
+  (Erasure of an account is now self-service; access and objection still go by e-mail.)
 - Is the English and French wording of the page and its "not legal advice" footer acceptable to
   publish as it is?
 
@@ -744,7 +749,11 @@ reviewed by a lawyer.
 - The hosting provider and the sign-in provider are named as processors.
 - A simple record of processing, without an impact assessment: this section is that record.
 - A household sends its requests (access, erasure, objection) by e-mail to the owner, who answers.
-  The address is shown at the foot of `/frame-data`, in English and French.
+  The address is shown at the foot of `/frame-data`, in English and French. A person can also delete
+  their own account and its data from Account; `/frame-data` says how, and that backups follow
+  within 14 days.
+- A deleted person's frames go to Retired with their data wiped (decided 2026-12-16); an
+  administrator decides what happens to the frame itself.
 - The page wording, English and French, and its "not legal advice" footer are kept as they are.
 
 ### Before the first frame leaves home
@@ -758,6 +767,8 @@ reviewed by a lawyer.
 - [x] Decided: the hourly summary has no end date.
 - [x] The page wording is confirmed and the footer sentence is kept.
 - [x] The contact address for household requests is shown on `/frame-data`.
+- [ ] A person deletes their account and its data from Account, and an administrator from the
+      Console (ticked after the live check on a test account).
 - [x] The setup flow and the frame's label link to `/frame-data`, which opens without an account.
 - [x] The Caddy filter has been deployed (2026-12-02). `X-Wake-Stats` no longer appears in the
       lines written since; the `X-Diag` filter is the same rule and is proven once a frame sends
