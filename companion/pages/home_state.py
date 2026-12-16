@@ -7,7 +7,8 @@ the shared frame-status dot beside its word, and one line with the next
 update or, for a frame that has lost contact, its last contact, ending with
 the "i" that explains why the frame does not refresh continuously. The
 pieces are derived once from the page context by `summary()` and the shared
-frame-status resolver.
+frame-status resolver. While the frame is on time the next-update line moves
+into the flight card, beside the picture it is about (`card_cadence_html()`).
 """
 from types import SimpleNamespace
 
@@ -32,6 +33,11 @@ CADENCE_INFO_NO_INTERVAL_TEXT = i18n.msg(
     "To save its battery, the frame sleeps between updates, so it does not "
     "refresh continuously.")
 CADENCE_INFO_LABEL = i18n.msg("home.cadence_info_label", "About updates")
+# The flight card's two cadence lines, shown there instead of the title
+# block's next-update line while the frame is on time: the countdown to the
+# next picture ("%s" is "in 2 min") and the rule ("%s" is "5 min").
+NEXT_PICTURE_TEXT = i18n.msg("home.next_picture", "Next picture %s")
+CADENCE_RULE_TEXT = i18n.msg("home.cadence_rule", "The frame changes picture every %s")
 CADENCE_INFO_ID = "home-cadence-info"
 
 
@@ -61,10 +67,6 @@ def cadence_info_html(base_interval_s):
     describes. The button is a real focusable control, so the tooltip opens
     on hover, on keyboard focus and on a tap with no script (style.css);
     `aria-describedby` hands the same text to a screen reader."""
-    if base_interval_s:
-        text = i18n.t(CADENCE_INFO_TEXT) % _interval_text(base_interval_s)
-    else:
-        text = i18n.t(CADENCE_INFO_NO_INTERVAL_TEXT)
     return (
         '<span class="info-tip">'
         '<button type="button" class="info-tip__button" aria-label="%s" '
@@ -73,7 +75,15 @@ def cadence_info_html(base_interval_s):
         "</span>"
     ) % (
         escape_html(i18n.t(CADENCE_INFO_LABEL)), CADENCE_INFO_ID,
-        layout.icon_html("icon-info", 18), CADENCE_INFO_ID, escape_html(text))
+        layout.icon_html("icon-info", 18), CADENCE_INFO_ID,
+        escape_html(_cadence_info_text(base_interval_s)))
+
+
+def _cadence_info_text(base_interval_s):
+    """Why the frame does not refresh continuously, with its interval when known."""
+    if base_interval_s:
+        return i18n.t(CADENCE_INFO_TEXT) % _interval_text(base_interval_s)
+    return i18n.t(CADENCE_INFO_NO_INTERVAL_TEXT)
 
 
 def _split_before_last_word(text_html):
@@ -130,6 +140,38 @@ def next_update_html(next_iso, interval_s, hold_reason, now, base_interval_s):
         base_interval_s)
 
 
+def cadence_in_card(next_triple, now, status):
+    """Whether the flight card carries the cadence lines: an on-time frame,
+    whose next picture is a plain countdown. A held, late or silent frame
+    keeps its line under the title, where its state is read."""
+    next_iso, interval_s, hold_reason = next_triple
+    return (status.key == frame_status.KEY_UP_TO_DATE and bool(next_iso)
+            and frame_state.resolve_state(next_iso, interval_s, hold_reason, now)
+            == frame_state.STATE_DUE)
+
+
+def card_cadence_html(next_triple, now, base_interval_s):
+    """The flight card's cadence lines: "Next picture in 2 min" (a live
+    countdown) and, small under it, "The frame changes picture every 5 min".
+    The rule line itself opens the bubble that says why (hover, focus or a
+    tap: it is a real button), with no separate "i"."""
+    countdown = layout.relative_time_html(next_triple[0], now, countdown=True)
+    rule = ""
+    if base_interval_s:
+        rule = (
+            '<span class="info-tip home-flight__tip">'
+            '<button type="button" class="home-flight__rule" aria-describedby="%s">%s</button>'
+            '<span class="info-tip__bubble text-label" role="tooltip" id="%s">%s</span></span>'
+        ) % (CADENCE_INFO_ID, escape_html(i18n.t(CADENCE_RULE_TEXT)).replace(
+            "%s", escape_html(_interval_text(base_interval_s))),
+            CADENCE_INFO_ID, escape_html(_cadence_info_text(base_interval_s)))
+    return (
+        '<div class="home-flight__cadence">'
+        '<p class="home-flight__next">%s<span>%s</span></p>%s</div>'
+    ) % (layout.icon_html("icon-nav-history", 16, "home-flight__next-icon"),
+         escape_html(i18n.t(NEXT_PICTURE_TEXT)).replace("%s", countdown), rule)
+
+
 def last_contact_html(last_seen, now, base_interval_s):
     """"Last contact 3h ago" for a frame that lost contact, "" without one."""
     if not last_seen:
@@ -174,10 +216,13 @@ def status_dot_html(status):
          else " home-state__dot--pulse", word, word)
 
 
-def section_html(ctx, next_triple, base_interval_s, status):
-    """The title block."""
+def section_html(ctx, next_triple, base_interval_s, status, line_in_card=False):
+    """The title block. `line_in_card` leaves out the next-update line,
+    which the flight card then carries (card_cadence_html())."""
     next_iso, interval_s, hold_reason = next_triple
-    if status.key == frame_status.KEY_NO_CONTACT:
+    if line_in_card:
+        line = ""
+    elif status.key == frame_status.KEY_NO_CONTACT:
         line = last_contact_html(ctx.last_checkin_ts, ctx.now, base_interval_s)
     else:
         line = next_update_html(next_iso, interval_s, hold_reason, ctx.now, base_interval_s)

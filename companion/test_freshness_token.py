@@ -630,7 +630,7 @@ def _wait_for_refresh_cycles_finished(page, expected, timeout_s=5):
 @pytest.mark.browser
 def test_an_unchanged_tick_gets_a_304_with_no_swap_and_no_failure_badge(
         app_server_in_process, monkeypatch, page):
-    """/flights, unchanged state: after page.clock.run_for(46000) the server recorded a
+    """/flights, unchanged state: after page.clock.run_for(31000) the server recorded a
     freshness request answered 304, the rows are unchanged, and no reconnecting/failure state
     is shown"""
     monkeypatch.setenv(auth.INSECURE_COOKIES_ENV_VAR, "1")
@@ -656,7 +656,7 @@ def test_an_unchanged_tick_gets_a_304_with_no_swap_and_no_failure_badge(
     rows_before = page.locator("[data-flight-id]").count()
 
     recorded.clear()
-    page.clock.run_for(46000)
+    page.clock.run_for(31000)
     _wait_for_freshness_hit(page, recorded)
 
     freshness_codes = [code for code, _inm, xrw in recorded if xrw == "freshness"]
@@ -694,7 +694,7 @@ def test_the_first_tick_after_a_first_visit_fetches_the_page_once_and_keeps_the_
     codes = []
     for _ in range(2):
         recorded.clear()
-        page.clock.run_for(46000)
+        page.clock.run_for(31000)
         _wait_for_freshness_hit(page, recorded)
         codes.append([code for code, _inm, xrw in recorded if xrw == "freshness"])
     assert codes[0] == [200] and codes[1] == [304], codes
@@ -723,7 +723,7 @@ def test_a_changed_tick_swaps_in_the_new_row_and_updates_the_token(
             route_source="fresh_hit", airline="Air France", origin="ORY",
             destination="JFK", tracked_runway="3")
 
-    page.clock.run_for(46000)
+    page.clock.run_for(31000)
     # state="attached" (not the default "visible"): both the phone-card and
     # desktop-table renderings of a row are swapped every tick, and CSS
     # hides whichever one this fixture's own viewport does not use - the
@@ -753,7 +753,7 @@ def test_forced_full_refresh_lands_within_seven_ticks(app_server_in_process, mon
     recorded.clear()
     freshness_count = 0
     for _ in range(7):
-        page.clock.run_for(46000)
+        page.clock.run_for(31000)
         _wait_for_freshness_hit(page, recorded, timeout_s=5, since=freshness_count)
         freshness_count = len([hit for hit in recorded if hit[2] == "freshness"])
 
@@ -802,7 +802,7 @@ def test_a_304_updates_loaded_at_from_the_response_date_header(
 
     _count_refresh_cycles_finished(page)
     recorded.clear()
-    page.clock.run_for(46000)
+    page.clock.run_for(31000)
     _wait_for_freshness_hit(page, recorded)
     # The server records the 304 when it sends it; loadedAtMs is only set
     # (and the in-flight guard only cleared) when the page's own handler

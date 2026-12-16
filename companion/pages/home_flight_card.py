@@ -105,7 +105,7 @@ def _badge_html(state):
         layout.icon_html(icon, 16) if icon else "", escape_html(i18n.t(direction)))
 
 
-def _meta_html(row, now):
+def _meta_html(row, now, cadence=""):
     callsign = row.get("callsign") or row.get("hex") or "—"
     airline = panel_render.display_airline_name(row.get("airline")) or ""
     ts = row.get("ts")
@@ -115,13 +115,13 @@ def _meta_html(row, now):
     details = [part for part in (_route_text(row), row.get("aircraft_type") or "") if part]
     return (
         '<div class="home-flight__meta">%s<div class="home-flight__call tnum">%s</div>'
-        '<div class="home-flight__airline">%s</div>%s'
+        '<div class="home-flight__airline">%s</div>%s%s'
         '<div class="home-flight__detected">%s</div></div>'
     ) % (
         _badge_html(row.get("confirmed_state")), escape_html(callsign),
         escape_html(airline or i18n.t(AIRLINE_UNKNOWN_TEXT)),
         '<div class="home-flight__details">%s</div>' % escape_html(" · ".join(details))
-        if details else "", detected)
+        if details else "", cadence, detected)
 
 
 def ring_html(next_triple, now):
@@ -153,9 +153,10 @@ def ring_html(next_triple, now):
             100.0 * (1.0 - progress))))
 
 
-def card_html(ctx, row, ring=""):
+def card_html(ctx, row, ring="", cadence=""):
     """The flight card for the first recent flight `row` (or None); `ring`
-    is the cycle ring drawn around its picture."""
+    is the cycle ring drawn around its picture, `cadence` the next-picture
+    lines set above the detection time."""
     profile = device_scope.profile_for(device_scope.current_device())
     landscape = profile.width > profile.height
     css = "home-flight home-flight--%s reveal" % ("landscape" if landscape else "portrait")
@@ -164,4 +165,4 @@ def card_html(ctx, row, ring=""):
         '<div class="home-flight__picture">%s%s</div>%s</section>'
     ) % (
         css, HEADING_ID, HEADING_ID, escape_html(i18n.t(HEADING_TEXT)),
-        picture_html(ctx, row), ring, _meta_html(row, ctx.now) if row else "")
+        picture_html(ctx, row), ring, _meta_html(row, ctx.now, cadence) if row else "")

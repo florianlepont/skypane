@@ -221,7 +221,7 @@ def test_the_next_refresh_after_a_check_in_removes_the_notification(
         page.locator(NOTICE).wait_for(state="visible")
         page.evaluate("() => { window.__loaded = true; }")
         _record(device_dir(server.state_dir, seed.fleet.a1), 0)
-        page.clock.run_for(46000)
+        page.clock.run_for(31000)
         page.wait_for_function(
             "() => !document.querySelector('%s')" % NOTICE, timeout=15000)
         assert page.evaluate("() => window.__loaded === true"), "the page reloaded"

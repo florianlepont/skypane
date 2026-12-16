@@ -529,7 +529,7 @@ def test_a_background_refresh_leaves_the_open_dialog_and_a_half_typed_time(
             "() => document.activeElement.matches('%s a.modal__dismiss')" % DIALOG, timeout=5000)
         # A stored change makes the next refresh carry a different page.
         device_config.save_device_config(server.frame_dir, display_enabled=False)
-        page.clock.run_for(46000)
+        page.clock.run_for(31000)
         page.wait_for_function(
             "() => { const l = document.querySelector('%s'); return !!l && !l.__old; }" % LINK,
             timeout=15000)

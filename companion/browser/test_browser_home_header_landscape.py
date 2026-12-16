@@ -26,7 +26,7 @@ LOADED = ("() => [...document.images].filter((img) => img.getClientRects().lengt
           ".every((img) => img.complete)")
 
 # Boxes of the card parts, the strip's tile and the number of text lines of the name and the
-# refresh line.
+# next-picture line (in the flight card while the frame is on time).
 MEASURE = """() => {
   const box = (sel) => {
     const el = document.querySelector(sel);
@@ -40,9 +40,9 @@ MEASURE = """() => {
   };
   return {
     picture: box('.home-flight__picture'), meta: box('.home-flight__meta'),
-    next: box('.home-state__next'), info: box('.info-tip__button'),
+    next: box('.home-flight__next'), rule: box('.home-flight__rule'),
     tile: box('.home-strip__frame'),
-    nameLines: lines('.title-action__text'), nextLines: lines('.home-state__next'),
+    nameLines: lines('.title-action__text'), nextLines: lines('.home-flight__next'),
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   };
@@ -93,7 +93,7 @@ def _measure_home(new_context, app, device, lang):
         page.locator("main").wait_for(state="visible")
         _set_ui_theme(page, "light")
         page.wait_for_function(LOADED)
-        page.wait_for_selector(".home-state__next")
+        page.wait_for_selector(".home-flight__next")
         page.wait_for_selector(".home-strip__frame")
         return page.evaluate(MEASURE)
     finally:
@@ -110,8 +110,9 @@ def test_landscape_frame_card_is_stacked_on_a_phone(new_context, app, lang):
     assert m["nameLines"] == 1, m
     assert m["nextLines"] <= 2, m
     assert m["scrollWidth"] <= m["clientWidth"], m
-    # The info button sits level with the refresh line.
-    assert m["info"]["top"] < m["next"]["bottom"] and m["info"]["bottom"] > m["next"]["top"], m
+    # The rule line sits under the next-picture line, inside the text column.
+    assert m["rule"]["top"] >= m["next"]["top"], m
+    assert m["rule"]["right"] <= m["meta"]["right"] + 1, m
     # The strip's tiles take the frame's landscape shape.
     assert abs(m["tile"]["width"] / m["tile"]["height"] - 5 / 3) < 0.05, m
 
