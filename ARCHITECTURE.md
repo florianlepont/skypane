@@ -1111,10 +1111,50 @@ happens is the owner's decision.
 **Wake interval.** Each frame has its own saved `wake_interval_s`
 (`server/device_config.py`, edited by `companion/settings/wake_interval.py`),
 and the device server turns it into the `sleep_s` of every display response.
-The order of composition (saved interval or the check-interval experiment,
-display off, battery empty, quiet hours) is documented at the call site in
-`stub-server/byos_server.py`. `server/wake.py` derives the thresholds the
-companion uses to decide that a frame has gone quiet.
+The order of composition is: the saved interval (or the check-interval
+experiment), the 60 s calibration cap, display off (900 s), the fast check-ins
+below, battery empty (3600 s), then quiet hours; it is documented at the call
+site, `_composed_sleep_s()` in `stub-server/byos_server.py`. Battery empty and
+quiet hours come after the fast check-ins so they keep their own sleep.
+`server/wake.py` derives the thresholds the companion uses to decide that a
+frame has gone quiet.
+
+**Fast check-ins.** Two windows shorten `sleep_s` to 15 s for 10 minutes
+(`server/device_policy.py`: `FAST_CHECKIN_SLEEP_S`, `FAST_CHECKIN_WINDOW_S`):
+- the getting-started wizard's (`server/wizard_fast.py`, `fast_window.json` in
+  the pairing directory, restarted when a wizard step is chosen);
+- the reactive window (`server/fast_checkins.py`, `fast_checkins.json` in the
+  frame's directory: `armed_at` and `from`). The companion arms it
+  (`companion/fast_arming.py`, called in `companion/device_dispatch.py` after
+  the access gate) on a visit to a frame page (Home, Display and its
+  sub-pages, Location, settings, Frame settings, Update settings) or an action
+  on the frame, by the owner, a co-manager or an administrator. A page's own
+  background refresh (`X-Requested-With: freshness`) never arms, so a tab left
+  open does not keep the frame awake; a prefetched page does, since the tap
+  is then served from the cache. The window starts at the frame's first
+  check-in after the arming (`from`), a new arming restarts it, and an arming
+  not followed by a check-in within 15 minutes (`FAST_CHECKIN_ARM_TTL_S`)
+  lapses. The reactive window is skipped while poll_cycle's battery-low latch
+  is set, so a low battery keeps its normal cadence.
+
+While a frame's window is armed or open, its pages carry `data-fast-until`
+(epoch ms, `fast_checkins.fast_until()`) and `companion/static/freshness.js`
+refreshes them every 10 s instead of 30 s.
+
+| State | Check-in every | Notes |
+|-------|----------------|-------|
+| Normal | saved interval (5 min by default) | |
+| Reactive or wizard window | 15 s for 10 min | at most about 40 wakes, ~20 mAh |
+| Display off | 15 min | the reactive window still applies |
+| Battery low | saved interval | no reactive window |
+| Battery empty | 1 h | |
+| Quiet hours | sleeps through the window | a key on the back wakes it |
+| Failed poll (firmware) | 5, 10, 20, 40 min, then 1 h | `firmware/main/backoff.c` |
+
+At about 0.49 mAh per wake (`hardware/BATTERY-MODEL.md`), one reactive window
+costs at most about what three hours at the normal cadence cost. Home tells the owner
+about the slower states with info panels (`companion/pages/home_info_panels.py`):
+screen off, quiet hours on, and the battery panel behind the battery pill.
 
 **Request budget.** The fleet sends at most one ADS-B request per second in
 total, whatever the provider, zone or process: `server/polling/request_budget.py`
@@ -1284,6 +1324,7 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 | `history.db` (SQLite, WAL, `user_version` 4) | `devices/<id>/` | poll process (runway events, poll cycles, meta; the route request counters of older releases are dropped by schema step 4 and live in `metrics.db`); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file, with the diagnostic columns of a valid `X-Diag`; `device_events` rows for a crash and each failed wake; the `diag_dropped` meta counter of refused headers); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up; clears the diagnostic columns and deletes `device_events` rows older than 90 days) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `device_events`, `meta`, `wake_epochs`, `poll_cycles` |
 | `metrics.db` (SQLite, WAL, mode 0600, `user_version` 2) | root | poll process, once per frame cycle after that frame's own history write (`server/metrics_store.py`: hourly counters of route-directory requests, of identification outcomes with source agreement, the last request and last answer per directory, the unresolved-prefix registry, and the poll heartbeat (per hashed frame: newest cycle, newest detection, whether the latest cycle saw every position source fail); additive upserts, so overlapping cycles lose nothing; a fault is logged and skipped, never failing a cycle); the same module's one-time carry-over of each frame's older rows (`server/metrics_backfill.py`, run at the start of a fleet run, a done marker per hashed frame id); no frame id, position or address is stored | Console System view (server-wide blocks) | yes: online copy through the sqlite3 backup API; a restore without it restarts the store empty, and the carry-over refills it from the frames' own databases | tables `route_requests`, `identifications`, `directory_state`, `unresolved_prefixes`, `heartbeat`, `meta`; counter buckets older than 35 days are deleted at most once a day |
 | `history-archive/` | root | `server/history_archive.py`, called by `server/fleet_ops.py` (re-activate) and `stub-server/fleet_cli.py` (`devices remove`) | nobody (kept for recovery) | yes | `<id>-<UTC time>-<reason>-<suffix>.sqlite.gz`, a gzip of a consistent copy of the frame's `history.db`; written before the history is wiped or orphaned (the action is refused when it cannot be written) and kept indefinitely |
+| `fast_checkins.json` | `devices/<id>/` | companion (arms the reactive window on a visit or an action, `server/fast_checkins.py`) | device server (starts or restarts the window at the next check-in and shortens `sleep_s`); companion (`data-fast-until`) | yes | `armed_at` and `from` epoch seconds only; atomic writes, mode 0640; an unreadable file means no window |
 | `wifi_setup_request.json` | `devices/<id>/` | companion (the "Change Wi-Fi" request and its cancel, `server/wifi_setup_request.py`) | device server (removes it when it hands `"wifi_setup": true` to a capable firmware) | yes | when and by whom the request was made; no network detail |
 | `wifi_setup_handed.json` | `devices/<id>/` | device server (when it hands the request over, `server/wifi_setup_request.py`) | companion (shows that it waits for the frame to come back on a network; a new request removes it) | yes | when the request was handed to the frame; no network detail |
 | `wifi_setup_result.json` | `devices/<id>/` | device server (from the frame's X-Diag report, `server/wifi_setup_result.py`) | device server (the band on the next picture, `server/result_band.py`); companion and Console (the Wi-Fi row; an acknowledgement removes it) | yes | how the last setup ended, when, the Wi-Fi reason code and the language; no network name or password |
