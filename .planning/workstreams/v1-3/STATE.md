@@ -6,9 +6,9 @@ current_phase_name: Getting-Started Wizard and Gift Frames
 current_plan: N/A
 status: executing
 stopped_at: Phase 76 complete, Phase 77 in progress (bench and fw-v1.2.9 remain)
-last_updated: "2026-12-16T17:00:00.000Z"
+last_updated: "2026-12-16T17:30:00.000Z"
 last_activity: 2026-12-16
-last_activity_desc: Phase 76 complete (owner go on 2026-12-16)
+last_activity_desc: Phase 74.1 verification report added (owner go on 2026-12-16); Phase 76 complete
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 16
@@ -106,6 +106,7 @@ Progress: [███████░░░] 71%
 - [Phase 74.2]: Plan 12: Save is leaving the calibration step (one save post); Skip posts finish after any start in flight; the step model has no clock, the server's state route ends a screen
 - [Phase 74.2]: 74.2-13: the calibration step begins from settleSelfTest and its result callback shows the finished panel; no step markup or no label id shows the panel at once
 - [Phase 74.2]: 74.2-14: the photo reader attaches to the calibration step through a dynamic import and returns a detach function; the identity scan is scoped to the calibration routes and the step's element because the check and commit requests carry the address by design
+- [Phase 74.1]: closed formally on 2026-12-16 with 74.1-VERIFICATION.md (passed, accepted limitations): the EE02 self-test is host-tested only and the normal-wake energy cost rests on the structural guard; field telemetry (Phase 84) can close the energy comparison
 
 ### Pending Todos
 
