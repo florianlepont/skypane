@@ -193,8 +193,8 @@ time by `firmware/main/panel_driver.h`.
 
 **Backoff on failure** (`firmware/main/backoff.c`): each consecutive failure
 increments `FP_NVS_BACKOFF_N`; the next sleep interval is
-`min(300 * 2^n, 21600)` seconds, a 5-minute base doubling on every failure,
-saturating at a 6-hour ceiling once `n >= 7`. A success or a deferred draw
+`min(300 * 2^n, 3600)` seconds, a 5-minute base doubling on every failure,
+saturating at a 1-hour ceiling once `n >= 4` (5, 10, 20, 40, then 60 minutes). A success or a deferred draw
 resets the counter to 0, so the device recovers to its normal (server-supplied)
 cadence immediately once polling succeeds again. A `sleep_s` of 0 from the
 server is treated as a failure, because a zero-second timer wake would
