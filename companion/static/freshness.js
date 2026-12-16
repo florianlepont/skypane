@@ -60,6 +60,10 @@
   var PENDING_ATTR = "data-pending";
   var PENDING_SELECTOR = "[" + PENDING_ATTR + "]";
 
+  // battery-trend.js's marker on its readout while the reading bubble
+  // floats over a hovered chart point.
+  var BUBBLE_SELECTOR = "[data-bubble]";
+
   // The frame picture's fade-in class and the image class it targets,
   // both companion/pages/home_page.py's own.
   var FADE_IMAGE_CLASS = "preview-frame__image";
@@ -129,10 +133,20 @@
   // stale the moment a swap replaces it.
   var loadedAtMs = initialParsed.getTime();
 
+  // Focusable inputs with no half-typed value: a radio or checkbox stays
+  // focused after a tap (a Flights filter chip, Home's Day/Week switch),
+  // and treating that as mid-edit would stop the page refreshing until
+  // the visitor clicked somewhere else. A region holding one keeps its
+  // own protection: swapNodes() skips any region that holds the focus.
+  var NON_TYPING_INPUT_TYPES = {
+    radio: true, checkbox: true, button: true, submit: true, reset: true
+  };
+
   // True when the user is mid-interaction with something a swap would
-  // disrupt: a form field, a disclosure summary, or a battery-chart hit
-  // target. An open <details> is not checked here — a targeted swap
-  // never touches a disclosure element, so it survives unconditionally.
+  // disrupt: a field being typed into, a disclosure summary, or a
+  // battery-chart hit target. An open <details> is not checked here — a
+  // targeted swap never touches a disclosure element, so it survives
+  // unconditionally.
   function userIsInteracting() {
     // Read the active element's class through getAttribute(), not the
     // property: an SVG element's className is an SVGAnimatedString, not
@@ -142,7 +156,12 @@
       return false;
     }
     var tag = active.tagName ? active.tagName.toUpperCase() : "";
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "SUMMARY") {
+    if (tag === "INPUT") {
+      var type = (active.getAttribute("type") || "text").toLowerCase();
+      if (!Object.prototype.hasOwnProperty.call(NON_TYPING_INPUT_TYPES, type)) {
+        return true;
+      }
+    } else if (tag === "TEXTAREA" || tag === "SELECT" || tag === "SUMMARY") {
       return true;
     }
     var activeClass = active.getAttribute ? active.getAttribute("class") : null;
@@ -284,7 +303,8 @@
       'section[aria-labelledby="home-flight"]',
       'section[aria-labelledby="home-frame-controls"]',
       'section[aria-labelledby="home-flights"]',
-      ".home-facts"
+      ".home-facts",
+      ".home-stats__panel"
     ],
     "display": [
       ".page-header__freshness",
@@ -293,6 +313,7 @@
     "fleet": [
       "#fleet-section-state",
       ".health-row__summary",
+      "#fleet-section-battery",
       ".sys-card__head",
       "div.health-anomaly",
       "section.health-source-fault",
@@ -302,7 +323,8 @@
       ".page-header__freshness",
       ".history-cards",
       ".data-table-wrap",
-      "[data-filter-count]"
+      "[data-filter-count]",
+      ".filter-chip__count"
     ]
   };
 
@@ -327,7 +349,9 @@
   // or it (or a descendant) carries PENDING_ATTR, meaning an optimistic
   // control's server confirmation has not arrived yet and swapping
   // would visibly bounce it back under the user's hand. This file only
-  // reads that marker.
+  // reads that marker. A battery chart whose reading bubble is showing
+  // (battery-trend.js's BUBBLE_ATTR, set while a point is hovered) is
+  // skipped too, so the bubble never vanishes under the pointer.
   function swapNodes(fromDoc) {
     var active = document.activeElement;
     for (var s = 0; s < SWAP_SELECTORS.length; s++) {
@@ -345,6 +369,9 @@
         // Checked on the region itself and on its subtree.
         if ((existing.hasAttribute && existing.hasAttribute(PENDING_ATTR))
             || (existing.querySelector && existing.querySelector(PENDING_SELECTOR))) {
+          continue;
+        }
+        if (existing.querySelector && existing.querySelector(BUBBLE_SELECTOR)) {
           continue;
         }
         var replacement = document.importNode(fetchedNodes[i], true);
