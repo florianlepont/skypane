@@ -25,7 +25,7 @@ import datetime
 from companion import access, audit, firmware_frames, fleet_moves, layout, prefs, route_types
 from companion.console import flash as console_flash
 from companion.pages import co_managers_card, wifi_change_card as card
-from server import diag_codes, wake, wifi_setup_request, wifi_setup_result
+from server import diag_codes, hardware, wake, wifi_setup_request, wifi_setup_result
 from server.firmware import versions
 
 OWNER_DEVICE = route_types.OWNER_DEVICE
@@ -114,9 +114,30 @@ def _result_view(ctx, device, next_clock):
         reason=_reason_text(result.reason))
 
 
+# How long a frame's setup screen stays open after the check-in that hands it
+# the request: the frame's setup window plus the time to draw the screen.
+_SETUP_OPEN_S = 600 + 60
+
+
+def _landscape(device):
+    profile = hardware.REGISTRY.get(device.hardware_type)
+    return profile is not None and profile.width > profile.height
+
+
+def _until_clock(ctx, device):
+    handed = wifi_setup_request.handed_at(device.state_dir)
+    return "" if handed is None else _clock(_iso_of(handed + _SETUP_OPEN_S), ctx.now)
+
+
 def view_for(ctx, device, facts):
     """The `card.View` of `device`, from its page context `ctx` and its
     update `facts` (`firmware_frames.frame_update_for`)."""
+    return _base_view(ctx, device, facts)._replace(
+        landscape=_landscape(device),
+        page_path=co_managers_card.frame_settings_path(device.id))
+
+
+def _base_view(ctx, device, facts):
     next_clock = _next_clock(ctx)
     pending = wifi_setup_request.read(device.state_dir)
     if pending is not None:
@@ -131,7 +152,9 @@ def view_for(ctx, device, facts):
         return result
     handed = _after_handover(ctx, device)
     if handed is not None and handed[0] == card.STATE_SETUP:
-        return card.View(device.id, card.STATE_SETUP, next_clock)
+        return card.View(
+            device.id, card.STATE_SETUP, next_clock,
+            setup_until_clock=_until_clock(ctx, device))
     if versions.has_capability(facts.get("running_version"), wifi_setup_request.CAPABILITY):
         return card.View(
             device.id, card.STATE_READY, next_clock, back_clock=handed[1] if handed else "")

@@ -11,6 +11,8 @@ import time
 
 import pytest
 
+from companion import static_files
+
 import fleet_console_support as fx
 import update_settings_support as uss
 
@@ -60,10 +62,10 @@ def test_frame_settings_speaks_french(rig):
     assert "Changer de Wi-Fi" in body
     rig.post("owner", rig.path(ASK), {})
     _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
-    assert "Changement demandé" in body
-    assert "En attente" in body
+    assert "Changement de Wi-Fi" in body
+    assert "Le cadre dort, il se réveille bientôt." in body
+    assert "Demande envoyée" in body and "Réveil du cadre" in body
     assert "Annuler la demande" in body
-    assert "Suivez alors les instructions sur le cadre." in body
 
 
 @pytest.mark.parametrize("who", ["owner", "co", "admin"])
@@ -72,7 +74,7 @@ def test_everyone_who_can_reach_the_frame_can_ask_and_cancel(rig, who):
     assert (status, headers["Location"]) == (303, rig.path(PAGE) + SENT)
     assert _pending(rig) is not None
     _status, _headers, body = rig.get(who, rig.path(PAGE))
-    assert "Change requested" in body
+    assert "Changing Wi-Fi" in body and "wifi-progress--pending" in body
     assert 'action="%s"' % rig.path(CANCEL) in body
     status, headers, _body = rig.post(who, rig.path(CANCEL), {})
     assert (status, headers["Location"]) == (303, rig.path(PAGE))
@@ -221,7 +223,25 @@ def test_frame_settings_waits_for_a_frame_on_its_setup_screen(rig):
     rig.post("owner", rig.path(ASK), {})
     assert wifi_setup_request.take(rig.frame_dir, CAPABLE, now=time.time() - 60)
     _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
-    assert "En attente du cadre" in body and 'class="wifi-wait"' in body
+    assert "À vous\u00a0: scannez le code du cadre." in body
+    assert "wifi-progress--setup" in body and "jusqu’à " in body
+    assert "/static/wifi-setup-portrait-fr.png" in body
+
+
+def test_the_change_row_opens_a_confirmation_with_the_frame_screen(rig):
+    _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
+    assert 'href="#wifi-change-confirm"' in body and "data-modal-open" in body
+    assert 'id="wifi-change-confirm"' in body and "Changer de Wi-Fi\u00a0?" in body
+    assert "/static/wifi-setup-portrait-fr.png" in body
+    assert "Scannez-le avec votre téléphone." in body
+    assert 'action="%s"' % rig.path(ASK) in body
+
+@pytest.mark.parametrize("landscape", [True, False])
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_every_setup_screen_picture_is_served(landscape, lang):
+    route = static_files.wifi_setup_preview_route(landscape, lang)
+    with open(static_files.STATIC_ROUTES[route].path, "rb") as f:
+        assert f.read(4) == b"\x89PNG"
 
 
 def _refused(rig, reason=15):

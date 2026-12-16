@@ -3106,9 +3106,217 @@ a.row-action {
 }
 
 .group .wifi-change__cancel .row__main {
+  color: var(--color-status-error);
+}
+
+.wifi-change__cancel-icon {
+  flex: none;
+  width: 32px;
+}
+
+/* A Wi-Fi change under way: a head (chip, title, one line), the steps on a thin rail
+ * (ticked in green, the current one bold with a turning ring, the next ones grey),
+ * the picture of the frame's setup screen while it is open, and a bar. */
+.group .wifi-progress {
+  display: block;
+  padding: var(--space-md) var(--space-md) var(--space-14);
+}
+
+.wifi-progress__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.wifi-progress__head .row__detail {
+  white-space: normal;
+}
+
+.wifi-progress__steps {
+  position: relative;
+  list-style: none;
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+}
+
+.wifi-progress__steps::before {
+  content: "";
+  position: absolute;
+  top: 22px;
+  bottom: 22px;
+  left: 15px;
+  width: 2px;
+  background: color-mix(in srgb, var(--color-text) 9%, transparent);
+}
+
+.wifi-progress__steps:has(> li:only-child)::before {
+  display: none;
+}
+
+.wifi-progress__step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-14);
+  min-height: 40px;
+}
+
+.wifi-progress__dot {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
   justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-inline-start: 5px;
+  border-radius: 50%;
+  background: var(--color-dominant);
+}
+
+.wifi-progress__step--done .wifi-progress__dot {
+  background: var(--color-status-ok);
+  color: #FFFFFF;
+}
+
+.wifi-progress__step--now {
   font-weight: var(--weight-semibold);
-  text-align: center;
+}
+
+.wifi-progress__step--now .wifi-progress__dot {
+  border: 3px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+  border-top-color: var(--color-accent);
+  animation: skypane-spin var(--motion-spin) linear infinite;
+}
+
+.wifi-progress__step--later {
+  color: color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+
+.wifi-progress__step--later .wifi-progress__dot {
+  border: 2px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+}
+
+.wifi-progress__when {
+  margin-inline-start: auto;
+  padding: 2px var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--color-secondary);
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-medium);
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  white-space: nowrap;
+}
+
+.wifi-progress__bar {
+  height: 4px;
+  margin-top: var(--space-sm);
+  border-radius: 2px;
+  background: var(--color-secondary);
+  overflow: hidden;
+}
+
+.wifi-progress__bar > i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+
+.wifi-progress--setup .wifi-progress__bar > i {
+  width: 70%;
+}
+
+.wifi-progress .wifi-preview {
+  margin: var(--space-xs) 0 var(--space-xs) 42px;
+}
+
+.wifi-progress .wifi-preview--landscape {
+  width: 170px;
+}
+
+.wifi-progress .wifi-preview--portrait {
+  width: 120px;
+}
+
+/* The picture of a frame's setup screen, in a dark bezel. */
+.wifi-preview {
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--color-frame-bezel);
+  box-shadow: 0 6px 18px var(--color-shadow-strong);
+}
+
+.wifi-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+}
+
+/* The confirmation before a change: the picture centred, when it will show, three
+ * numbered steps and a short note. */
+.wifi-confirm__body .wifi-preview,
+.modal .wifi-preview {
+  margin: 0 auto;
+}
+
+.modal .wifi-preview--landscape {
+  width: min(280px, 100%);
+}
+
+.modal .wifi-preview--portrait {
+  width: 180px;
+}
+
+.wifi-confirm__when {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-10) 0 var(--space-md);
+}
+
+.wifi-confirm__when > span {
+  padding: 4px var(--space-10);
+  border-radius: var(--radius-pill);
+  background: var(--color-secondary);
+  font-size: var(--font-caption-size);
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.wifi-confirm__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wifi-confirm__steps > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  padding: 6px 0;
+  line-height: 1.35;
+}
+
+.wifi-confirm__num {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-semibold);
+}
+
+.wifi-confirm__note {
+  margin: var(--space-sm) 0 0 36px;
+  font-size: var(--font-caption-size);
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
 }
 
 /* A refused network: its title in the error colour. */

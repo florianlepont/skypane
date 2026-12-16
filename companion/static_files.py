@@ -106,6 +106,19 @@ PROMOTE_LABEL_SCRIPT_ROUTE = "/static/promote-label.js"
 # links them), so they are public like every other static asset.
 FAVICON_ROUTE = "/static/favicon.svg"
 APPLE_TOUCH_ICON_ROUTE = "/static/apple-touch-icon.png"
+# Pictures of a frame's Wi-Fi setup screen, by orientation and language
+# (scripts/render_wifi_setup_previews.py), and their CSS size keyed by
+# "landscape".
+_WIFI_SETUP_PREVIEW_LANGS = ("en", "fr")
+WIFI_SETUP_PREVIEW_CSS_SIZE = {True: (280, 168), False: (180, 240)}
+
+
+def wifi_setup_preview_route(landscape, lang):
+    """The address of the setup screen picture for a frame of that shape, in
+    `lang` (English for a language without its own picture)."""
+    return "/static/wifi-setup-%s-%s.png" % (
+        "landscape" if landscape else "portrait",
+        lang if lang in _WIFI_SETUP_PREVIEW_LANGS else "en")
 
 _STYLE_CSS_PATH = os.path.join(STATIC_DIR, "style.css")
 _CSS_PATHS = frozenset(
@@ -288,6 +301,10 @@ STATIC_ROUTES = {
         _PROMOTE_LABEL_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     FAVICON_ROUTE: StaticAsset(_FAVICON_PATH, "image/svg+xml", _PUBLIC_NO_CACHE),
     APPLE_TOUCH_ICON_ROUTE: StaticAsset(_APPLE_TOUCH_ICON_PATH, "image/png", _PUBLIC_NO_CACHE),
+    **{wifi_setup_preview_route(landscape, lang): StaticAsset(
+        os.path.join(STATIC_DIR, wifi_setup_preview_route(landscape, lang).rsplit("/", 1)[1]),
+        "image/png", _PUBLIC_NO_CACHE)
+       for landscape in (True, False) for lang in _WIFI_SETUP_PREVIEW_LANGS},
 }
 
 
