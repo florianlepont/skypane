@@ -199,7 +199,7 @@ def test_23_06_the_picture_fades_only_when_the_picture_changed(
         tmp_path, css_text, freshness_js):
     """the refreshed picture fades through a named keyframes block spending
     var(--motion-fast) with no bare literal, the class is applied only after freshness.js
-    compares the image's own src (a fade on every swap would flash the page every 45s for no
+    compares the image's own src (a fade on every swap would flash the page every 30s for no
     information), and the server renders it never"""
     assert "skypane-fade-in" in keyframes(css_text), (
         "expected a named fade-in keyframes block for the refreshed picture")

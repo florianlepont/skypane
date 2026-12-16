@@ -79,6 +79,8 @@ from companion.ui.base import (
 from companion.ui.nav import (
     PULL_HINT_ATTR,
     PULL_HINT_TEXT,
+    REFRESH_COUNTER_AGO_ATTR,
+    REFRESH_COUNTER_AGO_TEXT,
     SHEET_GRAB_ATTR,
     SHEET_GRAB_TEXT,
     PULL_RELEASE_ATTR,
@@ -261,6 +263,8 @@ def _body_attrs_html(active, tab_bar_html, refresh_token):
         PULL_HINT_ATTR, escape_html(i18n.t(PULL_HINT_TEXT)),
         PULL_RELEASE_ATTR, escape_html(i18n.t(PULL_RELEASE_TEXT)))
     body_class_attr += ' %s="%s"' % (SHEET_GRAB_ATTR, escape_html(i18n.t(SHEET_GRAB_TEXT)))
+    body_class_attr += ' %s="%s"' % (
+        REFRESH_COUNTER_AGO_ATTR, escape_html(i18n.t(REFRESH_COUNTER_AGO_TEXT)))
     # The page key selecting this document's swap-region list. Lives on
     # <body> because it, like the other attributes here, sits beside
     # elements that are themselves swap targets, and <body> is the one

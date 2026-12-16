@@ -12,12 +12,12 @@ from skypane_default_frame import frame_dir
 
 import companion.test_view_pages_helpers as vp
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, _login
-from server import history_db
+from server import device_config, history_db, wake
 
 pytestmark = pytest.mark.browser
 
 # Two ticks of companion/static/freshness.js's AUTO_REFRESH_INTERVAL_MS, plus margin.
-_TICK_MS = 46000
+_TICK_MS = 31000
 
 
 @pytest.fixture
@@ -113,5 +113,37 @@ def test_flights_chip_counts_follow_a_new_pass(new_context, server):
         _two_ticks(page)
         after = [int(text) for text in counts.all_inner_texts()]
         assert after[0] == before[0] + 1 and after[1] == before[1] + 1, (before, after)
+    finally:
+        context.close()
+
+
+def test_home_asks_for_the_next_picture_when_the_ring_completes(new_context, make_app_server):
+    """once the ring around the picture reaches its end (the frame's check-in), Home asks the
+    server for the page a few seconds later instead of waiting for the next 30 s tick"""
+    def seed(state_dir):
+        directory = frame_dir(state_dir)
+        vp.seed_home_tile_variety(directory)
+        cycle_s = wake.effective_wake_interval_s(device_config.load_device_config(directory))
+        # The last check-in a whole cycle ago but for 8 s: the ring ends 8 s after the seed.
+        checked_in = (datetime.datetime.now(datetime.timezone.utc)
+                      - datetime.timedelta(seconds=cycle_s - 8))
+        with history_db.open_db(directory) as conn:
+            history_db.record_device_health(
+                conn, checked_in.isoformat(timespec="seconds"), battery_mv=3800)
+    server = make_app_server(seed=seed, fake_providers=True)
+    context, page = _open(new_context, server, "/")
+    try:
+        ring = page.locator("[data-cycle-ring]")
+        ends = datetime.datetime.fromisoformat(ring.get_attribute("data-ring-next"))
+        wait_ms = int((ends - datetime.datetime.now(datetime.timezone.utc)).total_seconds() * 1000)
+        assert 0 < wait_ms < 15000, wait_ms
+        home = page.url
+        asked = []
+        page.on("request", lambda r: asked.append(r.url) if r.url == home else None)
+        page.clock.run_for(wait_ms + 1500)
+        assert asked == [], "nothing is asked before the ring ends and its few seconds pass"
+        page.clock.run_for(6000)
+        page.wait_for_load_state("networkidle")
+        assert len(asked) == 1, asked
     finally:
         context.close()

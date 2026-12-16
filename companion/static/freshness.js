@@ -11,10 +11,10 @@
 (function () {
   "use strict";
 
-  // 45s: below server/poll_loop.py's 30s POLL_INTERVAL_S would be
-  // guaranteed-redundant; well inside a quarter of health_page.py's
-  // 180s STALE_PIPELINE_WARN_S so a newly-warn pipeline is caught fast.
-  var AUTO_REFRESH_INTERVAL_MS = 45000;
+  // 30s: server/poll_loop.py's own POLL_INTERVAL_S, so each poll cycle
+  // is seen once (below it a tick would be guaranteed-redundant); a sixth
+  // of health_page.py's 180s STALE_PIPELINE_WARN_S.
+  var AUTO_REFRESH_INTERVAL_MS = 30000;
 
   // Retry ladder for a non-OK response or network failure: starts at
   // the normal cadence and doubles to a ten-minute ceiling, so a
@@ -49,10 +49,10 @@
   var TOKEN_ATTR = "data-refresh-token";
   var TOKEN_RE = /^[0-9a-f]{16,64}$/;
 
-  // Roughly every five minutes (45s * 7), a tick sends no If-None-Match
-  // at all, forcing a full render - bounding whatever input the
-  // server's own token might still miss.
-  var FORCED_REFRESH_EVERY_N_TICKS = 7;
+  // Every five minutes (30s * 10), a tick sends no If-None-Match at all,
+  // forcing a full render - bounding whatever input the server's own
+  // token might still miss.
+  var FORCED_REFRESH_EVERY_N_TICKS = 10;
 
   // Marks a region holding an optimistic control whose server
   // confirmation has not arrived yet (layout.py's REFRESH_PENDING_ATTR);
@@ -519,6 +519,7 @@
     }
     inFlight = true;
     revealPill();
+    paintCounter();
 
     // Every tick counts toward the forced-refresh wrap, whether or not
     // it ends up sending a token: a tick with no valid token yet (a
@@ -614,6 +615,81 @@
     });
   }
 
+  // The sidebar's refresh counter (companion/ui/nav.py's
+  // refresh_counter_html(), desktop sidebar only): "Updated 12 s ago" and
+  // a ring that fills until the next tick. Shipped hidden, so a page this
+  // script does not drive never shows it. Its "ago" wording is on <body>,
+  // "#" standing for the age (the mark relative-time.js's wordings use);
+  // while a check runs it shows the refresh pill's own wording, and the
+  // reconnecting state's while the retry ladder runs.
+  var COUNTER_AGO_ATTR = "data-refresh-ago-text";
+  var COUNTER_RECONNECTING_ATTR = "data-refresh-reconnecting-text";
+  var COUNTER_SELECTOR = "[data-refresh-counter]";
+  var COUNTER_TEXT_SELECTOR = "[data-refresh-counter-text]";
+  var COUNTER_ARC_SELECTOR = "[data-refresh-counter-arc]";
+  var counterEl = document.querySelector(COUNTER_SELECTOR);
+  // Client clock of the last answered check (a 200 or a 304), which is
+  // what the counter's age measures; loadedAtMs is the server's clock.
+  var lastCheckedMs = Date.now();
+  var counterHandle = null;
+
+  function counterAge(ms) {
+    var seconds = Math.max(0, Math.floor(ms / 1000));
+    return seconds < 60 ? seconds + " s" : Math.floor(seconds / 60) + " min";
+  }
+
+  function paintCounter() {
+    if (!counterEl) {
+      return;
+    }
+    var textEl = counterEl.querySelector(COUNTER_TEXT_SELECTOR);
+    var arc = counterEl.querySelector(COUNTER_ARC_SELECTOR);
+    var elapsed = Date.now() - lastCheckedMs;
+    if (textEl) {
+      while (textEl.firstChild) {
+        textEl.removeChild(textEl.firstChild);
+      }
+      var pill = document.querySelector("[data-refresh-pill]");
+      if (inFlight) {
+        textEl.appendChild(document.createTextNode(
+          pill ? pill.textContent.replace(/^\s+|\s+$/g, "") : ""));
+      } else if (currentState === "reconnecting") {
+        textEl.appendChild(document.createTextNode(
+          document.body.getAttribute(COUNTER_RECONNECTING_ATTR) || RECONNECTING_TEXT));
+      } else {
+        var parts = (document.body.getAttribute(COUNTER_AGO_ATTR) || "#").split("#");
+        var age = document.createElement("b");
+        age.appendChild(document.createTextNode(counterAge(elapsed)));
+        textEl.appendChild(document.createTextNode(parts[0]));
+        textEl.appendChild(age);
+        textEl.appendChild(document.createTextNode(parts.slice(1).join("#")));
+      }
+    }
+    if (arc) {
+      // pathLength="100" on the arc: the dash offset is the share left.
+      var share = Math.min(1, elapsed / AUTO_REFRESH_INTERVAL_MS);
+      arc.setAttribute("stroke-dashoffset", String(Math.round(100 - share * 100)));
+    }
+  }
+
+  function startCounter() {
+    if (!counterEl || counterHandle !== null) {
+      return;
+    }
+    counterEl.hidden = false;
+    paintCounter();
+    counterHandle = window.setInterval(paintCounter, 1000);
+  }
+
+  function stopCounter() {
+    if (counterHandle !== null) {
+      window.clearInterval(counterHandle);
+      counterHandle = null;
+    }
+  }
+
+  document.addEventListener(DONE_EVENT, paintCounter);
+
   // Single interval handle. Starting is a no-op when a handle already
   // exists, so repeated visibility toggles never stack two intervals.
   var intervalHandle = null;
@@ -655,6 +731,7 @@
   }
 
   function succeed() {
+    lastCheckedMs = Date.now();
     retryDelayMs = 0;
     cancelRetry();
     clearState();
@@ -686,6 +763,7 @@
     }
     intervalHandle = window.setInterval(tick, AUTO_REFRESH_INTERVAL_MS);
     syncLiveDot();
+    startCounter();
   }
 
   function stopLoop() {
@@ -695,6 +773,7 @@
     window.clearInterval(intervalHandle);
     intervalHandle = null;
     syncLiveDot();
+    stopCounter();
   }
 
   document.addEventListener(REQUEST_EVENT, function (evt) {
@@ -707,6 +786,24 @@
     // returns the page itself.
     ticksSinceForcedRefresh = FORCED_REFRESH_EVERY_N_TICKS;
     doRefresh();
+  });
+
+  // relative-time.js's event when Home's ring around the picture reaches
+  // the frame's check-in: the server prepares the frame's next picture
+  // then, so the page is asked for a few seconds later and once more a
+  // little after, for a frame that checks in late, rather than at the next
+  // regular tick.
+  var CYCLE_END_EVENT = "skypane-cycle-ended";
+  var CYCLE_REFRESH_DELAYS_MS = [6000, 20000];
+
+  document.addEventListener(CYCLE_END_EVENT, function () {
+    for (var d = 0; d < CYCLE_REFRESH_DELAYS_MS.length; d++) {
+      window.setTimeout(function () {
+        if (!document.hidden && !unsavedEdits()) {
+          doRefresh();
+        }
+      }, CYCLE_REFRESH_DELAYS_MS[d]);
+    }
   });
 
   document.addEventListener("visibilitychange", function () {

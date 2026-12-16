@@ -383,6 +383,33 @@ def _personal_sidebar_parts(active, console_link=True):
     return links + [_group_html([part for part in bottom if part])]
 
 
+# The desktop sidebar's refresh counter: freshness.js reveals it on the
+# pages it refreshes and writes its age every second. "#" stands for the
+# age ("12 s"), which the script renders bold.
+REFRESH_COUNTER_AGO_TEXT = i18n.msg("common.refreshed_ago", "Updated # ago")
+REFRESH_COUNTER_ATTR = "data-refresh-counter"
+# On <body>, beside freshness.js's other wordings, so the sidebar itself
+# carries no text the script has not written.
+REFRESH_COUNTER_AGO_ATTR = "data-refresh-ago-text"
+
+
+def refresh_counter_html():
+    """The hidden refresh counter: a ring that fills until the next check and
+    its one line of text, empty until freshness.js writes it from <body>'s
+    wordings (REFRESH_COUNTER_AGO_ATTR, the reconnecting one) and the
+    refresh pill's own "Updating…"."""
+    ring = (
+        '<svg class="refresh-counter__ring" width="12" height="12" viewBox="0 0 12 12" '
+        'aria-hidden="true" focusable="false">'
+        '<circle class="refresh-counter__track" cx="6" cy="6" r="5"/>'
+        '<circle class="refresh-counter__arc" data-refresh-counter-arc cx="6" cy="6" r="5" '
+        'pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" '
+        'transform="rotate(-90 6 6)"/></svg>')
+    return (
+        '<p class="refresh-counter" %s hidden>%s<span data-refresh-counter-text></span></p>'
+    ) % (REFRESH_COUNTER_ATTR, ring)
+
+
 def sidebar_nav(active, health_alert=None, device_config=None, console_link=True):
     """The vertical Primary-navigation landmark shown by page_shell()'s
     dashboard sidebar column at desktop width. Its content follows the
@@ -397,13 +424,18 @@ def sidebar_nav(active, health_alert=None, device_config=None, console_link=True
 
     `device_config` remains accepted because page_shell() provides one shared
     rendering context to both navigation variants.
+
+    The refresh counter sits just above the sidebar's foot line: before the
+    Console's last group, after the personal navigation (whose foot is the
+    Sign out block that follows it).
     """
-    parts = []
     if current_space(active) == CONSOLE_SPACE:
-        parts += _console_sidebar_parts(active, health_alert)
-    else:
-        parts += _personal_sidebar_parts(active, console_link)
-    return _nav_landmark_html(parts)
+        parts = _console_sidebar_parts(active, health_alert)
+        if len(parts) > 1:
+            parts = parts[:-1] + [refresh_counter_html()] + parts[-1:]
+        return _nav_landmark_html(parts)
+    return (_nav_landmark_html(_personal_sidebar_parts(active, console_link))
+            + refresh_counter_html())
 
 
 # The bottom tab bar's "More" cell label. Sentence case, and not the

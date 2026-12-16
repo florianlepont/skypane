@@ -213,6 +213,9 @@
   --motion-picture: 480ms;
   --motion-unlock: 560ms;
   --motion-count: 600ms;
+  /* The sidebar refresh counter's ring moves once a second, so each step
+   * glides for that second and the ring fills without stepping. */
+  --motion-counter-step: 1s;
   --motion-slow: 2s;
   --motion-toast-dwell: 6s;
   --motion-toast-dwell-long: 12s;
@@ -3942,6 +3945,46 @@ a.airline-card {
     gap: var(--space-sm);
     padding-top: var(--space-md);
     border-top: 1px solid var(--color-border);
+  }
+
+  /* The refresh counter (freshness.js reveals it): one small muted line just
+   * above the foot line, its ring filling until the next check. Shown, it takes
+   * the foot's auto margin and cancels most of the column gap below it. */
+  .refresh-counter:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: auto 0 calc(var(--space-sm) - var(--space-lg)) var(--space-xs);
+    font-size: 11.5px;
+    font-weight: var(--weight-regular);
+    line-height: 1;
+    color: color-mix(in srgb, var(--color-text) 55%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .refresh-counter b {
+    font-weight: var(--weight-semibold);
+    color: color-mix(in srgb, var(--color-text) 80%, transparent);
+  }
+
+  .refresh-counter__ring {
+    flex: none;
+    fill: none;
+    stroke-width: 2;
+  }
+
+  .refresh-counter__track {
+    stroke: var(--color-border);
+  }
+
+  .refresh-counter__arc {
+    stroke: var(--color-status-ok);
+    stroke-linecap: round;
+    transition: stroke-dashoffset var(--motion-counter-step) linear;
+  }
+
+  .refresh-counter:not([hidden]) + .sidebar-footer {
+    margin-top: 0;
   }
 
   /* The app bar holds only the frame button here, laid over the top right of
