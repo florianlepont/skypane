@@ -153,7 +153,7 @@ static esp_err_t draw_without_spacing(const uint8_t *buf)
  * together. Someone is waiting in front of the frame for this screen, so
  * it skips the refresh spacing. The sentinel hash makes the first healthy poll redraw the
  * real picture. */
-static bool draw_screen(const char *suffix, const char *pass)
+static bool draw_screen(const char *suffix, const char *pass, bool first)
 {
     uint8_t *buf = heap_caps_malloc(FP_FAULT_SCREEN_BYTES,
                                     MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -167,6 +167,7 @@ static bool draw_screen(const char *suffix, const char *pass)
          * site, not only until the refusal is reported. */
         .failed = fp_diag_wifi_refused_pending() || fp_setup_prefs_refused(),
         .window = fp_setup_prefs_window(),
+        .first = first,
     };
     bool ok = fp_setup_screen_render(buf, &screen, suffix, pass, fp_wake_feed);
     esp_err_t err = ok ? draw_without_spacing(buf) : ESP_ERR_INVALID_ARG;
@@ -767,13 +768,16 @@ fp_setup_result_t fp_wifi_setup_run(uint32_t window_s)
     char suffix[5] = "";
     char pass[9] = "";
     fp_setup_result_t res = FP_SETUP_NOT_SHOWN;
-    if (make_secrets(suffix, pass) && draw_screen(suffix, pass)) {
+    /* Known before the screen is drawn: a first setup is titled for it. */
+    char url[FP_WIZARD_URL_CAP] = "";
+    bool first = first_setup(url, sizeof(url));
+    if (make_secrets(suffix, pass) && draw_screen(suffix, pass, first)) {
         session_t *ses = heap_caps_calloc(1, sizeof(*ses),
                                           MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
         res = FP_SETUP_FAILED;
         if (ses) {
-            ses->wizard = first_setup(ses->continue_url,
-                                      sizeof(ses->continue_url));
+            ses->wizard = first;
+            memcpy(ses->continue_url, url, sizeof(url));
             res = run_ap(ses, suffix, pass, window_s);
             wipe(ses, sizeof(*ses));
             heap_caps_free(ses);
@@ -783,6 +787,7 @@ fp_setup_result_t fp_wifi_setup_run(uint32_t window_s)
         }
     }
     wipe(pass, sizeof(pass));
+    wipe(url, sizeof(url));
     ESP_LOGI(TAG, "setup end result=%s", fp_setup_result_token(res));
     return res;
 }

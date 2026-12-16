@@ -164,7 +164,7 @@ def _setup_screen(part, lang):
             size, part, lang or setup_screen.DEFAULT_LANG),
         "preview_canvas_fn": lambda size: setup_screen.build_setup(
             size, lang=lang or setup_screen.DEFAULT_LANG, failed=part in ("band", "retry"),
-            ssid_suffix="A1B2", passphrase="KXR7M2QP"),
+            ssid_suffix="A1B2", passphrase="KXR7M2QP", first=part == "first"),
         "header_path": os.path.join(HERE, "..", "main", "setup_%s_mask.h" % (name,)),
         "include_guard": "FP_SETUP_%s_MASK_HEADER_H" % (upper,),
         "macro_prefix": "FP_SETUP_%s_MASK_" % (upper,),
