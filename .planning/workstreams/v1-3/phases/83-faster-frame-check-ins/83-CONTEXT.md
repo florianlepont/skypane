@@ -38,7 +38,7 @@ waking during quiet hours, a shorter normal interval, battery measurements
 | Battery empty | 1 h | 1 h (D-08) |
 | Server unreachable (firmware backoff) | 5 min doubling to 6 h | capped at 1 h, fw-v1.2.9 (D-10) |
 | After a firmware install, short key press | immediate | unchanged |
-| Page auto-refresh | 45 s | 10 s while the reactive window is armed or open, else 45 s (D-04) |
+| Page auto-refresh | 30 s (PR 1103) | 10 s while the reactive window is armed or open, else 30 s (D-04) |
 | Late / missing alerts | 3 / 12 missed wakes | unchanged |
 
 ### Reactive window
