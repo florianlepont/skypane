@@ -103,7 +103,7 @@ if _SCRIPT_DIR not in sys.path:
 from server import (
     device_config, device_dirs, diag_report, fleet_db, fleet_ops, frame_window, hardware,
     history_db, image_container, result_band, state_store, update_result, update_settings,
-    wifi_setup_request, wifi_setup_result,
+    wifi_setup_request, wifi_setup_result, wizard_fast,
 )
 from server.firmware import offer_policy, versions
 from server.firmware import registry as firmware_registry
@@ -990,13 +990,16 @@ def _calibration_panel(directory, profile):
     return image
 
 
-def _pending_panel(state_dir, row, profile, now, battery_mv, fw_version):
+def _pending_panel(state_dir, row, profile, now, battery_mv, fw_version, new_network=False):
     """(panel bytes, sleep_s) for a pending or retired frame, or None when
     the row was claimed or removed since it was read. A pending frame whose
     calibration record is active is served the calibration screen (its first
     fetch starts the 30 minutes) with a sleep of at most 60 s; a retired frame
     never is. Otherwise a live, unexpired code is never re-issued, so the
-    image hash is stable until it expires.
+    image hash is stable until it expires. A frame prepared for the
+    getting-started wizard that checks in over a network just entered on its
+    setup page (`new_network`) starts its fast check-ins
+    (`server.wizard_fast`).
     """
     directory = fleet_ops.pairing_dir(state_dir, row["id"])
     conn = fleet_db.connect(state_dir, create=False)
@@ -1015,9 +1018,30 @@ def _pending_panel(state_dir, row, profile, now, battery_mv, fw_version):
                 return _calibration_panel(directory, profile), \
                     byos_calibration.capped_sleep_s(pairing_code.PENDING_SLEEP_S, state.mode)
             return _pairing_panel(conn, directory, current, profile, state.margins, now), \
-                pairing_code.PENDING_SLEEP_S
+                _pending_sleep_s(directory, current, new_network, now)
     finally:
         conn.close()
+
+
+def _pending_sleep_s(directory, current, new_network, now):
+    """The pairing screen's sleep_s, shortened during a wizard frame's fast
+    check-ins. Never raises: a window start that cannot be written costs
+    only the fast check-ins."""
+    if not current["for_wizard"]:
+        return pairing_code.PENDING_SLEEP_S
+    if new_network:
+        try:
+            wizard_fast.note_new_network(directory, now)
+        except OSError:
+            pass
+    return wizard_fast.pending_sleep_s(directory, pairing_code.PENDING_SLEEP_S, now)
+
+
+def _joined_new_network(headers):
+    """True when this check-in's X-Diag says it came over a network just
+    entered on the frame's setup page."""
+    report = diag_report.parse_diag(headers.get("X-Diag"))
+    return report is not None and report.columns.get("diag_wifi_new") == 1
 
 
 def _pending_response(args, headers, row):
@@ -1029,7 +1053,8 @@ def _pending_response(args, headers, row):
         panel = _pending_panel(
             args.state_dir, row, profile, int(time.time()),
             parse_battery_mv(headers.get("X-Battery-Mv")),
-            parse_fw_version_header(headers.get("X-Fw-Version")))
+            parse_fw_version_header(headers.get("X-Fw-Version")),
+            _joined_new_network(headers))
     except (hardware.UnknownHardwareType, TypeError, ValueError,
             fleet_db.FleetDbError, sqlite3.Error, OSError):
         return 503, {"detail": "device state unavailable"}
@@ -1061,8 +1086,10 @@ def _pending_response(args, headers, row):
 def _composed_sleep_s(ctx, default_s, battery_mv, mode):
     """sleep_s for a registered frame's display answer. It composes, in
     order: the saved wake_interval_s (falling back to the --sleep default;
-    the check-interval experiment's value while it is active), capped at 60 s
-    while the calibration record is active, then the flat off-state cadence
+    the check-interval experiment's value while it is active), shortened
+    during the getting-started wizard's fast check-ins
+    (`server.wizard_fast`), capped at 60 s while the calibration record is
+    active, then the flat off-state cadence
     while display_enabled is false, the flat parked cadence while
     poll_cycle's battery-empty hold is active (unless this poll's own
     battery_mv already reports recovery), and the quiet-hours extension.
@@ -1071,7 +1098,9 @@ def _composed_sleep_s(ctx, default_s, battery_mv, mode):
     docstring above; do not reorder.
     """
     base_s = byos_calibration.capped_sleep_s(
-        base_sleep_s(ctx.state_dir, default_s, battery_mv), mode)
+        wizard_fast.claimed_sleep_s(
+            ctx.state_dir, base_sleep_s(ctx.state_dir, default_s, battery_mv)),
+        mode)
     return quiet_hours_sleep_s(
         battery_critical_sleep_s(
             display_off_sleep_s(base_s, ctx.state_dir),

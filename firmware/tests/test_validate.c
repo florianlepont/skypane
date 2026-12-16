@@ -101,6 +101,11 @@ static void sleep_s_parse_cases(void)
     assert(fp_sleep_s_parse(1.0, &out) == true);
     assert(out == 1u);
 
+    /* The getting-started wizard's fast check-ins (server/wizard_fast.py). */
+    out = 999;
+    assert(fp_sleep_s_parse(15.0, &out) == true);
+    assert(out == 15u);
+
     out = 999;
     assert(fp_sleep_s_parse(86400.0, &out) == true);
     assert(out == 86400u);
