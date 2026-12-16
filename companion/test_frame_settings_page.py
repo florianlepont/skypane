@@ -9,7 +9,7 @@ import re
 import pytest
 
 import update_settings_support as uss
-from companion.pages import frame_data_page, frame_settings_page
+from companion.pages import frame_data_page, frame_settings_page, home_page
 from companion_markup import parse_html
 from server import device_dirs, fleet_db, frame_calibration, frame_window, hardware
 
@@ -229,10 +229,21 @@ def test_the_name_of_an_unnamed_frame_reads_like_account(rig):
     assert rig.device_id not in _row(tree, "Name").text()
 
 
-def test_home_carries_no_way_to_the_settings_or_the_dialogs(rig):
-    status, _headers, body = rig.get("owner", rig.path("/"))
+@pytest.mark.parametrize("who", ["owner", "co", "admin"])
+@pytest.mark.parametrize("lang, label", [("en", "Settings"), ("fr", "Réglages")])
+def test_home_opens_the_settings_from_the_first_pill_but_carries_no_dialog(
+        rig, who, lang, label):
+    status, _headers, body = rig.get(who, rig.path("/"), lang=lang)
     assert status == 200
-    assert "frame-settings" not in body
+    pills = parse_html(body).select(".home-pills__row > *")
+    assert "home-pill--switch" in pills[1].attrs["class"]
+    settings = pills[0]
+    assert settings.tag == "a"
+    assert settings.attrs["href"] == rig.path("/frame-settings")
+    assert settings.text().strip() == label
+    assert [a.attrs["href"] for a in parse_html(body).select("a")
+            if "frame-settings" in a.attrs.get("href", "")] == [rig.path("/frame-settings")]
+    assert home_page.FRAME_SETTINGS_PATH == frame_settings_page.FRAME_SETTINGS_ROUTE
     assert not [
         d for d in parse_html(body).select("dialog")
         if d.attrs["id"].startswith(("dlg-rename-", "dlg-access-", "dlg-leave-", "dlg-remove-frame-"))]
