@@ -132,6 +132,9 @@ def test_saving_quiet_hours_on_home_opens_the_quiet_panel(new_context, make_app_
         assert page.locator(".toast-region--flash .toast").count() == 0
         panel.get_by_role("link", name="Compris").click()
         panel.wait_for(state="hidden")
-        assert "flash=" not in page.url
+        # The address loses its flash through history.replaceState, which can land a
+        # moment after the panel is hidden on a loaded runner: wait for it rather than
+        # reading the address once.
+        page.wait_for_url(lambda url: "flash=" not in url, timeout=5000)
     finally:
         context.close()
