@@ -2,7 +2,7 @@
 phase: 83-faster-frame-check-ins
 status: passed
 verified: 2026-12-16T12:30:00Z
-score: 5/6 success criteria hold in production; criterion 5 holds in code and host tests, its release (fw-v1.2.9) is owner-gated
+score: 6/6 success criteria hold (criterion 5 in code and host tests; it reaches the frames with fw-v1.2.9); owner closed the phase on 2026-12-16
 behavior_unverified: 0
 gaps: []
 deferred:
@@ -14,7 +14,7 @@ human_verification: []
 
 **Phase Goal:** A frame reacts fast while someone is looking at it, and says plainly when it is slow on purpose.
 **Verified:** 2026-12-16
-**Status:** passed, with the firmware release deferred to fw-v1.2.9.
+**Status:** passed. The owner asked for the phase to be closed on 2026-12-16; the backoff cap reaches the frames with the next firmware release, fw-v1.2.9 (Phase 77 frame pages).
 
 ## Plans
 
@@ -24,7 +24,7 @@ human_verification: []
 | 83-02 arming | complete | PR 1109 (merged 16 Dec), deployed 13:03 Paris |
 | 83-03 10 s page refresh | complete | PR 1109 |
 | 83-04 info panels | complete | PR 1109 |
-| 83-05 backoff cap 1 h | partial (release owner-gated) | PR 1106 (code + host tests) |
+| 83-05 backoff cap 1 h | complete (ships in fw-v1.2.9) | PR 1106 (code + host tests) |
 | 83-06 docs, deploy, EE04 check | complete | this PR |
 
 ## Success criteria

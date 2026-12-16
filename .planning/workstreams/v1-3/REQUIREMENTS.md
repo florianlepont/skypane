@@ -100,7 +100,7 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [x] **CHK-02**: The getting-started wizard's fast check-ins use the same 15 s for 10 minutes, restarted at each completed step.
 - [x] **CHK-03**: A frame with its display off checks in every 15 minutes; the personal app explains display off, quiet hours (wake it with a key on its back) and battery low or empty in short info panels, in English and French.
 - [x] **CHK-04**: Pages refresh every 10 s while a frame's reactive window is armed or open, then every 30 s (the interval PR 1103 set).
-- [ ] **CHK-05**: The firmware caps its failure backoff at 1 hour (fw-v1.2.9), and the cadence rules and their battery cost are documented.
+- [x] **CHK-05**: The firmware caps its failure backoff at 1 hour (fw-v1.2.9), and the cadence rules and their battery cost are documented.
 
 ### Beta telemetry and tester feedback (owner request of 2026-12-16)
 
@@ -206,7 +206,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CHK-02 | Phase 83 | Complete |
 | CHK-03 | Phase 83 | Complete |
 | CHK-04 | Phase 83 | Complete |
-| CHK-05 | Phase 83 | Code complete, fw-v1.2.9 release pending |
+| CHK-05 | Phase 83 | Complete (reaches frames with fw-v1.2.9) |
 | TEL-01 | Phase 84 | Pending |
 | TEL-02 | Phase 84 | Pending |
 | TEL-03 | Phase 84 | Pending |

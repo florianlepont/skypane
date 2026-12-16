@@ -1,7 +1,7 @@
 ---
 phase: 83-faster-frame-check-ins
 plan: 05
-status: partial
+status: complete
 requirements: [CHK-05]
 completed: 2026-12-16
 ---
@@ -27,3 +27,9 @@ completed: 2026-12-16
   first-setup pages (PR 1098, merged). Tag, sign and publish from the
   owner's Mac, then a deploy run to import it, then offer to the EE04 first.
   Waits for the owner's go.
+
+## Closure (2026-12-16)
+
+The owner closed Phase 83 on 2026-12-16. The code is on main; the release
+itself is not a Phase 83 step any more: the cap reaches the frames with the
+next firmware release, fw-v1.2.9, together with the Phase 77 frame pages.
