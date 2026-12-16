@@ -38,6 +38,8 @@ KNOBS = (
     "mgmt_users_body",     # raw body for POST /api/v2/users
     "mgmt_ticket_status",  # HTTP status for POST /api/v2/tickets/password-change
     "mgmt_ticket_body",    # raw body for POST /api/v2/tickets/password-change
+    "mgmt_delete_status",  # HTTP status for DELETE /api/v2/users/<id>
+    "mgmt_delete_body",    # raw body for DELETE /api/v2/users/<id>
     "mgmt_delay_s",        # sleep before answering any Management call
 )
 
@@ -336,6 +338,28 @@ class _Management:
             return self._ticket(body)
         return 404, "not found"
 
+    def delete(self, path, bearer):
+        """Return (status, body_text) for DELETE /api/v2/users/<id>: 204 for
+        a known user (then forgotten), 404 for an unknown one."""
+        self._pause()
+        self.requests.append((path, None, bearer))
+        if bearer != "Bearer " + MGMT_TOKEN:
+            return 401, json.dumps({"error": "Unauthorized"})
+        if "delete:users" not in self.scopes:
+            return 403, json.dumps({"error": "Forbidden"})
+        status = self.fake.knob("mgmt_delete_status")
+        if status:
+            return status, self.fake.knob("mgmt_delete_body", "{}")
+        prefix = "/api/v2/users/"
+        if not path.startswith(prefix):
+            return 404, "not found"
+        user_id = urllib.parse.unquote(path[len(prefix):])
+        for email, known in list(self.users.items()):
+            if known == user_id:
+                del self.users[email]
+                return 204, ""
+        return 404, json.dumps({"error": "The user does not exist."})
+
     def _create_user(self, body):
         if "create:users" not in self.scopes:
             return 403, json.dumps({"error": "Forbidden"})
@@ -419,6 +443,15 @@ def _make_handler(fake):
                 return
             status, text = fake.mgmt.call(
                 path, self.headers.get("Authorization"), body)
+            self._send(status, text, {"Content-Type": "application/json"})
+
+        def do_DELETE(self):
+            parts = urllib.parse.urlsplit(self.path)
+            fake.record("DELETE", parts.path, {})
+            if fake.mgmt is None:
+                self._send(404, "not found")
+                return
+            status, text = fake.mgmt.delete(parts.path, self.headers.get("Authorization"))
             self._send(status, text, {"Content-Type": "application/json"})
 
         def do_POST(self):
