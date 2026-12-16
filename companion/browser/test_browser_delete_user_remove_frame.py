@@ -105,9 +105,8 @@ def test_deleting_a_user_from_the_menu_confirms_then_removes_them(
         dialog = _open_delete_dialog(page, seed.user_id, "Delete user")
         assert page.locator(dialog + " .modal__title").inner_text() == "Delete this user?"
         text = page.locator(dialog).inner_text()
-        assert fx.USER_EMAIL in text and "is removed from SkyPane for good." in text
-        page.locator(dialog + " details > summary").click()
-        assert "They lose access to their frames." in page.locator(dialog).inner_text()
+        assert fx.USER_EMAIL in text and "This person can no longer sign in." in text
+        assert "without their address" in text
         surface = page.evaluate(_SURFACE, dialog)
         assert surface["alpha"] == 1 and surface["filter"] == "none", surface
         assert page.evaluate(_REACHABLE, dialog) == []
@@ -138,19 +137,19 @@ def test_keeping_the_user_closes_the_dialog_and_changes_nothing(
 
 
 @pytest.mark.parametrize("viewport,name", VIEWPORTS)
-def test_a_user_who_owns_a_frame_is_refused_with_the_frame_name(
+def test_a_user_who_owns_a_frame_is_deleted_and_the_frame_retired(
         new_context, app_server_in_process, viewport, name):
     server = app_server_in_process
     context, page, seed = _users_page(new_context, server, viewport, "en", "light")
     try:
         dialog = _open_delete_dialog(page, seed.owner_id, "Delete user")
+        assert "Their frame “Kitchen” moves to Retired" in page.locator(dialog).inner_text()
         page.locator(dialog + " button[type=submit]").click()
         page.wait_for_url("**/users")
-        toast = page.locator('[role="alert"]').first
+        toast = page.locator('[role="status"]').first
         toast.wait_for(state="visible")
-        assert "Kitchen" in toast.inner_text()
-        assert "Reassign or retire the frame first" in toast.inner_text()
-        assert _sql(server, "SELECT COUNT(*) FROM users WHERE id = ?", (seed.owner_id,)) == [(1,)]
+        assert "Their frame is in Retired, emptied." in toast.inner_text()
+        assert _sql(server, "SELECT COUNT(*) FROM users WHERE id = ?", (seed.owner_id,)) == [(0,)]
     finally:
         context.close()
 
@@ -163,7 +162,7 @@ def test_the_delete_dialog_is_in_french(new_context, app_server_in_process, view
     try:
         dialog = _open_delete_dialog(page, seed.user_id, "Supprimer l’utilisateur")
         assert page.locator(dialog + " .modal__title").inner_text() == "Supprimer cet utilisateur\u00a0?"
-        assert page.locator(dialog + " a.modal__dismiss").inner_text() == "Garder cet utilisateur"
+        assert page.locator(dialog + " a.modal__dismiss").inner_text() == "Annuler"
         assert page.evaluate(_REACHABLE, dialog) == []
         assert page.evaluate(
             "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")

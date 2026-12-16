@@ -64,7 +64,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged. (completed 2026-12-15)
 - [x] **Phase 83: Faster Frame Check-Ins** - A frame reacts within seconds while someone is looking at it (15 s for 10 minutes after a visit or an action), says plainly when it is slow on purpose (display off, quiet hours, battery), and stops waiting hours after a network failure (backoff capped at 1 hour). (completed 2026-12-16; the backoff cap reaches frames with fw-v1.2.9)
 - [ ] **Phase 84: Beta Telemetry and Tester Feedback** - Once the beta frames are in their homes, the owner reads in one place how each frame is doing (check-ins, battery, crashes, Wi-Fi, updates, display) and what each tester says, sent from the personal app in a few taps, in English and French, inside the privacy record. (added 2026-12-16 at the owner's request)
-- [ ] **Phase 86: Account and Data Deletion** - A person deletes their account and personal data from the personal app in two taps, and the administrator does the same from the Console even when the person owns a frame: the frames go to Retired emptied, places and the sign-in identity are erased, and the audit log keeps the trace without the address. (added 2026-12-16 at the owner's request, before the beta)
+- [ ] **Phase 86: Account and Data** - A person changes their password and e-mail address and deletes their account and personal data from the personal app in two taps, and the administrator does the same from the Console even when the person owns a frame: the frames go to Retired emptied, places and the sign-in identity are erased, and the audit log keeps the trace without the address. (added 2026-12-16 at the owner's request, before the beta; password and address change added the same evening)
 - [ ] **Phase 85: Global Audit Before Delivery** - The whole product is audited one last time (UX, UI, security, code quality and tidiness, docs and tests) before or just after the frames are delivered, and every finding is fixed or recorded with the owner's decision. (added 2026-12-16 at the owner's request; the last phase of v1.3)
 
 ## Phase Details
@@ -545,11 +545,11 @@ Plans:
 **Not in this phase**: new features, a redesign, a lawyer's review (the owner's own action).
 **Plans:** not planned yet
 
-### Phase 86: Account and Data Deletion
+### Phase 86: Account and Data
 
 **Goal**: Before the first frame reaches a tester, a person can erase their SkyPane account and the personal data tied to it without asking anyone, and the administrator can do it for them. A red "Delete my account" row on the Account page opens a short confirmation and ends on a "Account deleted" page; the Console's "Delete user" works for an owner too. The person's frames go to Retired with their data wiped, their places, sessions, memberships and Auth0 identity are erased, and the audit log keeps the event with the address replaced.
 **Depends on**: Phase 77 (accounts and frames as testers will have them); PR 1122 (public `/frame-data`). Found by the data-compliance check of 2026-12-16.
-**Requirements**: DEL-01, DEL-02, DEL-03, DEL-04, DEL-05
+**Requirements**: DEL-01, DEL-02, DEL-03, DEL-04, DEL-05, ACC-01, ACC-02
 **Success Criteria** (what must be TRUE):
 
   1. A signed-in person who is not the last active administrator deletes their account from the Account page (phone and desktop), confirms once, is signed out and sees the done page; signing in again with the same address is refused like any unknown address.
@@ -557,17 +557,21 @@ Plans:
   3. After a deletion: no row of `fleet.db` but the redacted audit rows names the person; each frame they owned is a retired pending row whose directory and history archives are gone; frames they only co-managed keep everything but the membership; the Auth0 user is gone or the failure is audited.
   4. `/frame-data` and `COMPLIANCE.md` say how to delete, what is erased and that backups age out within 14 days, in English and French.
   5. Interrupting the deletion at any step leaves the database and the files as they were (tests with injected failures).
+  6. From the Account page a person changes their password: Auth0 asks for the current one first, then the new one, and the person lands back on Account with "Password changed".
+  7. From the Account page a person changes their e-mail address: they confirm their password at Auth0, the new address becomes their sign-in and the Account page shows it, and Auth0 sends a confirmation link to it.
 
-**Decisions**: `86-CONTEXT.md` (owner, 2026-12-16); mockups in project files `suppression-compte/`.
+**Decisions**: `86-CONTEXT.md` (owner, 2026-12-16); mockups in project files `suppression-compte/` and `compte-auth0/maquettes-v1/` (approved 2026-12-16).
 **Not in this phase**: journald and Caddy log retention, a data export, the lawyer's reading.
-**Plans:** 1/6 plans complete (4 waves)
+**Plans:** 5/8 plans complete (4 waves)
 
 Plans:
 - [x] 86-01-PLAN.md — Audit-log redaction: schema v7 and the redaction helper (wave 1)
-- [ ] 86-02-PLAN.md — One account deletion: frames retired and emptied, places, user row, archives (wave 2)
-- [ ] 86-03-PLAN.md — Auth0: delete the sign-in identity (wave 2)
-- [ ] 86-04-PLAN.md — Personal app: Delete my account row, confirmation and done page (wave 3)
-- [ ] 86-05-PLAN.md — Console: delete a person who owns a frame, table-form confirmation (wave 3)
+- [x] 86-02-PLAN.md — One account deletion: frames retired and emptied, places, user row, archives (wave 2)
+- [x] 86-03-PLAN.md — Auth0: delete the sign-in identity (wave 2)
+- [x] 86-04-PLAN.md — Personal app: Delete my account row, confirmation and done page (wave 3)
+- [x] 86-05-PLAN.md — Console: delete a person who owns a frame, table-form confirmation (wave 3)
+- [ ] 86-07-PLAN.md — Account: change my password after a fresh sign-in (wave 3)
+- [ ] 86-08-PLAN.md — Account: change my e-mail address after a fresh sign-in (wave 3)
 - [ ] 86-06-PLAN.md — Privacy text, docs, deploy and verification (wave 4, owner steps)
 
 ## Progress
@@ -594,4 +598,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 83. Faster Frame Check-Ins | v1.3 | 6/6 | Complete | 2026-12-16 |
 | 84. Beta Telemetry and Tester Feedback | v1.3 | 0/TBD | Not started | - |
 | 85. Global Audit Before Delivery | v1.3 | 0/TBD | Not started | - |
-| 86. Account and Data Deletion | v1.3 | 1/6 | In progress | - |
+| 86. Account and Data | v1.3 | 5/8 | In progress | - |

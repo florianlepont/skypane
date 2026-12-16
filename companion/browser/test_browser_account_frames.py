@@ -83,7 +83,7 @@ def test_the_card_and_its_gear_fit_and_meet_the_tap_targets(
         assert _no_sideways_scroll(page)
         row = arig.row(page)
         assert row.locator("a[data-modal-open]").count() == 0
-        assert page.locator("dialog:not(#dlg-account-name)").count() == 0
+        assert page.locator("dialog:not(#dlg-account-name):not(#dlg-account-delete)").count() == 0
         gear = row.locator("a.account-frame__action")
         assert gear.count() == 1
         assert gear.inner_text() == ""

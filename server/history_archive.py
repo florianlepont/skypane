@@ -188,3 +188,21 @@ def archive_history(
         raise ArchiveError(f"archive failed: {type(exc).__name__}") from exc
     _remove_quietly(plain)
     return ArchiveResult(os.path.basename(final), size, rows)
+
+
+def archives_of(root: str, device_id: str) -> list[str]:
+    """The paths of a frame's history archives, partial files included.
+
+    A name belongs to the frame when it starts with its validated device id
+    and a dash; nothing outside `<root>/history-archive/` is ever listed,
+    and a symlinked archive directory lists nothing.
+    """
+    if not device_dirs.is_valid_device_id(device_id):
+        raise ArchiveError("invalid device id")
+    path = os.path.join(root, ARCHIVE_DIRNAME)
+    if os.path.islink(path) or not os.path.isdir(path):
+        return []
+    prefix = device_id + "-"
+    return sorted(
+        os.path.join(path, name) for name in os.listdir(path)
+        if name.startswith(prefix) and not os.path.islink(os.path.join(path, name)))

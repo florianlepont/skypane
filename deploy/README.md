@@ -1591,9 +1591,15 @@ owner's, in the Auth0 dashboard:
 
 1. Create a **Machine to Machine** application (a separate one from the
    Regular Web Application above).
-2. Authorise it for the **Auth0 Management API** with exactly two
-   permissions, `create:users` and `create:user_tickets`, and no other (no
-   read, update or delete permission).
+2. Authorise it for the **Auth0 Management API** with exactly three
+   permissions, `create:users`, `create:user_tickets` and `delete:users`,
+   and no other (no read or update permission). `delete:users` lets a
+   deleted SkyPane account take its Auth0 user with it (Applications > APIs
+   > Auth0 Management API > Machine to Machine Applications, open the
+   application's permissions, tick `delete:users`, Update). Without it the
+   SkyPane account is still deleted, the audit row says
+   `permission_denied`, and you delete the Auth0 user by hand (User
+   Management > Users).
 3. Note the name of the database connection the people are created on
    (Authentication > Database) and its connection id (`con_` followed by 16
    letters or digits, on the same connection's settings page). The id is

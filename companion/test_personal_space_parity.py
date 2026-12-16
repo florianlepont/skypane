@@ -52,6 +52,9 @@ def parity(app_server_in_process):
         fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
         user_id = fleet_db.add_user(conn, USER_EMAIL, "user")
         admin_id = fleet_db.add_user(conn, ADMIN_EMAIL, "admin")
+        # A second administrator, so the first is not the only one (who
+        # would not be offered Delete my account).
+        fleet_db.add_user(conn, "second-admin@example.test", "admin")
         frames = {}
         for who, owner_id, mac, secret in (
                 ("user", user_id, MAC_USER, "a" * 64),

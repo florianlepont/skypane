@@ -53,7 +53,9 @@ def admin_cookie(server):
 def _frame_dialogs(tree):
     """The dialogs of a page other than the Account page's own "Your name"
     dialog: a frame's dialogs never sit on the Account page."""
-    return [d for d in tree.select("dialog") if d.attrs.get("id") != "dlg-account-name"]
+    return [
+        d for d in tree.select("dialog")
+        if d.attrs.get("id") not in ("dlg-account-name", "dlg-account-delete")]
 
 
 def _get(server, path, cookie=None):
@@ -222,7 +224,7 @@ def _hrefs(body):
 def _is_allowed_user_target(target):
     return (
         target in (
-            "/account", "/account/name", "/logout", "/pair-frame", "/ui-theme", "/ui-lang",
+            "/account", "/account/name", "/account/delete", "/logout", "/pair-frame", "/ui-theme", "/ui-lang",
             "/credits")
         or target.startswith("/static/")
         or target == "/favicon.ico"
@@ -308,7 +310,8 @@ def test_my_frames_is_the_first_card_and_an_empty_account_shows_the_empty_state(
     sections = _sections(body)
     assert [s.select_one("h2").text() for s in sections if s.select("h2")] == [
         "My frames", "Identity", "Preferences", "About"]
-    assert sections[-1].select_one("form[action='/logout'] button").text() == "Sign out"
+    assert sections[-2].select_one("form[action='/logout'] button").text() == "Sign out"
+    assert sections[-1].select_one(".account-delete").text().strip() == "Delete my account"
 
 
 def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_a_settings_gear(
