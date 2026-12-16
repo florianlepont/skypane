@@ -60,6 +60,14 @@ about 20 wakes instead of 3, about 10 mAh, about 0.3 % of the EE04's pack.
 - **D-06 Automatic page refreshes never open or extend the window.** Only a
   real page load (navigation) or an action does, so a tab left open stops
   the short cadence after 15 minutes.
+- **D-08 Display off: 15 minutes.** A frame whose display is off checks in
+  every 15 minutes instead of 5 (owner, 2026-12-16 10:03). Turning the
+  display back on therefore waits up to 15 minutes for the next wake, unless
+  the reactive window is open or a key is pressed.
+- **D-09 The reactive window applies while the display is off** (Claude's
+  reading, shown to the owner): visiting an off frame's page brings it to
+  30 s after its next wake, so turning it on from that page takes about 30 s.
+  Quiet hours, battery critical and battery low still win.
 - **D-07 Staying connected is not in this phase.** Awake draw is about
   125 mA (15 minutes about 31 mAh, against about 10 mAh for 30 s wakes); a
   light-sleep Wi-Fi with server push would need a firmware release and is
@@ -75,8 +83,9 @@ about 20 wakes instead of 3, about 10 mAh, about 0.3 % of the EE04's pack.
   release from the Console; Change Wi-Fi, screen calibration, wake interval.
 - Never: Flights, Airlines, account, language, theme, Console Users, System,
   Editor (not about one frame).
-- Precedence kept: quiet hours, display off and battery critical win; the
-  window does nothing while the battery-low latch is set.
+- Precedence kept: quiet hours and battery critical win; the window does
+  nothing while the battery-low latch is set; it does apply while the
+  display is off (D-09).
 
 ## Proposal as shown (2026-12-15)
 
