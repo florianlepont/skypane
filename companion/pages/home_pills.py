@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The row of pills under Home's flight card: the Screen switch, the Quiet
-hours opener, the place link and the battery pill.
+"""The row of pills under Home's flight card: the Frame settings link, the
+Screen switch, the Quiet hours opener, the place link and the battery pill.
 
 Every pill is a 44px glass capsule with an icon on its left. The Screen pill
 holds the shared native-POST `role="switch"` form (it works with scripts
 blocked and the whole capsule is the touch target); the Quiet hours pill opens
-the dialog and the place pill goes to the Location page.
+the dialog, the settings pill goes to the frame's Frame settings page and the
+place pill goes to the Location page.
 """
 import companion.detection_summary as detection_summary
 import companion.i18n as i18n
@@ -17,6 +18,7 @@ from companion.settings import quiet_hours
 QUICK_DISPLAY_ACTION = "/quick/display"
 DETECTION_PATH = "/detection"
 QUIET_OFF_TEXT = i18n.msg("home.pill_quiet_off", "Quiet hours · Off")
+SETTINGS_TEXT = i18n.msg("home.pill_settings", "Settings")
 EDIT_QUIET_HOURS_LABEL = i18n.msg("home.edit_quiet_hours", "Edit quiet hours (%s)")
 SECTION_LABEL = i18n.msg("home.switches", "Frame controls")
 DEFAULT_QUIET_START = "23:00"
@@ -80,14 +82,25 @@ def place_pill_html(cfg, place, href):
               layout.icon_html("icon-chevron-right", 16, "home-pill__chevron")))
 
 
-def pills_html(cfg, place, place_href, battery_html, screen_panel_id=""):
+def settings_pill_html(href):
+    """The settings pill: a link to the frame's Frame settings page. It opens
+    the row, where a phone row has room for it beside the Screen pill."""
+    return '<a class="home-pill home-pill--link home-pill--settings" href="%s">%s</a>' % (
+        escape_html(href),
+        _pill("icon-settings", escape_html(i18n.t(SETTINGS_TEXT)),
+              layout.icon_html("icon-chevron-right", 16, "home-pill__chevron")))
+
+
+def pills_html(cfg, place, place_href, battery_html, screen_panel_id="", settings_href=None):
     """The pills section; `battery_html` is the battery pill or "" for a frame
-    that never checked in; `screen_panel_id` the screen-off panel's id."""
+    that never checked in; `screen_panel_id` the screen-off panel's id;
+    `settings_href` the Frame settings address, or None for no settings pill."""
     return (
         '<section class="home-pills reveal" aria-labelledby="home-frame-controls">'
         '<h2 class="visually-hidden" id="home-frame-controls">%s</h2>'
-        '<div class="home-pills__row">%s%s%s%s</div></section>'
+        '<div class="home-pills__row">%s%s%s%s%s</div></section>'
     ) % (
         escape_html(i18n.t(SECTION_LABEL)),
+        settings_pill_html(settings_href) if settings_href else "",
         screen_pill_html(cfg.get("display_enabled") is not False, screen_panel_id),
         quiet_pill_html(cfg), place_pill_html(cfg, place, place_href), battery_html)

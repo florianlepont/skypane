@@ -101,6 +101,7 @@ MESSAGES = {
     "home.the_first_aircraft_the_frame_detects_on_the":
         "Le premier avion détecté par le cadre sur la piste surveillée "
         "apparaîtra ici.",
+    "home.pill_settings": "Réglages",
     "home.pill_quiet_off": "Heures calmes\u00a0· Éteintes",
     "home.flight_heading": "Dernier vol",
     "home.flight_detected": "Détecté %s",

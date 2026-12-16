@@ -43,6 +43,7 @@ CLOSE_LABEL = i18n.msg("common.close", "Close")
 # Literal, like the quick-action paths: a page module cannot import its
 # sibling that owns the route.
 DETECTION_PATH = "/detection"
+FRAME_SETTINGS_PATH = "/frame-settings"  # equals frame_settings_page.FRAME_SETTINGS_ROUTE (a test compares them)
 
 
 # The one history read every status page uses: only a database error (the
@@ -247,7 +248,8 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
                 percent, _row_battery_level(ctx, percent),
                 percent is not None and _charging_likely(ctx),
                 home_info_panels.BATTERY_DIALOG_ID),
-            screen_panel_id=home_info_panels.SCREEN_OFF_DIALOG_ID)
+            screen_panel_id=home_info_panels.SCREEN_OFF_DIALOG_ID,
+            settings_href=device_scope.scoped(FRAME_SETTINGS_PATH))
         + _stats_html(history, ctx.now, cfg)
         + home_recent_strip.recent_strip_html(
             rows, ctx.now, ctx.state_dir, ctx.gallery_entries or [], landscape=profile.width > profile.height)
