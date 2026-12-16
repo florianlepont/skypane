@@ -38,6 +38,8 @@ CADENCE_INFO_LABEL = i18n.msg("home.cadence_info_label", "About updates")
 # next picture ("%s" is "in 2 min") and the rule ("%s" is "5 min").
 NEXT_PICTURE_TEXT = i18n.msg("home.next_picture", "Next picture %s")
 CADENCE_RULE_TEXT = i18n.msg("home.cadence_rule", "The frame changes picture every %s")
+# The same rule, shortened for a phone's narrow text column.
+CADENCE_RULE_SHORT_TEXT = i18n.msg("home.cadence_rule_short", "Every %s")
 CADENCE_INFO_ID = "home-cadence-info"
 
 
@@ -152,19 +154,24 @@ def cadence_in_card(next_triple, now, status):
 
 def card_cadence_html(next_triple, now, base_interval_s):
     """The flight card's cadence lines: "Next picture in 2 min" (a live
-    countdown) and, small under it, "The frame changes picture every 5 min".
+    countdown) and, small under it, "The frame changes picture every 5 min"
+    ("Every 5 min" on a phone, where style-home.css shows the short span).
     The rule line itself opens the bubble that says why (hover, focus or a
     tap: it is a real button), with no separate "i"."""
     countdown = layout.relative_time_html(next_triple[0], now, countdown=True)
     rule = ""
     if base_interval_s:
+        interval = escape_html(_interval_text(base_interval_s))
         rule = (
             '<span class="info-tip home-flight__tip">'
-            '<button type="button" class="home-flight__rule" aria-describedby="%s">%s</button>'
+            '<button type="button" class="home-flight__rule" aria-describedby="%s">'
+            '<span class="home-flight__rule-long">%s</span>'
+            '<span class="home-flight__rule-short">%s</span></button>'
             '<span class="info-tip__bubble text-label" role="tooltip" id="%s">%s</span></span>'
-        ) % (CADENCE_INFO_ID, escape_html(i18n.t(CADENCE_RULE_TEXT)).replace(
-            "%s", escape_html(_interval_text(base_interval_s))),
-            CADENCE_INFO_ID, escape_html(_cadence_info_text(base_interval_s)))
+        ) % (CADENCE_INFO_ID,
+             escape_html(i18n.t(CADENCE_RULE_TEXT)).replace("%s", interval),
+             escape_html(i18n.t(CADENCE_RULE_SHORT_TEXT)).replace("%s", interval),
+             CADENCE_INFO_ID, escape_html(_cadence_info_text(base_interval_s)))
     return (
         '<div class="home-flight__cadence">'
         '<p class="home-flight__next">%s<span>%s</span></p>%s</div>'

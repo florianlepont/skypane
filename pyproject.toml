@@ -141,6 +141,7 @@ check_untyped_defs = true
 files = [
     "deploy/ops/skypane_ops.py",
     "server/device_policy.py",
+    "server/fast_checkins.py",
     "server/label_qr.py",
     "server/state_store.py",
     "server/themes.py",

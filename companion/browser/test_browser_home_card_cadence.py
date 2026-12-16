@@ -3,7 +3,8 @@
 says when the next picture comes ("Next picture in 4m", a live countdown) and, small under it,
 how often the frame changes picture; the title block no longer repeats the
 next-update line. A frame that lost contact keeps its line under the title and the card carries
-none."""
+none and keeps the detection time; an on-time card leaves the detection time out, and on a
+phone its lines are smaller and the rule reads "Every 5 min"."""
 import datetime
 import os
 import re
@@ -52,7 +53,16 @@ def test_on_time_frame_shows_the_next_picture_in_the_flight_card(
         next_line = cadence.locator(".home-flight__next").inner_text()
         assert re.fullmatch(r"Next picture in \d+ ?m(in)?", next_line), next_line
         rule = cadence.locator(".home-flight__rule").inner_text()
-        assert rule.startswith("The frame changes picture every "), rule
+        if viewport is VIEWPORT_PHONE:
+            # A phone's narrow column: the short rule and smaller lines.
+            assert re.fullmatch(r"Every \d+ min", rule), rule
+            size = page.locator(".home-flight__next").evaluate(
+                "el => parseFloat(getComputedStyle(el).fontSize)")
+            assert size <= 13, size
+        else:
+            assert rule.startswith("The frame changes picture every "), rule
+        assert page.locator(".home-flight__detected").count() == 0, (
+            "beside the next picture, the detection time is left out")
         assert page.locator(".home-state__next").count() == 0, (
             "the title block does not repeat the next-update line")
         shot = os.environ.get("SKYPANE_CADENCE_SHOT")
@@ -80,5 +90,7 @@ def test_silent_frame_keeps_its_line_under_the_title(new_context, make_app_serve
     try:
         assert page.locator(".home-flight__cadence").count() == 0
         assert page.locator(".home-state__next").count() == 1
+        assert page.locator(".home-flight__detected").count() == 1, (
+            "with no next-picture lines, the detection time tells the picture's age")
     finally:
         context.close()

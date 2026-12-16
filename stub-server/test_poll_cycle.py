@@ -506,9 +506,9 @@ def test_read_display_enabled_fail_open_never_raises(byos_module, tmp_path):
     assert byos_module.read_display_enabled(tmpdir) is False, "expected a real display_enabled:false to survive as False"
 
 
-def test_display_off_flat_pin_is_300_regardless_of_base(byos_module, tmp_path):
+def test_display_off_flat_pin_is_900_regardless_of_base(byos_module, tmp_path):
     """with display_enabled false and no quiet-hours window, quiet_hours_sleep_s(display_off_sleep_s(base, d), d)
-    is exactly 300 for base in 60, 300, 900 and 3600 (base=3600 proves the pin REPLACES rather than bounds the
+    is exactly 900 for base in 60, 300, 900 and 3600 (base=3600 proves the pin REPLACES rather than bounds the
     configured interval)"""
     tmpdir = str(tmp_path)
     cfg_path = os.path.join(tmpdir, "device_config.json")
@@ -517,12 +517,12 @@ def test_display_off_flat_pin_is_300_regardless_of_base(byos_module, tmp_path):
     for base in (60, 300, 900, 3600):
         result = byos_module.quiet_hours_sleep_s(
             byos_module.display_off_sleep_s(base, tmpdir), tmpdir)
-        assert result == 300, "expected 300 for base=%r, got %r" % (base, result)
+        assert result == 900, "expected 900 for base=%r, got %r" % (base, result)
 
 
 def test_display_off_and_quiet_hours_overlap_unit(byos_module, tmp_path):
-    """with the display off and quiet hours active, the served sleep_s is max(300, quiet_hours_remaining)
-    in both directions: 28000s of remaining window time wins over the 300s off-state pin, and the 300s pin
+    """with the display off and quiet hours active, the served sleep_s is max(900, quiet_hours_remaining)
+    in both directions: 28000s of remaining window time wins over the 900s off-state pin, and the 900s pin
     still floors the value when only 200s remain in the window - the device never wakes more often than
     quiet hours alone would have made it"""
     tmpdir = str(tmp_path)
@@ -533,23 +533,23 @@ def test_display_off_and_quiet_hours_overlap_unit(byos_module, tmp_path):
 
     # Well inside the window (23:30 entry -> 28000s remaining, verified
     # independently against seconds_until_quiet_hours_end() during
-    # planning). The remaining time must win over the 300s off-state pin.
+    # planning). The remaining time must win over the 900s off-state pin.
     far_from_end = byos_module.quiet_hours_sleep_s(
         byos_module.display_off_sleep_s(300, tmpdir), tmpdir,
         now=datetime.fromtimestamp(1700000000.0, timezone.utc))
     assert far_from_end == 28000, (
-        "expected the remaining 28000s to win over the 300s off-state pin, got %r - the off "
+        "expected the remaining 28000s to win over the 900s off-state pin, got %r - the off "
         "state must never shorten a quiet-hours sleep" % (far_from_end,))
 
-    # Inside the window's last 200 seconds (below the 300s pin; window
-    # end epoch 1700028000.0, verified during planning). The 300s pin
+    # Inside the window's last 200 seconds (below the 900s pin; window
+    # end epoch 1700028000.0, verified during planning). The 900s pin
     # must win here - the device never sleeps for LESS than the
     # off-state pin either.
     close_to_end = byos_module.quiet_hours_sleep_s(
         byos_module.display_off_sleep_s(300, tmpdir), tmpdir,
         now=datetime.fromtimestamp(1700028000.0 - 200, timezone.utc))
-    assert close_to_end == 300, (
-        "expected the 300s off-state pin to win when only 200s remain in the quiet-hours "
+    assert close_to_end == 900, (
+        "expected the 900s off-state pin to win when only 200s remain in the quiet-hours "
         "window, got %r" % (close_to_end,))
 
 

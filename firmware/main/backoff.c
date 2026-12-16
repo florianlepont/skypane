@@ -3,12 +3,12 @@
 #include "backoff.h"
 
 #define BACKOFF_BASE_S (5u * 60u)
-#define BACKOFF_MAX_S  (6u * 3600u)
+#define BACKOFF_MAX_S  (3600u)
 
 uint32_t fp_backoff_seconds(uint8_t n)
 {
-    /* 2^n saturates well before the cap: n >= 7 -> 640 min > 6 h. */
-    if (n >= 7) {
+    /* The cap is reached at n = 4 (80 min > 1 h); larger n would overflow the shift. */
+    if (n >= 4) {
         return BACKOFF_MAX_S;
     }
     uint32_t s = BACKOFF_BASE_S << n;
