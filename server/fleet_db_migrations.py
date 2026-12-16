@@ -245,8 +245,36 @@ def _migrate_v6(conn: sqlite3.Connection) -> None:
     conn.execute("ALTER TABLE users ADD COLUMN last_name TEXT")
 
 
+# The only label a redacted audit row may carry in place of an address:
+# "deleted user #" and the person's numeric id.
+DELETED_USER_LABEL_GLOB = "deleted user #[0-9]*"
+
+
+def _migrate_v7(conn: sqlite3.Connection) -> None:
+    # No row is touched. The audit log stays append-only, with one
+    # exception: when a person's account is deleted, the rows that name
+    # them may have the address replaced by the redaction label (actor
+    # label, target id, inside the detail) and the source IP cleared. Every
+    # other column must stay as it was, and no row can be deleted.
+    conn.execute("DROP TRIGGER audit_log_no_update")
+    conn.execute(
+        "CREATE TRIGGER audit_log_no_update BEFORE UPDATE ON audit_log WHEN NOT ("
+        " NEW.id IS OLD.id AND NEW.ts IS OLD.ts"
+        " AND NEW.actor_user_id IS OLD.actor_user_id AND NEW.action IS OLD.action"
+        " AND NEW.target_type IS OLD.target_type AND NEW.outcome IS OLD.outcome"
+        " AND (NEW.actor_label IS OLD.actor_label"
+        "      OR NEW.actor_label GLOB '%(glob)s')"
+        " AND (NEW.target_id IS OLD.target_id OR NEW.target_id GLOB '%(glob)s')"
+        " AND (NEW.source_ip IS OLD.source_ip OR NEW.source_ip IS NULL)"
+        " AND (NEW.detail IS OLD.detail OR NEW.detail GLOB '*deleted user #[0-9]*'))"
+        " BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END"
+        % {"glob": DELETED_USER_LABEL_GLOB}
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
-    _migrate_v1, _migrate_v2, _migrate_v3, _migrate_v4, _migrate_v5, _migrate_v6)
+    _migrate_v1, _migrate_v2, _migrate_v3, _migrate_v4, _migrate_v5, _migrate_v6,
+    _migrate_v7)
 SCHEMA_VERSION = len(MIGRATIONS)
 
 # Report text for each step above, in order: a name and what it changes
@@ -262,6 +290,7 @@ _STEP_DETAILS: tuple[tuple[str, str | Callable[[sqlite3.Connection], str]], ...]
     ("sessions-user-principal-only", _impact_v5),
     ("claim-token-and-names",
      "adds-columns:pending_devices.claim_sha256,users.first_name,users.last_name"),
+    ("audit-redaction-of-deleted-users", "replaces-trigger:audit_log_no_update"),
 )
 
 
