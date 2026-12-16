@@ -38,6 +38,7 @@ from server import device_config, fast_checkins, fleet_db, history_db  # noqa: E
 from server.plane import colour_rules, manual_resolutions  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 import server.state_store as state_store  # noqa: E402
+from playwright.sync_api import Error as PlaywrightError  # noqa: E402
 from server import atomic_io  # noqa: E402
 from server.firmware import registry as fr  # noqa: E402
 from skypane_default_frame import frame_dir  # noqa: E402
@@ -239,10 +240,16 @@ def disarm_fast_window(state_dir):
 
 
 def _drop_prefetch(route):
-    if route.request.headers.get("x-requested-with") == "prefetch":
-        route.abort()
-    else:
-        route.fallback()
+    """Abort prefetch.js's warm-ups and pass every other request on. A request still in flight
+    when the test closes its page fails here; it is dropped, since an error raised in a route
+    callback would surface in whichever test runs next."""
+    try:
+        if route.request.headers.get("x-requested-with") == "prefetch":
+            route.abort()
+        else:
+            route.fallback()
+    except PlaywrightError:
+        pass
 
 
 def keep_slow_refresh(page, state_dir):

@@ -9,6 +9,7 @@ import datetime
 import re
 
 import pytest
+from playwright.sync_api import Error as PlaywrightError
 from skypane_default_frame import frame_dir
 
 import companion.test_view_pages_helpers as vp
@@ -42,9 +43,14 @@ _FAST_UNTIL_RE = re.compile(r' data-fast-until="[0-9]+"')
 
 def _without_fast_window(route):
     """Serve the page without its reactive window, so freshness.js keeps its 30 s cadence: the
-    visit itself arms the window, and its 10 s ticks would fall among the requests counted."""
-    response = route.fetch()
-    route.fulfill(response=response, body=_FAST_UNTIL_RE.sub("", response.text()))
+    visit itself arms the window, and its 10 s ticks would fall among the requests counted. A
+    refresh still in flight when the test closes its context fails here; it is dropped, since an
+    error raised in a route callback would surface in whichever test runs next."""
+    try:
+        response = route.fetch()
+        route.fulfill(response=response, body=_FAST_UNTIL_RE.sub("", response.text()))
+    except PlaywrightError:
+        pass
 
 
 def _open(new_context, server, path, slow_cadence=False):
@@ -150,15 +156,19 @@ def test_home_asks_for_the_next_picture_when_the_ring_completes(new_context, mak
         assert page.locator("[data-fast-until]").count() == 0
         ring = page.locator("[data-cycle-ring]")
         ends = datetime.datetime.fromisoformat(ring.get_attribute("data-ring-next"))
-        wait_ms = int((ends - datetime.datetime.now(datetime.timezone.utc)).total_seconds() * 1000)
+        # Measured on the page's own clock: a busy browser's fake clock can trail the real one.
+        wait_ms = int(ends.timestamp() * 1000) - page.evaluate("Date.now()")
         assert 0 < wait_ms < 15000, wait_ms
         home = page.url
         asked = []
         page.on("request", lambda r: asked.append(r.url) if r.url == home else None)
         page.clock.run_for(wait_ms + 1500)
         assert asked == [], "nothing is asked before the ring ends and its few seconds pass"
-        page.clock.run_for(6000)
+        # The ring's end is seen within a second and asked for 6 s later; its second ask (20 s)
+        # and the regular 30 s tick both come after this window.
+        page.clock.run_for(10000)
         page.wait_for_load_state("networkidle")
         assert len(asked) == 1, asked
     finally:
+        page.unroute_all(behavior="ignoreErrors")
         context.close()
