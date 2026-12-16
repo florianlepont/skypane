@@ -19,15 +19,13 @@ Security invariants:
 - The done page is public and reads nothing: once the cookie is cleared the
   browser no longer has a session.
 """
-import os
 import sqlite3
 from typing import NamedTuple
 
-from companion import audit, auth, auth0_management, fleet_moves, prefs, route_types
+from companion import audit, auth, fleet_moves, identity_delete, prefs, route_types
 from companion.pages import account_delete_page as page
 from server import account_deletion, fleet_db, fleet_ops
 
-ACTION_IDENTITY_DELETE = "user.identity_delete"
 _STORE_ERRORS = (sqlite3.Error, fleet_db.FleetDbError, fleet_ops.OpsError, OSError)
 
 
@@ -81,27 +79,6 @@ def _delete_locally(h, user_id):
         conn.close()
 
 
-def _delete_identity(h, result):
-    """Delete the Auth0 user behind the deleted account; audit a failure."""
-    outcome = auth0_management.delete_user(os.environ, result.iss, result.sub)
-    if outcome.ok:
-        return
-    # The person is gone: the row names them as the redacted label, never by
-    # address, and keeps no network address either.
-    actor = fleet_db.AuditActor(None, fleet_db.DELETED_USER_LABEL % result.user_id, None)
-    try:
-        conn = fleet_db.connect(h.args.state_dir)
-        try:
-            with fleet_db.transaction(conn):
-                fleet_db.audit_append(
-                    conn, actor, ACTION_IDENTITY_DELETE, "user", str(result.user_id),
-                    "failed", {"reason": outcome.reason})
-        finally:
-            conn.close()
-    except _STORE_ERRORS:
-        pass
-
-
 def handle_delete(h, m):
     prefs.set_request_prefs(lang=h._lang_from_request())
     principal = h._principal()
@@ -111,7 +88,7 @@ def handle_delete(h, m):
         result = _delete_locally(h, principal.user_id)
     except _STORE_ERRORS:
         return _failed(h)
-    _delete_identity(h, result)
+    identity_delete.delete_identity(h.args.state_dir, result)
     return h.redirect(page.DELETED_ROUTE, set_cookie=auth.logout_set_cookie_header())
 
 

@@ -46,6 +46,17 @@ def field_error_html(dialog_id, field, message):
         escape_html(error_id(dialog_id, field)), escape_html(message))
 
 
+def effects_html(items):
+    """The bordered box of what a dialog changes, the Console's confirmation
+    "table": (text, ok) pairs of already translated text, a tick for what is
+    kept and a warning mark for what is lost."""
+    return '<ul class="modal__effects">%s</ul>' % "".join(
+        '<li class="modal__effect modal__effect--%s">%s<span>%s</span></li>' % (
+            "ok" if ok else "warn",
+            icon_html("icon-check" if ok else "icon-warning", size=20), escape_html(text))
+        for text, ok in items)
+
+
 def more_html(detail_html):
     """The detail of a dialog behind a closed native disclosure, so the dialog itself
     asks one question in one sentence. The summary is a 44px row that works without

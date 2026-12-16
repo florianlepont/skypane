@@ -39,10 +39,16 @@ MESSAGES = {
     "admin_users.demote_submit": "Retirer les droits",
     "admin_users.demote_keep": "Garder administrateur",
     "admin_users.delete_user_title": "Supprimer cet utilisateur\u00a0?",
-    "admin_users.delete_user_keep": "Garder cet utilisateur",
-    "admin_users.delete_user_removed_for_good":
-        "%s est retiré de SkyPane de façon définitive.",
-    "admin_users.delete_user_loses_access": "Cette personne perd l’accès à ses cadres.",
+    "admin_users.delete_user_cancel": "Annuler",
+    "admin_users.delete_user_account":
+        "Son compte, son nom et son e-mail sont effacés. Cette personne ne peut plus "
+        "se connecter.",
+    "admin_users.delete_user_frame":
+        "Son cadre «\u00a0%s\u00a0» passe dans les retirés\u00a0: ses réglages et son "
+        "historique sont effacés.",
+    "admin_users.delete_user_places": "Ses lieux enregistrés sont effacés.",
+    "admin_users.delete_user_audit":
+        "Le journal d’audit garde la trace de la suppression, sans son adresse.",
     "admin_users.unlink_identity_hint":
         "Déconnecte cette personne\u00a0; elle relie de nouveau son compte de connexion à "
         "sa prochaine connexion.",
@@ -131,11 +137,11 @@ MESSAGES = {
     "admin_users.flash_self_action_detail":
         "Vous ne pouvez pas vous désactiver, vous rétrograder ni vous supprimer.",
     "admin_users.flash_user_deleted": "Utilisateur supprimé",
-    "admin_users.flash_user_deleted_detail":
-        "{email} a été supprimé. Le journal d’audit conserve son adresse.",
-    "admin_users.flash_owns_frame_detail":
-        "{email} possède encore le cadre {frame}. Réaffectez ou retirez d’abord le "
-        "cadre. Rien n’a été changé.",
+    "admin_users.flash_user_deleted_detail": "{email} a été supprimé.",
+    "admin_users.flash_user_deleted_frame_detail":
+        "{email} a été supprimé. Son cadre est dans les retirés, vidé.",
+    "admin_users.flash_user_deleted_frames_detail":
+        "{email} a été supprimé. Ses cadres sont dans les retirés, vidés.",
     "admin_users.flash_user_not_found": "Utilisateur introuvable",
     "admin_users.flash_user_not_found_detail":
         "Il a peut-être déjà été modifié. Rien n’a été changé.",

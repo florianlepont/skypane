@@ -20,7 +20,7 @@ from urllib.parse import quote
 from companion import i18n
 from companion.pages import fleet_page
 from companion.ui import console_only, modal as ui_modal
-from companion.ui.base import escape_html as _esc, escaped_message as _t, icon_html
+from companion.ui.base import escape_html as _esc, escaped_message as _t
 
 _MAC_RE = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}\Z")
 
@@ -124,17 +124,10 @@ def _row_html(key, description, button_html):
                      button_html))
 
 
-def _effect(text, ok):
-    icon = icon_html("icon-check" if ok else "icon-warning", size=20)
-    return '<li class="modal__effect modal__effect--%s">%s<span>%s</span></li>' % (
-        "ok" if ok else "warn", icon, _esc(text))
-
-
 def _effects_html(*items):
     """The bordered box of what a dialog changes: (message, ok) pairs, a tick
     for what is kept and a warning mark for what is lost."""
-    return '<ul class="modal__effects">%s</ul>' % "".join(
-        _effect(i18n.t(message), ok) for message, ok in items)
+    return ui_modal.effects_html((i18n.t(message), ok) for message, ok in items)
 
 
 def _dismiss_href(row):

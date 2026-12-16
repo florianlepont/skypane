@@ -740,8 +740,9 @@ def _dialogs():
         field, _t_raw(_SAVE), _t_raw(_CANCEL), COMPONENTS_ROUTE)
     confirm = ui_modal.dialog_html(
         "components-confirm", _t_raw(_SAMPLE_CONFIRM), COMPONENTS_ROUTE, ui_components.csrf_field(),
-        '<p class="text-body">%s</p>%s' % (
+        '<p class="text-body">%s</p>%s%s' % (
             _esc(_t_raw(_SAMPLE_CONFIRM_BODY)),
+            ui_modal.effects_html(((_t_raw(_SAMPLE_CONFIRM_BODY), False),)),
             ui_modal.more_html('<p class="text-body">%s</p>' % _esc(_t_raw(_SAMPLE_CONFIRM_DETAIL)))),
         _t_raw(_DELETE), _t_raw(_CANCEL),
         COMPONENTS_ROUTE, destructive=True, confirm_only=True)
@@ -868,7 +869,7 @@ CATALOGUE = (
     Family("dialogs", _M_FAMILY_DIALOGS,
            _M_FAMILY_DIALOGS_DESC,
            ("ui_modal.dialog_html", "ui_modal.choice_dialog_html", "ui_modal.sections_dialog_html",
-            "ui_modal.more_html", "ui_modal.trigger_html", "ui_save_bar.save_bar_html",
+            "ui_modal.more_html", "ui_modal.effects_html", "ui_modal.trigger_html", "ui_save_bar.save_bar_html",
             "ui_save_bar.leave_dialog_html"), _dialogs),
     Family("motion", _M_FAMILY_MOTION, _M_FAMILY_MOTION_DESC, (), _motion),
     Family("names", _M_FAMILY_NAMES, _M_FAMILY_NAMES_DESC, (), _names),
