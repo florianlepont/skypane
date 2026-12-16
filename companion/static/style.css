@@ -9149,3 +9149,56 @@ button.wizard-row {
   from { transform: translateX(-100%); }
   to { transform: translateX(250%); }
 }
+
+/* A compact dialog for an action that cannot be undone (ui_modal
+ * `danger_icon`): a red tinted circle with the icon above the title. */
+.modal__head.modal__head--icon {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-14);
+}
+
+.modal__danger-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-status-error) 12%, transparent);
+  color: var(--color-status-error);
+}
+
+/* The Delete my account confirmation: what goes, one short line each,
+ * behind a small red dot, then the muted "This cannot be undone." line. */
+.account-delete-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-10);
+}
+
+.account-delete-list li {
+  display: flex;
+  gap: var(--space-10);
+  align-items: flex-start;
+}
+
+.account-delete-list li::before {
+  content: "";
+  flex: 0 0 6px;
+  height: 6px;
+  margin-top: 0.55em;
+  border-radius: 50%;
+  background: var(--color-status-error);
+}
+
+.modal__danger-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.account-delete-final,
+.account-deleted-backups {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}

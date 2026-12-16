@@ -602,6 +602,10 @@
    "location": "/login?next=%2Fwelcome%2Fclaim",
    "status": 303
   },
+  "POST /account/delete": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /account/name": {
    "location": "/login?expired=1",
    "status": 303
