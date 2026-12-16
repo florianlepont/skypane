@@ -61,7 +61,7 @@ def _age_text(ts, now):
     return "%d d" % (age // 86400)
 
 
-def _picture_name(row, gallery_entries):
+def picture_name(row, gallery_entries):
     """The archived render's file name for this flight, or None. A row that
     stores its render names it (and has none once the gallery pruned that
     file); only a row from before the name was stored uses the time window."""
@@ -85,7 +85,7 @@ def _illustration_src(row, state_dir):
 
 
 def _frame_html(row, state_dir, gallery_entries):
-    name = _picture_name(row, gallery_entries)
+    name = picture_name(row, gallery_entries)
     if name:
         return (
             '<div class="home-strip__frame home-strip__frame--render">'
