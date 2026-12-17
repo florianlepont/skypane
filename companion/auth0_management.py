@@ -65,6 +65,8 @@ EMAIL_MAX_LENGTH = 254
 TICKET_URL_MAX_LENGTH = 2048
 # An Auth0 connection id: "con_" and sixteen letters or digits.
 _CONNECTION_ID_RE = re.compile(r"\Acon_[A-Za-z0-9]{16}\Z")
+# An application (client) id: letters, digits, "-" and "_".
+_CLIENT_ID_RE = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
 
 REASON_NOT_CONFIGURED = "not_configured"
 REASON_BAD_EMAIL = "bad_email"
@@ -78,6 +80,7 @@ REASON_EXISTS_NO_CONNECTION_ID = "user_exists_connection_id_missing"
 REASON_BAD_CONNECTION_ID = "connection_id_invalid"
 REASON_BAD_TTL = "bad_ttl"
 REASON_BAD_TICKET_URL = "ticket_url_rejected"
+REASON_BAD_CLIENT_ID = "bad_client_id"
 REASON_RATE_LIMITED = "rate_limited"
 REASON_FORBIDDEN = "permission_denied"
 REASON_BAD_IDENTITY = "bad_identity"
@@ -355,14 +358,15 @@ def _ticket_url_ok(cfg: MgmtConfig, link: str, allow_insecure: bool) -> bool:
 
 
 def _ticket(cfg: MgmtConfig, post: Transport, auth: Mapping[str, str],
-            who: Mapping[str, str], result_url: str, ttl_sec: int,
+            who: Mapping[str, str], result_url: str | None, ttl_sec: int,
             allow_insecure: bool) -> Result:
+    """`result_url` None leaves it out: Auth0 refuses it next to a
+    `client_id`, which then sends the person to the application's login
+    address instead."""
     document: dict[str, Any] = dict(who)
-    document.update({
-        "result_url": result_url,
-        "ttl_sec": ttl_sec,
-        "mark_email_as_verified": True,
-    })
+    document.update({"ttl_sec": ttl_sec, "mark_email_as_verified": True})
+    if result_url is not None:
+        document["result_url"] = result_url
     reply, reason = _call(
         post, cfg.base_url + "/api/v2/tickets/password-change", document, auth)
     if reply is None:
@@ -493,25 +497,26 @@ def password_ticket(environ: Mapping[str, str], iss: str | None, sub: str | None
                    result_url, PASSWORD_TICKET_TTL_SECONDS, allow_insecure)
 
 
-def first_password_ticket(environ: Mapping[str, str], email: str, result_url: str,
+def first_password_ticket(environ: Mapping[str, str], email: str, client_id: str,
                           post: Transport = requests_post_json) -> Result:
     """A password-change ticket link, valid `PASSWORD_TICKET_TTL_SECONDS`,
     for the existing Auth0 user of `email` on the configured connection, in
     `Result.link`: how an invited person who has never signed in chooses a
     password from the getting-started pages.
 
-    Never creates a user. `result_url` is where Auth0 sends the person after
-    the change; the caller builds it from its own configured address. Never
-    raises; the address never appears in a result.
+    The ticket names the sign-in application `client_id` and no
+    `result_url`: the New Universal Login ignores `result_url` and instead
+    offers a "Back to" button to that application's login address, which
+    the tenant points at the companion's `/welcome/signin`. Never creates a
+    user. Never raises; the address never appears in a result.
     """
     cfg = from_env(environ)
     if cfg is None:
         return Result(False, REASON_NOT_CONFIGURED)
     if not isinstance(email, str) or not _valid_email(email.strip().lower()):
         return Result(False, REASON_BAD_EMAIL)
-    allow_insecure = environ.get(ENV_ALLOW_INSECURE) == "1"
-    if not _valid_result_url(result_url, allow_insecure):
-        return Result(False, REASON_BAD_RESULT_URL)
+    if not isinstance(client_id, str) or not _CLIENT_ID_RE.match(client_id):
+        return Result(False, REASON_BAD_CLIENT_ID)
     if not cfg.connection_id:
         return Result(False, REASON_EXISTS_NO_CONNECTION_ID)
     if not _CONNECTION_ID_RE.match(cfg.connection_id):
@@ -520,8 +525,10 @@ def first_password_ticket(environ: Mapping[str, str], email: str, result_url: st
     if not token:
         return Result(False, reason)
     return _ticket(cfg, post, {"Authorization": "Bearer " + token},
-                   {"email": email.strip().lower(), "connection_id": cfg.connection_id},
-                   result_url, PASSWORD_TICKET_TTL_SECONDS, allow_insecure)
+                   {"email": email.strip().lower(), "connection_id": cfg.connection_id,
+                    "client_id": client_id},
+                   None, PASSWORD_TICKET_TTL_SECONDS,
+                   environ.get(ENV_ALLOW_INSECURE) == "1")
 
 
 def change_email(environ: Mapping[str, str], iss: str | None, sub: str | None,

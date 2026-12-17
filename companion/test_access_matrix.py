@@ -74,6 +74,7 @@ ROUTE_POLICY = {
     ("GET", "/welcome"): PUBLIC,
     ("GET", "/welcome/address"): PUBLIC,
     ("POST", "/welcome/address"): PUBLIC,
+    ("GET", "/welcome/signin"): PUBLIC,
     ("GET", "/welcome/claim"): SIGNED_IN,
     ("GET", "/start"): SIGNED_IN,
     ("GET", "/start/address"): SIGNED_IN,
