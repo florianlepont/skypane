@@ -14,7 +14,7 @@ import sqlite3
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from companion import i18n, route_types
+from companion import route_types
 from companion.console import flash as console_flash
 from companion.pages import retours_page as page
 from server import device_dirs, feedback, fleet_db
@@ -26,6 +26,7 @@ UNREAD_SUFFIX = page.UNREAD_SUFFIX
 REOPEN_SUFFIX = page.REOPEN_SUFFIX
 FLASH_DONE = "feedback_done"
 FEEDBACK_LABEL = page.TITLE
+UNREAD_HIDDEN = page.UNREAD_HIDDEN
 
 _STORAGE_ERRORS = (sqlite3.Error, OSError, fleet_db.FleetDbError)
 _MAX_ID_DIGITS = 12
@@ -51,11 +52,6 @@ def unread_count(state_dir):
         return 0
     finally:
         conn.close()
-
-
-def unread_hidden_text(count):
-    """", 3 unread", the hidden end of the Feedback link's name."""
-    return i18n.t(page.UNREAD_HIDDEN) % count
 
 
 def _query_value(h, name):

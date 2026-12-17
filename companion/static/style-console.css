@@ -2100,3 +2100,14 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     display: none;
   }
 }
+
+/* The Feedback entry ends in its unread count: a plain numeral at the right edge, no pill. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .sidebar-link .sidebar-link__count {
+    margin-left: auto;
+    font-size: var(--console-caption-size);
+    font-weight: var(--weight-regular);
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+}

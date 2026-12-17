@@ -318,3 +318,78 @@ def test_a_storage_failure_says_so(rig, monkeypatch):
     monkeypatch.setattr(feedback, "list_page", broken)
     doc, _ = rig.page("/console/feedback")
     assert doc.select_one(".retours-caption").text() == _WORDS["en"]["unavailable"]
+
+
+# ---- navigation -------------------------------------------------------------
+
+def _feedback_link(doc):
+    links = [a for a in doc.select(".sidebar-nav a.sidebar-link")
+             if a.attrs.get("href") == "/console/feedback"]
+    assert len(links) == 1
+    return links[0]
+
+
+def _more_cell(doc):
+    return doc.select_one(".tab-bar .tab-bar__more > summary")
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+@pytest.mark.parametrize("path", ["/fleet", "/users", "/audit", "/console/feedback"])
+def test_every_console_sidebar_counts_the_unread_feedback(rig, lang, path):
+    for ago in (60, 120, 180):
+        rig.add(ago=ago)
+    rig.add(ago=240, status=feedback.READ)
+    doc, _ = rig.page(path, lang=lang)
+    link = _feedback_link(doc)
+    assert link.select_one("use").attrs["href"] == "#icon-message"
+    assert link.text().startswith({"en": "Feedback", "fr": "Retours"}[lang])
+    count = link.select_one(".sidebar-link__count")
+    assert count.text() == "3" and count.attrs["aria-hidden"] == "true"
+    hidden = link.select_one(".visually-hidden").text()
+    assert hidden == {"en": ", 3 unread", "fr": ", 3 non lus"}[lang]
+    names = [a.attrs["href"] for a in doc.select(".sidebar-nav .nav-group--console a")]
+    assert names.index("/console/feedback") == names.index("/users") + 1
+    more = _more_cell(doc)
+    assert "nav-notification--unread" in more.select_one(".dot").attrs["class"]
+    assert more.select_one(".dot").attrs["aria-hidden"] == "true"
+    assert more.select_one(".visually-hidden").text() == hidden
+    row = [a for a in doc.select(".tab-bar__more-panel a") if a.attrs.get("href") == "/console/feedback"]
+    assert len(row) == 1
+    assert row[0].select_one(".tab-bar__count").text() == "3"
+    assert row[0].select_one(".tab-bar__account-chevron") is not None
+
+
+def test_no_count_without_unread_feedback(rig):
+    rig.add(status=feedback.DONE)
+    doc, _ = rig.page("/fleet")
+    link = _feedback_link(doc)
+    assert link.select(".sidebar-link__count") == [] and link.select(".visually-hidden") == []
+    assert _more_cell(doc).select(".nav-notification--unread") == []
+
+
+def test_the_phone_bar_keeps_its_five_cells(rig):
+    rig.add()
+    doc, _ = rig.page("/console/feedback")
+    cells = doc.select(".tab-bar > a.tab-bar__link")
+    assert [a.attrs["href"] for a in cells][:2] == ["/fleet", "/users"]
+    assert len(cells) + len(doc.select(".tab-bar > details")) == 5
+
+
+def test_a_message_page_marks_feedback_current(rig):
+    feedback_id = rig.add()
+    doc, _ = rig.page("/console/feedback/%d" % feedback_id)
+    link = _feedback_link(doc)
+    assert link.attrs.get("aria-current") == "page"
+    assert link.select(".sidebar-link__count") == []
+
+
+def test_a_personal_page_never_counts(rig, monkeypatch):
+    from companion.console import retours
+    rig.add()
+    calls = []
+    monkeypatch.setattr(retours, "unread_count", lambda state_dir: calls.append(state_dir) or 9)
+    status, _h, body = rig.request("/devices/%s/" % rig.fleet.a1, who="user")
+    assert status == 200 and calls == []
+    assert b"sidebar-link__count" not in body
+    rig.page("/fleet")
+    assert calls

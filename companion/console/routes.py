@@ -65,6 +65,8 @@ ADMINISTRATION_LABEL = i18n.msg("nav.administration", "Admin")
 FLEET_LABEL = i18n.msg("nav.fleet", "Fleet")
 USERS_LABEL = i18n.msg("nav.users", "Users")
 FEEDBACK_LABEL = console_retours.FEEDBACK_LABEL
+# ", 3 unread": the hidden end of the Feedback entry's name while messages are unread.
+FEEDBACK_UNREAD_HIDDEN = console_retours.UNREAD_HIDDEN
 AUDIT_LABEL = i18n.msg("nav.audit_log", "Activity")
 SYSTEM_LABEL = i18n.msg("nav.system", "System")
 RELEASES_LABEL = i18n.msg("nav.releases", "Releases")

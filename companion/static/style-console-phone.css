@@ -1520,3 +1520,20 @@
     text-align: start;
   }
 }
+
+/* Feedback on a phone: its More sheet row ends in the unread count before the chevron, and the
+ * More cell carries the Unread dot (the accent) in the severity dot's place while feedback is
+ * unread. */
+@media screen and (max-width: 959.98px) {
+  html:has(.dashboard-shell.dashboard-shell--console) .tab-bar__more-panel .tab-bar__count {
+    flex: none;
+    font-size: var(--console-caption-size);
+    font-weight: var(--weight-regular);
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  html:has(.dashboard-shell.dashboard-shell--console) .tab-bar .nav-notification--unread {
+    background: var(--color-accent);
+  }
+}

@@ -27,9 +27,28 @@ def set_request_prefs(lang=None):
     (including None, the "no preference known yet" case) degrades to
     the default rather than raising. This is the sole mutation path for the
     language — call it exactly once per request, before `set_request_zone`.
+    It also clears the unread feedback count.
     """
     _LANG_CTX.set(lang if lang in LANG_CHOICES else DEFAULT_LANG)
     _ZONE_CTX.set(None)
+    _UNREAD_FEEDBACK_CTX.set(0)
+
+
+# How many tester messages are unread, for the Console navigation's count. Set by a
+# Console page only (a personal page never reads the store for it); 0 otherwise.
+_UNREAD_FEEDBACK_CTX = contextvars.ContextVar("skypane_unread_feedback", default=0)
+
+
+def set_request_unread_feedback(count=0):
+    """Store this request's unread feedback count; anything but a positive
+    int reads as 0."""
+    valid = isinstance(count, int) and not isinstance(count, bool) and count > 0
+    _UNREAD_FEEDBACK_CTX.set(count if valid else 0)
+
+
+def current_unread_feedback():
+    """The request's unread feedback count, 0 when unset."""
+    return _UNREAD_FEEDBACK_CTX.get()
 
 
 def set_request_zone(zone):
