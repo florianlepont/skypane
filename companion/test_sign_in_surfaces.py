@@ -229,7 +229,7 @@ _LOGIN_BASELINE = {
     "en": {
         "nf": "2b62e5d7c7ce6135cb77485b7fb966759c8c03dbc12143864d4389e599fb8cb3",
         "nf2": "2b62e5d7c7ce6135cb77485b7fb966759c8c03dbc12143864d4389e599fb8cb3",
-        "forb": "a31658471be9875360e644204ee63fd8dda6db4f40c12a0fa2bf93aa7903c689",
+        "forb": "77b051308220cb13248aeb5c0400f57043b20aeb73ae15d7118a1644c4546369",
     },
 }
 
