@@ -368,7 +368,8 @@ check-in there is one "No contact yet" row.
 ### Feedback row
 
 One message of the Feedback / Retours list (`retours_page.row_html`) under an uppercase caption-size day heading
-(`.retours-day`, a strong hairline under it): line 1 the sender's name, semibold while Unread; line 2 the state dot and
+(`.retours-day`, a strong hairline under it, sticky on the page colour while the list scrolls: at the top of the
+desktop list column, under the 48px compact title bar on a phone): line 1 the sender's name, semibold while Unread; line 2 the state dot and
 word (Unread the accent dot, Read a hollow dot, Done green), the frame and the relative time. The text of the message is
 never in the list. 56px rows, zebra from the first row of each day, the current row on the tint.
 
@@ -379,10 +380,10 @@ muted; no pill. It is `aria-hidden` and a visually-hidden ", N unread" / ", N no
 
 ### Download menu
 
-A list header's ⋮ "More actions" menu (`entity_list.row_menu_html` with `extra_class="export-menu"`), placed in the page
-header: the Fleet list's "Download health (CSV)" and the Feedback list's "Download feedback (CSV)", each with
-`icon-download` before its label, on one line. The header holding it is raised above the page so the open panel covers
-the list.
+A list head's ⋮ "More actions" menu (`entity_list.row_menu_html` with `extra_class="export-menu"`), in the list
+column's `.fleet-list__actions`, on the title's line at every width: the Fleet list's "Download health (CSV)" and the
+Feedback list's "Download feedback (CSV)", each with `icon-download` before its label, on one line. The open panel
+covers the list. The Feedback list has no ⋮ while no message is kept (nothing to download).
 
 ### Other Console controls and patterns
 
@@ -412,11 +413,18 @@ The page does not sample these; each is shown by the page that uses it, describe
   frame, each with an icon). The Message section is the escaped text in a pre-wrap block on the zebra tint (6px
   radius, 12 by 16px padding, line height 1.5); "Frame state when sent" is key-value rows (Frame, Sent by with the
   e-mail muted under the name, Battery, Last contact, Software version, Recent problems), an unknown value's row hidden.
-  From 1200px the list stays as a 360px column beside the message (master-detail); below it the page has a
+  The page is a Fleet split (`fleet-split` with `data-fleet-mode="message"`): from 1200px the 360px list column stays
+  beside it with the message's row current, and the message sits on a Fleet frame page's margins (the h1 is a
+  `fleet-head__title`, 19px at the pane's 48px top and 32px left padding; the two sections are a `fleet-blocks` at the
+  frame page's first-block top and width, one section gap between them); below 1200px the message is alone with a
   "Feedback" back link.
-- **Feedback list page.** The day groups above, 50 rows per page with a pager, a frame filter
-  from two frames with feedback (a chip menu from 960px, a native row below), an empty state and an empty-after-filter
-  state with an "All frames" link.
+- **Feedback list page.** Laid out like the Fleet list: a list column whose head holds the title and the ⋮ download menu
+  on one line, then the frame filter (from two frames with feedback: a chip menu from 960px, a native row below), the
+  day groups above and 50 rows per page with a pager. From 1200px the pane beside it shows the Fleet placeholder (the
+  `icon-message` bubble in a halo, "Select a message" / "Sélectionnez un retour", one muted hint); below 1200px the list
+  is alone. With no message kept there is no ⋮ and the placeholder reads "No feedback yet" / "Aucun retour pour
+  l’instant" (in the pane from 1200px, centred under the list title below). A frame filter with nothing to show keeps
+  its caption with an "All frames" link.
 - **Compact dialog.** The rename, invite and reassign dialogs (and the other compact ones): a 16px semi-bold title, a
   13px muted label over a 30px field, an optional muted 13px helper line under it (`.modal__helper`, Console-only markup:
   "This name appears in your list of frames.", "You get a link to send them. It is shown only once."), 16px between
