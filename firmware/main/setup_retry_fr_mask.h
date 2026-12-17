@@ -9,7 +9,7 @@
 
 #include <stdint.h>
 
-#define FP_SETUP_RETRY_FR_MASK_X 113
+#define FP_SETUP_RETRY_FR_MASK_X 254
 #define FP_SETUP_RETRY_FR_MASK_Y 1330
 #define FP_SETUP_RETRY_FR_MASK_W 693
 #define FP_SETUP_RETRY_FR_MASK_H 39

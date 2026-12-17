@@ -24,6 +24,9 @@
 #include "setup_keys_mask_800x480.h"
 #include "setup_first_fr_mask_800x480.h"
 #include "setup_first_en_mask_800x480.h"
+#include "setup_mark_mask_800x480.h"
+#include "setup_head_mask_800x480.h"
+#include "setup_steps_ink_mask_800x480.h"
 #else
 #include "setup_icon_mask.h"
 #include "setup_title_mask.h"
@@ -42,6 +45,9 @@
 #include "setup_keys_mask.h"
 #include "setup_first_fr_mask.h"
 #include "setup_first_en_mask.h"
+#include "setup_mark_mask.h"
+#include "setup_head_mask.h"
+#include "setup_steps_ink_mask.h"
 #endif
 
 static const fp_hold_mask_t k_icon = {
@@ -197,6 +203,33 @@ _Static_assert(FP_SETUP_FIRST_EN_MASK_X + FP_SETUP_FIRST_EN_MASK_W <= FP_FAULT_S
                FP_SETUP_FIRST_EN_MASK_Y + FP_SETUP_FIRST_EN_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
                "setup first_en mask exceeds the screen");
 
+static const fp_hold_mask_t k_mark = {
+    .x = FP_SETUP_MARK_MASK_X, .y = FP_SETUP_MARK_MASK_Y,
+    .w = FP_SETUP_MARK_MASK_W, .h = FP_SETUP_MARK_MASK_H,
+    .stride = FP_SETUP_MARK_MASK_STRIDE, .bits = fp_setup_mark_mask_bits,
+};
+_Static_assert(FP_SETUP_MARK_MASK_X + FP_SETUP_MARK_MASK_W <= FP_FAULT_SCREEN_WIDTH &&
+               FP_SETUP_MARK_MASK_Y + FP_SETUP_MARK_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
+               "setup mark mask exceeds the screen");
+
+static const fp_hold_mask_t k_head = {
+    .x = FP_SETUP_HEAD_MASK_X, .y = FP_SETUP_HEAD_MASK_Y,
+    .w = FP_SETUP_HEAD_MASK_W, .h = FP_SETUP_HEAD_MASK_H,
+    .stride = FP_SETUP_HEAD_MASK_STRIDE, .bits = fp_setup_head_mask_bits,
+};
+_Static_assert(FP_SETUP_HEAD_MASK_X + FP_SETUP_HEAD_MASK_W <= FP_FAULT_SCREEN_WIDTH &&
+               FP_SETUP_HEAD_MASK_Y + FP_SETUP_HEAD_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
+               "setup head mask exceeds the screen");
+
+static const fp_hold_mask_t k_steps_ink = {
+    .x = FP_SETUP_STEPS_INK_MASK_X, .y = FP_SETUP_STEPS_INK_MASK_Y,
+    .w = FP_SETUP_STEPS_INK_MASK_W, .h = FP_SETUP_STEPS_INK_MASK_H,
+    .stride = FP_SETUP_STEPS_INK_MASK_STRIDE, .bits = fp_setup_steps_ink_mask_bits,
+};
+_Static_assert(FP_SETUP_STEPS_INK_MASK_X + FP_SETUP_STEPS_INK_MASK_W <= FP_FAULT_SCREEN_WIDTH &&
+               FP_SETUP_STEPS_INK_MASK_Y + FP_SETUP_STEPS_INK_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
+               "setup steps_ink mask exceeds the screen");
+
 /* [part][lang], French first; the shared parts are the same in both. */
 static const fp_hold_mask_t *const kMasks[FP_SETUP_PART_COUNT][2] = {
     {&k_icon, &k_icon},
@@ -210,6 +243,9 @@ static const fp_hold_mask_t *const kMasks[FP_SETUP_PART_COUNT][2] = {
     {&k_back_ink, &k_back_ink},
     {&k_keys, &k_keys},
     {&k_first_fr, &k_first_en},
+    {&k_mark, &k_mark},
+    {&k_head, &k_head},
+    {&k_steps_ink, &k_steps_ink},
 };
 
 const fp_hold_mask_t *fp_setup_mask(fp_setup_part_t part, fp_setup_lang_t lang)

@@ -9,7 +9,7 @@
 
 #include <stdint.h>
 
-#define FP_SETUP_LINES_EN_MASK_X 112
+#define FP_SETUP_LINES_EN_MASK_X 384
 #define FP_SETUP_LINES_EN_MASK_Y 1330
 #define FP_SETUP_LINES_EN_MASK_W 432
 #define FP_SETUP_LINES_EN_MASK_H 39

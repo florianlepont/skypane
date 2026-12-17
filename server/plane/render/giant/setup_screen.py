@@ -10,9 +10,11 @@ that does not read the QR code, so they are printed small, at the bottom.
 `glyph_atlas(size)` is the font those run-time characters are drawn with.
 
 One language per screen, the frame's companion language (French until the
-server has said otherwise). The composition of the status screens
-(`status.py`): a large Wi-Fi mark, the giant title WI-FI, the QR code and
-one line under it. After a refused password ("failed") the screen is white
+server has said otherwise). In portrait every part is centred: the Wi-Fi
+mark, the giant title WI-FI, the QR code, one line under it and the
+fallback values; in landscape the QR code is on the right. A frame's first
+setup adds the getting-started step bar ("step 1 of 8") and is titled
+CONNEXION WI-FI. After a refused password ("failed") the screen is white
 on solid red, titled REFUSÉ, with the same QR code. Every part is drawn on
 the full panel, then the whole screen is fitted into the frame's visible
 window (`fit_window`).
@@ -47,13 +49,11 @@ DEFAULT_LANG = "fr"
 
 WORDS: Dict[str, Dict[str, str]] = {
     "fr": {
-        "fallback": "Sans appareil photo",
         "network": "Réseau",
         "password": "Mot de passe",
         "page": "Page",
     },
     "en": {
-        "fallback": "Without a camera",
         "network": "Network",
         "password": "Password",
         "page": "Page",
@@ -62,9 +62,14 @@ WORDS: Dict[str, Dict[str, str]] = {
 # The giant title of the screen; the same word in both languages.
 TITLE = "WI-FI"
 # The giant title on a frame's first setup (prepared for the
-# getting-started wizard, no network yet): the person is starting, not
-# only choosing a Wi-Fi.
-FIRST_TITLE: Dict[str, str] = {"fr": TITLE, "en": TITLE}
+# getting-started wizard, no network yet), one entry per line: the first
+# step of that wizard, under its step bar.
+FIRST_TITLE: Dict[str, Tuple[str, ...]] = {
+    "fr": ("CONNEXION", "WI-FI"),
+    "en": ("CONNECT", "WI-FI"),
+}
+# The label under the first setup's step bar, as "%d" (step) and "%d" (count).
+STEP_LABEL: Dict[str, str] = {"fr": "ÉTAPE %d SUR %d", "en": "STEP %d OF %d"}
 # The giant title after a refused password, on the red screen.
 REFUSED_TITLE: Dict[str, str] = {"fr": "REFUSÉ", "en": "REFUSED"}
 # The one line under the QR code, by language.
@@ -84,19 +89,21 @@ HINT_LINES: Dict[str, str] = {
     "en": "Hold A, B or C on the back for 3 seconds.",
 }
 
-# The fixed parts, each cut into its own mask: the Wi-Fi mark and the
-# giant title (shared by both languages and by the hint screen), the
-# first-setup title ("first"), the
-# fallback block at the bottom, the line under the QR code, the refused
-# screen's title ("band") and line ("retry"), the hint's line, and the
-# hint's picture of the frame's back: its white ("back") and black
-# ("back_ink") pixels and the red ring round the three keys ("keys").
+# The fixed parts, each cut into its own mask. The hint screen's: its
+# Wi-Fi mark ("icon"), giant title ("title"), line ("hint") and picture of
+# the frame's back, its white ("back") and black ("back_ink") pixels and
+# the red ring round the three keys ("keys"). The setup screen's: its
+# mark ("mark"), title ("head"), the first setup's step bar, step label
+# and title ("first") with the bar's black segments to come
+# ("steps_ink"), the fallback block at the bottom, the line under the QR
+# code, and the refused screen's title ("band") and line ("retry").
 PARTS = ("icon", "title", "fallback", "lines", "band", "retry", "hint",
-         "back", "back_ink", "keys", "first")
+         "back", "back_ink", "keys", "first", "mark", "head", "steps_ink")
 LANG_PARTS = ("fallback", "lines", "band", "retry", "hint", "first")
-SHARED_PARTS = ("icon", "title", "back", "back_ink", "keys")
+SHARED_PARTS = ("icon", "title", "back", "back_ink", "keys", "mark", "head", "steps_ink")
 # The colour each part is stamped in; White when not listed.
-PART_INK: Dict[str, int] = {"back_ink": pf.IDX_BLACK, "keys": pf.IDX_RED}
+PART_INK: Dict[str, int] = {
+    "back_ink": pf.IDX_BLACK, "keys": pf.IDX_RED, "steps_ink": pf.IDX_BLACK}
 
 ASSET_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "setup")
@@ -138,6 +145,36 @@ class QrBox:
 
 @dataclass(frozen=True)
 class SetupLayout:
+    """Where the setup screen's parts go. Portrait (`centred`) puts every
+    part on the panel's vertical axis: an x below is then the axis of that
+    text, and the passphrase is centred on `values[1]` at run time.
+    Landscape puts the QR code on the right and the rest flush left."""
+    centred: bool
+    margin: int
+    mark: Tuple[int, int, int, int]  # x, y, size, stroke of the Wi-Fi mark
+    head_x: int  # left edge (landscape) or axis (portrait) of the titles
+    head_y: int  # cap top of a one-line title
+    head_max_px: int
+    head_width: int
+    first_y: int  # cap top of the two-line first-setup title
+    first_max_px: int
+    bar: Tuple[int, int, int, int, int]  # x0, x1, y, thickness, gap
+    step: Tuple[int, int, int]  # x, y (top), px of "STEP 1 OF 8"
+    join_qr: QrBox
+    text: Tuple[int, int, int]  # x, y (top), px of the line under the code
+    labels: Tuple[Tuple[int, int], ...]  # network, password, page labels
+    values: Tuple[Tuple[int, int], ...]  # network, password, page values
+    small_px: int
+    value_px: int
+
+    @property
+    def anchor(self) -> str:
+        return "ma" if self.centred else "la"
+
+
+@dataclass(frozen=True)
+class HintLayout:
+    """The hint screen's mark, title and line, flush left."""
     margin: int
     icon_y: int
     icon_px: int
@@ -145,56 +182,92 @@ class SetupLayout:
     title_y: int  # cap top of the giant title
     title_max_px: int
     title_width: int
-    join_qr: QrBox
-    text_x: int
     text_y: int
     text_px: int
-    fallback_y: int
-    network_x: int
-    pass_x: int
-    page_x: int
-    value_label_y: int
-    value_y: int
-    small_px: int
-    value_px: int
 
 
 # Join payload "WIFI:T:WPA;S:SkyPane-XXXX;P:XXXXXXXX;;" is 38 bytes: version
 # 3 (29 modules) at medium error correction.
 JOIN_QR_MODULES = 29
+STEP_COUNT = 8
+# The Wi-Fi join is the first of the getting-started steps.
+FIRST_STEP = 1
+# Typical run-time values, used to centre the network and page columns.
+_SAMPLE_VALUES = (SSID_PREFIX + "7B2C", "K4PQ9WZT", PORTAL_ADDRESS)
+
+
+def _portrait_columns(w: int, label_px: int, value_px: int, lang_words) -> Tuple[
+        Tuple[Tuple[int, int], ...], Tuple[Tuple[int, int], ...]]:
+    small, big = fonts.inter_bold(label_px), fonts.inter_bold(value_px)
+    widths = [max(big.getlength(v), max(small.getlength(words[k]) for words in lang_words))
+              for v, k in zip(_SAMPLE_VALUES, ("network", "password", "page"))]
+    gap = 70
+    x = (w - sum(widths) - 2 * gap) / 2
+    labels, values = [], []
+    for i, width in enumerate(widths):
+        axis = x + width / 2
+        labels.append((round(axis), 1412))
+        # The network and page values are drawn from their left edge; the
+        # passphrase is centred on its axis at run time.
+        left = axis if i == 1 else axis - big.getlength(_SAMPLE_VALUES[i]) / 2
+        values.append((round(left), 1456))
+        x += width + gap
+    return tuple(labels), tuple(values)
 
 
 def setup_layout(size: Size) -> SetupLayout:
     """Every position of the setup screen at `size`, portrait 1200x1600 or
-    landscape 800x480, before it is fitted into the visible window. The
-    same composition as the status screens (`status.py`): a large mark
-    top-left, the giant title, then the QR code, one line and the small
-    fallback block at the bottom."""
+    landscape 800x480, before it is fitted into the visible window."""
     w, h = size
     if w < h:
         m = 110
+        module = 14
+        side = (JOIN_QR_MODULES + 8) * module
+        labels, values = _portrait_columns(w, 30, 42, WORDS.values())
         return SetupLayout(
-            margin=m, icon_y=170, icon_px=170, icon_stroke=24,
-            title_y=430, title_max_px=240, title_width=w - 2 * m,
-            join_qr=QrBox(m, 700, 16, JOIN_QR_MODULES),
-            text_x=m, text_y=1322, text_px=40,
-            fallback_y=1400, network_x=m, pass_x=500, page_x=820,
-            value_label_y=1404, value_y=1448, small_px=30, value_px=42)
+            centred=True, margin=m, mark=(w // 2 - 70, 190, 140, 20),
+            head_x=w // 2, head_y=420, head_max_px=230, head_width=w - 2 * m,
+            first_y=375, first_max_px=150,
+            bar=(m, w - m, 62, 14, 16), step=(w // 2, 104, 40),
+            join_qr=QrBox((w - side) // 2, 738, module, JOIN_QR_MODULES),
+            text=(w // 2, 1322, 40), labels=labels, values=values,
+            small_px=30, value_px=42)
     m = 34
-    join = QrBox(w - 33 - (JOIN_QR_MODULES + 8) * 9, 33, 9, JOIN_QR_MODULES)
+    module = 9
+    side = (JOIN_QR_MODULES + 8) * module
+    top = 58
+    join = QrBox(w - m - side, top + ((h - top - m) - side) // 2, module, JOIN_QR_MODULES)
+    room = join.x - m - 24
+    rows = tuple((m, 306 + i * 40) for i in range(3))
     return SetupLayout(
-        margin=m, icon_y=78, icon_px=64, icon_stroke=10,
-        title_y=176, title_max_px=96, title_width=join.x - 2 * m,
-        join_qr=join, text_x=m, text_y=300, text_px=20,
-        fallback_y=372, network_x=m, pass_x=m + 215, page_x=m + 385,
-        value_label_y=384, value_y=408, small_px=17, value_px=26)
+        centred=False, margin=m, mark=(m, 106, 78, 11),
+        head_x=m + 112, head_y=116, head_max_px=108, head_width=room - 112,
+        first_y=100, first_max_px=62,
+        bar=(m, w - m, 26, 7, 8), step=(m, 52, 19),
+        join_qr=join, text=(m, 252, 21),
+        labels=tuple((x, y + 5) for x, y in rows),
+        values=tuple((m + 138, y) for _x, y in rows),
+        small_px=17, value_px=25)
+
+
+def hint_layout(size: Size) -> HintLayout:
+    """The hint screen's positions at `size` (portrait or landscape)."""
+    w, h = size
+    if w < h:
+        return HintLayout(margin=110, icon_y=110, icon_px=240, icon_stroke=34,
+                          title_y=430, title_max_px=240, title_width=w - 220,
+                          text_y=1322, text_px=40)
+    join_x = w - 33 - (JOIN_QR_MODULES + 8) * 9
+    return HintLayout(margin=34, icon_y=34, icon_px=115, icon_stroke=16,
+                      title_y=175, title_max_px=120, title_width=join_x - 68,
+                      text_y=300, text_px=20)
 
 
 def suffix_x(size: Size) -> int:
     """Left edge of the four run-time hex digits, right after the fixed
     "SkyPane-" prefix at the value size."""
     lay = setup_layout(size)
-    return lay.network_x + round(fonts.inter_bold(lay.value_px).getlength(SSID_PREFIX))
+    return lay.values[0][0] + round(fonts.inter_bold(lay.value_px).getlength(SSID_PREFIX))
 
 
 def draw_wifi(draw: ImageDraw.ImageDraw, x: int, y: int, px: int, stroke: int,
@@ -208,23 +281,48 @@ def draw_wifi(draw: ImageDraw.ImageDraw, x: int, y: int, px: int, stroke: int,
     draw.ellipse((cx - dot, cy - dot, cx + dot, cy + dot), fill=ink)
 
 
-def _draw_title(draw: ImageDraw.ImageDraw, lay: SetupLayout, title: str, ink: int) -> None:
-    """The giant Anton title, flush left, its cap top at `lay.title_y`."""
+def _draw_lines(draw: ImageDraw.ImageDraw, lines: Tuple[str, ...], x: int, top: int,
+                max_px: int, width: int, centred: bool, ink: int) -> None:
+    """Giant Anton lines at one size, the first cap top at `top`, each
+    flush left at `x` or centred on it."""
+    font = fonts.anton(min(int(status.fit_anton(t, max_px, width).size) for t in lines))
+    cap_top, cap_bottom = status.ink_box(font, status.CAP_REFERENCE)[1::2]
+    step = round((cap_bottom - cap_top) * 1.22)
+    for i, line in enumerate(lines):
+        left, _t, right, _b = status.ink_box(font, line)
+        lx = x - (right - left) / 2 - left if centred else x - left
+        draw.text((lx, top + i * step - cap_top), line, font=font, fill=ink)
+
+
+def _draw_title(draw: ImageDraw.ImageDraw, lay: HintLayout, title: str, ink: int) -> None:
+    """The hint screen's giant title, flush left, its cap top at `lay.title_y`."""
     font = status.fit_anton(title, lay.title_max_px, lay.title_width)
     left, _top, _r, _b = status.ink_box(font, title)
     cap_top = status.ink_box(font, status.CAP_REFERENCE)[1]
     draw.text((lay.margin - left, lay.title_y - cap_top), title, font=font, fill=ink)
 
 
+def _draw_steps(draw: ImageDraw.ImageDraw, lay: SetupLayout, lang: str, ink: int) -> None:
+    """The done segments of the step bar and its label (the segments to
+    come are the black "steps_ink" part)."""
+    x0, x1, y, t, gap = lay.bar
+    seg = (x1 - x0 - gap * (STEP_COUNT - 1)) / STEP_COUNT
+    for i in range(FIRST_STEP):
+        sx = round(x0 + i * (seg + gap))
+        draw.rectangle((sx, y, round(sx + seg) - 1, y + t - 1), fill=ink)
+    x, top, px = lay.step
+    draw.text((x, top), STEP_LABEL[lang] % (FIRST_STEP, STEP_COUNT),
+              font=fonts.inter_bold(px), fill=ink, anchor=lay.anchor)
+
+
 def _draw_fallback(draw: ImageDraw.ImageDraw, lay: SetupLayout, lang: str, ink: int) -> None:
     words = WORDS[lang]
     small = fonts.inter_bold(lay.small_px)
-    _text(draw, lay.network_x, lay.value_label_y, words["network"], small, ink)
-    _text(draw, lay.pass_x, lay.value_label_y, words["password"], small, ink)
-    _text(draw, lay.page_x, lay.value_label_y, words["page"], small, ink)
+    for (x, y), key in zip(lay.labels, ("network", "password", "page")):
+        draw.text((x, y), words[key], font=small, fill=ink, anchor=lay.anchor)
     value_font = fonts.inter_bold(lay.value_px)
-    _text(draw, lay.network_x, lay.value_y, SSID_PREFIX, value_font, ink)
-    _text(draw, lay.page_x, lay.value_y, PORTAL_ADDRESS, value_font, ink)
+    _text(draw, lay.values[0][0], lay.values[0][1], SSID_PREFIX, value_font, ink)
+    _text(draw, lay.values[2][0], lay.values[2][1], PORTAL_ADDRESS, value_font, ink)
 
 
 def casing_size(size: Size) -> Size:
@@ -266,30 +364,54 @@ def _draw_keys(draw: ImageDraw.ImageDraw, size: Size, ink: int) -> None:
         radius=round(22 * s), outline=ink, width=max(3, round(8 * s)))
 
 
+def _draw_setup_part(draw: ImageDraw.ImageDraw, lay: SetupLayout, part: str, lang: str,
+                     ink: int) -> None:
+    line = {"lines": LINES, "retry": RETRY_LINES}
+    if part == "mark":
+        x, y, px, stroke = lay.mark
+        draw_wifi(draw, x, y, px, stroke, ink)
+    elif part in ("head", "band"):
+        title = TITLE if part == "head" else REFUSED_TITLE[lang]
+        _draw_lines(draw, (title,), lay.head_x, lay.head_y, lay.head_max_px,
+                    lay.head_width, lay.centred, ink)
+    elif part == "first":
+        _draw_steps(draw, lay, lang, ink)
+        _draw_lines(draw, FIRST_TITLE[lang], lay.head_x, lay.first_y, lay.first_max_px,
+                    lay.head_width, lay.centred, ink)
+    elif part == "steps_ink":
+        x0, x1, y, t, gap = lay.bar
+        seg = (x1 - x0 - gap * (STEP_COUNT - 1)) / STEP_COUNT
+        for i in range(FIRST_STEP, STEP_COUNT):
+            sx = round(x0 + i * (seg + gap))
+            draw.rectangle((sx, y, round(sx + seg) - 1, y + t - 1), fill=ink)
+    elif part in line:
+        x, y, px = lay.text
+        draw.text((x, y), line[part][lang], font=fonts.inter_bold(px), fill=ink,
+                  anchor=lay.anchor)
+    elif part == "fallback":
+        _draw_fallback(draw, lay, lang, ink)
+    else:
+        raise ValueError("unknown setup part %r" % (part,))
+
+
 def _draw_part(draw: ImageDraw.ImageDraw, size: Size, part: str, lang: str,
                ink: int) -> None:
-    lay = setup_layout(size)
     if part in ("back", "back_ink"):
         _draw_back(draw, size, part == "back", ink)
         return
     if part == "keys":
         _draw_keys(draw, size, ink)
         return
-    line = {"lines": LINES, "retry": RETRY_LINES, "hint": HINT_LINES}
+    hint = hint_layout(size)
     if part == "icon":
-        draw_wifi(draw, lay.margin, lay.icon_y, lay.icon_px, lay.icon_stroke, ink)
+        draw_wifi(draw, hint.margin, hint.icon_y, hint.icon_px, hint.icon_stroke, ink)
     elif part == "title":
-        _draw_title(draw, lay, TITLE, ink)
-    elif part == "band":
-        _draw_title(draw, lay, REFUSED_TITLE[lang], ink)
-    elif part == "first":
-        _draw_title(draw, lay, FIRST_TITLE[lang], ink)
-    elif part in line:
-        _text(draw, lay.text_x, lay.text_y, line[part][lang], fonts.inter_bold(lay.text_px), ink)
-    elif part == "fallback":
-        _draw_fallback(draw, lay, lang, ink)
+        _draw_title(draw, hint, TITLE, ink)
+    elif part == "hint":
+        _text(draw, hint.margin, hint.text_y, HINT_LINES[lang], fonts.inter_bold(hint.text_px),
+              ink)
     else:
-        raise ValueError("unknown setup part %r" % (part,))
+        _draw_setup_part(draw, setup_layout(size), part, lang, ink)
 
 
 def part_canvas(size: Size, part: str, lang: str = DEFAULT_LANG) -> Image.Image:
@@ -330,12 +452,17 @@ def compose_fixed(canvas: Image.Image, size: Size, lang: str, failed: bool,
                   first: bool = False) -> None:
     """The fixed parts on `canvas` (a field of `size`), as the firmware
     stamps them: the mark, the fallback block, then the title (the
-    first-setup one when `first`) and the line under the QR code, or their
-    refused versions on a failed screen."""
-    _stamp_part(canvas, size, "icon", lang)
+    first setup's step bar and title when `first`) and the line under the
+    QR code, or their refused versions on a failed screen."""
+    _stamp_part(canvas, size, "mark", lang)
     _stamp_part(canvas, size, "fallback", lang)
-    title = "first" if first else "title"
-    for part in (("band", "retry") if failed else (title, "lines")):
+    if failed:
+        parts: Tuple[str, ...] = ("band", "retry")
+    elif first:
+        parts = ("first", "steps_ink", "lines")
+    else:
+        parts = ("head", "lines")
+    for part in parts:
         _stamp_part(canvas, size, part, lang)
 
 
@@ -345,7 +472,7 @@ def build_setup(size: Size, *, flat: bool = False, lang: str = DEFAULT_LANG,
                 window: Optional[Window] = None, first: bool = False) -> Image.Image:
     """"P"-mode setup screen of `size` in `lang`; `failed` after a refused
     password draws it white on solid red, titled REFUSÉ; `first` titles it
-    for a frame's first setup (DÉMARRAGE). With `ssid_suffix`
+    for a frame's first setup (step bar, CONNEXION WI-FI). With `ssid_suffix`
     and `passphrase` the QR box and the run-time characters are drawn as
     the firmware draws them; with `window` the result is fitted into that
     visible window."""
@@ -474,5 +601,17 @@ def _draw_runtime(canvas: Image.Image, size: Size, ssid_suffix: str,
     lay = setup_layout(size)
     atlas = glyph_atlas(size)
     _draw_qr(canvas, lay.join_qr, join_payload(ssid_suffix, passphrase))
-    _stamp_text(canvas, suffix_x(size), lay.value_y, ssid_suffix, atlas)
-    _stamp_text(canvas, lay.pass_x, lay.value_y, passphrase, atlas)
+    _stamp_text(canvas, suffix_x(size), lay.values[0][1], ssid_suffix, atlas)
+    _stamp_text(canvas, pass_x(size, passphrase), lay.values[1][1], passphrase, atlas)
+
+
+def pass_x(size: Size, passphrase: str) -> int:
+    """Left edge of the run-time passphrase: centred on its column's axis
+    in portrait (the sum of its glyph advances, as the firmware measures
+    it), flush left in landscape."""
+    lay = setup_layout(size)
+    x = lay.values[1][0]
+    if not lay.centred:
+        return x
+    atlas = glyph_atlas(size)
+    return x - sum(atlas[c].advance for c in passphrase) // 2
