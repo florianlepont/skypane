@@ -2087,11 +2087,16 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     display: grid;
     grid-template-columns: var(--console-list-w) minmax(0, 1fr);
     gap: var(--space-xl);
-    align-items: start;
+  }
+
+  /* Each column keeps its own height instead of stretching to the taller one. */
+  .dashboard-shell--console .retours-split__main {
+    align-self: start;
   }
 
   .dashboard-shell--console .retours-split__list {
     display: block;
+    align-self: start;
     padding-right: var(--space-md);
     border-right: 1px solid var(--console-line);
   }
