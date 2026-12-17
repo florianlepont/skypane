@@ -888,8 +888,10 @@ page (`companion/console/users.py`), runs `server/account_deletion.py` in one
 fleet transaction: owned frames are retired with their directory and history
 archives wiped, the person's places, sessions, co-manager rows and user row
 go, and the audit log is redacted; then `companion/identity_delete.py` deletes
-the Auth0 user (`delete:users`). The Management scopes the companion needs
-are `create:users`, `create:user_tickets`, `delete:users` and `update:users`.
+the Auth0 user (`delete:users`), found by address on the SkyPane database
+connection (`read:users`) when the account never signed in. The Management
+scopes the companion needs are `create:users`, `create:user_tickets`,
+`delete:users`, `update:users` and `read:users`.
 
 **Hardware profiles.** `server/hardware.py` is a committed registry of
 hardware types: resolution, palette, layout family (portrait or landscape),

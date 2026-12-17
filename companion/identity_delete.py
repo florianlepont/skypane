@@ -20,8 +20,14 @@ _STORE_ERRORS = (sqlite3.Error, fleet_db.FleetDbError, OSError)
 
 
 def delete_identity(state_dir, result):
-    """Delete the Auth0 user behind the deleted account; audit a failure."""
-    outcome = auth0_management.delete_user(os.environ, result.iss, result.sub)
+    """Delete the Auth0 user behind the deleted account; audit a failure.
+
+    An account that never signed in has no stored identity, but its
+    invitation created an Auth0 user: that one is found by its address."""
+    if not result.iss and not result.sub:
+        outcome = auth0_management.delete_invited_user(os.environ, result.email)
+    else:
+        outcome = auth0_management.delete_user(os.environ, result.iss, result.sub)
     if outcome.ok:
         return
     # The person is gone: the row names them as the redacted label, never by
