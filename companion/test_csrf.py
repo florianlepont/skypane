@@ -419,7 +419,8 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
     update_settings_posts = {
         ("POST", routes.Exact(path)) for path in (
             "/update-settings/mode", "/update-settings/accept", "/update-settings/cancel",
-            "/wifi-change", "/wifi-change/cancel", "/wifi-change/ack")}
+            "/wifi-change", "/wifi-change/cancel", "/wifi-change/ack",
+            "/feedback", "/feedback/dismiss")}
     pair_frame_post = {("POST", routes.Exact("/pair-frame"))}
     account_name_post = {
         ("POST", routes.Exact("/account/name")), ("POST", routes.Exact("/account/delete")),

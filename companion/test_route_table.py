@@ -210,7 +210,7 @@ def test_owner_device_routes_are_exactly_the_user_reachable_frame_routes():
     assert admin_device_only == {
         ("POST", routes.Exact(routes.QUICK_LED_ROUTE)),
     }
-    assert len(owner) == 35
+    assert len(owner) == 37
     admin_device = {
         (r.method, r.matcher) for r in routes.ROUTES
         if r.access == routes.ADMIN_DEVICE}

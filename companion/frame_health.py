@@ -465,6 +465,21 @@ def _read(
     )
 
 
+def first_checkin(state_dir: str) -> Optional[datetime]:
+    """The frame's first check-in still on record (UTC), or None when it
+    never checked in or its history cannot be read. Never raises."""
+    if not os.path.isfile(history_db.history_db_path(state_dir)):
+        return None
+    try:
+        conn = _connect_read_only(state_dir)
+        try:
+            return _first_checkin(conn)
+        finally:
+            conn.close()
+    except (sqlite3.Error, OSError, ValueError, OverflowError):
+        return None
+
+
 def summarize(
     state_dir: str, now: datetime, period: Optional[str] = None,
     start: Optional[datetime] = None, end: Optional[datetime] = None,

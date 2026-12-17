@@ -670,6 +670,14 @@
    "location": "/login?next=%2Fdetection&expired=1",
    "status": 303
   },
+  "POST /feedback": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /feedback/dismiss": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /fleet/frames/d_00000000/calibration-clear": {
    "location": "/login?expired=1",
    "status": 303

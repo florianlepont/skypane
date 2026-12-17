@@ -278,6 +278,8 @@ _UNAUTH_POST_REQUESTS = (
     "/wifi-change",
     "/wifi-change/cancel",
     "/wifi-change/ack",
+    "/feedback",
+    "/feedback/dismiss",
     _NOT_FOUND_PATH,
 )
 
