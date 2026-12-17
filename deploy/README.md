@@ -1591,9 +1591,13 @@ owner's, in the Auth0 dashboard:
 
 1. Create a **Machine to Machine** application (a separate one from the
    Regular Web Application above).
-2. Authorise it for the **Auth0 Management API** with exactly four
-   permissions, `create:users`, `create:user_tickets`, `delete:users` and
-   `update:users`, and no other (no read permission). `update:users` lets a
+2. Authorise it for the **Auth0 Management API** with exactly five
+   permissions, `create:users`, `create:user_tickets`, `delete:users`,
+   `update:users` and `read:users`, and no other. `read:users` finds the
+   Auth0 user an invitation created when the account is deleted before it
+   ever signed in (SkyPane learns the Auth0 id only at the first sign-in);
+   without it that deletion leaves the Auth0 user behind and the audit row
+   says `permission_denied`. `update:users` lets a
    person change their e-mail address from Account; without it the change
    fails with "Your address could not be changed" and the audit row says
    `permission_denied`. `create:user_tickets` also serves the Account

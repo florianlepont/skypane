@@ -10,6 +10,8 @@ no others:
     create:user_tickets   POST /api/v2/tickets/password-change
     delete:users          DELETE /api/v2/users/{id}
     update:users          PATCH /api/v2/users/{id} (address change)
+    read:users            GET /api/v2/users-by-email (deleting an invited
+                          person who never signed in)
 
 The client credential is read only from the environment (the environment
 file on the server); it is never written anywhere. This module does not log
@@ -83,6 +85,7 @@ REASON_EXISTS = "exists"
 REASON_CHANGE_EMAIL = "change_email_failed"
 REASON_OTHER_TENANT = "other_tenant"
 REASON_DELETE = "delete_failed"
+REASON_LOOKUP = "lookup_failed"
 
 # A sign-in subject as Auth0 issues it ("auth0|<id>", "google-oauth2|<id>"):
 # printable, no space, bounded; it is sent percent-encoded as one path segment.
@@ -104,6 +107,8 @@ class TransportError(Exception):
 Transport = Callable[[str, Mapping[str, Any], Mapping[str, str]], Reply]
 # A deleter takes (url, headers) and returns a Reply or raises TransportError.
 Deleter = Callable[[str, Mapping[str, str]], Reply]
+# A getter has the same shape, for GET.
+Getter = Deleter
 
 
 @dataclasses.dataclass(frozen=True)
@@ -208,6 +213,11 @@ def requests_post_json(url: str, document: Mapping[str, Any],
 def requests_delete(url: str, headers: Mapping[str, str]) -> Reply:
     """DELETE with the same hardened settings as `requests_post_json`."""
     return _hardened("DELETE", url, None, headers)
+
+
+def requests_get(url: str, headers: Mapping[str, str]) -> Reply:
+    """GET with the same hardened settings as `requests_post_json`."""
+    return _hardened("GET", url, None, headers)
 
 
 def requests_patch_json(url: str, document: Mapping[str, Any],
@@ -554,3 +564,78 @@ def delete_user(environ: Mapping[str, str], iss: str | None, sub: str | None,
     if reply.status == 403:
         return Result(False, REASON_FORBIDDEN)
     return Result(False, _failure(reply, REASON_DELETE))
+
+
+def _connection_users(cfg: MgmtConfig, reply: Reply) -> list[str] | None:
+    """The ids of the users in a users-by-email answer whose identity is on
+    the configured connection, or None for a malformed answer."""
+    try:
+        docs = json.loads(reply.body)
+    except (ValueError, UnicodeError):
+        return None
+    if not isinstance(docs, list):
+        return None
+    found = []
+    for doc in docs:
+        if not isinstance(doc, dict):
+            return None
+        identities = doc.get("identities")
+        user_id = doc.get("user_id")
+        if not isinstance(identities, list) or not _valid_sub(user_id):
+            return None
+        if any(isinstance(i, dict) and i.get("connection") == cfg.connection
+               for i in identities):
+            found.append(str(user_id))
+    return found
+
+
+def _delete_ids(cfg: MgmtConfig, token: str, ids: list[str], delete: Deleter) -> Result:
+    for user_id in ids:
+        url = cfg.base_url + "/api/v2/users/" + urllib.parse.quote(user_id, safe="")
+        try:
+            reply = delete(url, {"Authorization": "Bearer " + token})
+        except Exception:  # a broken transport must not escape to the caller
+            return Result(False, REASON_UNREACHABLE)
+        if reply.status == 403:
+            return Result(False, REASON_FORBIDDEN)
+        if reply.status not in (204, 200, 404):
+            return Result(False, _failure(reply, REASON_DELETE))
+    return Result(True)
+
+
+def delete_invited_user(environ: Mapping[str, str], email: str,
+                        post: Transport = requests_post_json,
+                        get: Getter = requests_get,
+                        delete: Deleter = requests_delete) -> Result:
+    """Delete the Auth0 user that an invitation created for `email`, for an
+    account deleted before it ever signed in (SkyPane learns the Auth0 id
+    only at the first sign-in).
+
+    Only users of the configured database connection are touched, so a
+    social or other-connection user with the same address is left alone. No
+    such user counts as deleted. Without a Management API configuration no
+    invitation created one either, so there is nothing to do. Never raises;
+    the address never appears in a result.
+    """
+    cfg = from_env(environ)
+    if cfg is None:
+        return Result(True)
+    if not isinstance(email, str) or not _valid_email(email.strip().lower()):
+        return Result(False, REASON_BAD_EMAIL)
+    token, reason = _access_token(cfg, post)
+    if not token:
+        return Result(False, reason)
+    query = urllib.parse.urlencode({"email": email.strip().lower()})
+    try:
+        reply = get(cfg.base_url + "/api/v2/users-by-email?" + query,
+                    {"Authorization": "Bearer " + token})
+    except Exception:  # a broken transport must not escape to the caller
+        return Result(False, REASON_UNREACHABLE)
+    if reply.status == 403:
+        return Result(False, REASON_FORBIDDEN)
+    if reply.status != 200:
+        return Result(False, _failure(reply, REASON_LOOKUP))
+    ids = _connection_users(cfg, reply)
+    if ids is None:
+        return Result(False, REASON_BAD_RESPONSE)
+    return _delete_ids(cfg, token, ids, delete)
