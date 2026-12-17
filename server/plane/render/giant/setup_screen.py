@@ -64,7 +64,7 @@ TITLE = "WI-FI"
 # The giant title on a frame's first setup (prepared for the
 # getting-started wizard, no network yet): the person is starting, not
 # only choosing a Wi-Fi.
-FIRST_TITLE: Dict[str, str] = {"fr": "DÉMARRAGE", "en": "SETUP"}
+FIRST_TITLE: Dict[str, str] = {"fr": TITLE, "en": TITLE}
 # The giant title after a refused password, on the red screen.
 REFUSED_TITLE: Dict[str, str] = {"fr": "REFUSÉ", "en": "REFUSED"}
 # The one line under the QR code, by language.
@@ -174,7 +174,7 @@ def setup_layout(size: Size) -> SetupLayout:
     if w < h:
         m = 110
         return SetupLayout(
-            margin=m, icon_y=110, icon_px=240, icon_stroke=34,
+            margin=m, icon_y=170, icon_px=170, icon_stroke=24,
             title_y=430, title_max_px=240, title_width=w - 2 * m,
             join_qr=QrBox(m, 700, 16, JOIN_QR_MODULES),
             text_x=m, text_y=1322, text_px=40,
@@ -183,8 +183,8 @@ def setup_layout(size: Size) -> SetupLayout:
     m = 34
     join = QrBox(w - 33 - (JOIN_QR_MODULES + 8) * 9, 33, 9, JOIN_QR_MODULES)
     return SetupLayout(
-        margin=m, icon_y=70, icon_px=80, icon_stroke=12,
-        title_y=196, title_max_px=110, title_width=join.x - 2 * m,
+        margin=m, icon_y=78, icon_px=64, icon_stroke=10,
+        title_y=176, title_max_px=96, title_width=join.x - 2 * m,
         join_qr=join, text_x=m, text_y=300, text_px=20,
         fallback_y=372, network_x=m, pass_x=m + 215, page_x=m + 385,
         value_label_y=384, value_y=408, small_px=17, value_px=26)
