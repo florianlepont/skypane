@@ -114,14 +114,14 @@ def handle_list(h, m):
     return h._console_page(
         FEEDBACK_ROUTE, page.TITLE,
         lambda: page.render_list(build_list_view(h.args.state_dir, frame, number, _now())),
-        action_html=page.list_actions_html)
+        omit_title=True)
 
 
 def _unavailable(h):
     """The list page saying the feedback cannot be read right now (503)."""
     return h._console_page(
         FEEDBACK_ROUTE, page.TITLE,
-        lambda: page.render_list(_failed_view(None, _now())), status=503)
+        lambda: page.render_list(_failed_view(None, _now())), status=503, omit_title=True)
 
 
 def _load_detail(h, feedback_id, now):

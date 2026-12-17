@@ -249,12 +249,13 @@ def test_the_fleet_list_header_menu_links_the_health_download(rig, lang, label):
 
 @pytest.mark.parametrize("lang,label", [
     ("en", "Download feedback (CSV)"), ("fr", "Télécharger les retours (CSV)")])
-def test_the_feedback_list_header_menu_links_the_feedback_download(rig, lang, label):
+def test_the_feedback_list_head_menu_links_the_feedback_download(rig, lang, label):
+    rig.add("The picture is lovely.")
     status, _h, body = rig.get("/console/feedback?frame=" + rig.fleet.a1, lang=lang)
 
     assert status == 200
     doc = parse_html(body.decode("utf-8"))
-    menu = doc.select_one(".page-header details.export-menu")
+    menu = doc.select_one(".fleet-list__title .fleet-list__actions details.export-menu")
     items = menu.select(".row-menu__item")
     assert [(item.attrs["href"], item.text().strip()) for item in items] == [(FEEDBACK, label)]
     assert items[0].select_one('use[href="#icon-download"]') is not None
