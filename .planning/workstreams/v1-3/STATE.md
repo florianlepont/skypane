@@ -8,7 +8,7 @@ status: executing
 stopped_at: Phase 76 complete, Phase 77 in progress (bench and fw-v1.2.9 remain)
 last_updated: "2026-12-17T10:00:00.000Z"
 last_activity: 2026-12-17
-last_activity_desc: Phase 86 (Account and Data) verified live and closed
+last_activity_desc: Phase 84 context gathered (84-CONTEXT.md)
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 17
