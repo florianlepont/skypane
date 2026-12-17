@@ -13,7 +13,7 @@ Rows are plain links to the same page of each frame under its own
 /devices/<id> prefix, built from the request scope's own frame list and
 never from request text. A frame has no MAC, token or secret to leak.
 """
-from companion import device_scope, frame_status, i18n
+from companion import device_scope, frame_status, i18n, prefs
 from companion.ui.base import escape_html
 
 MENU_CLASS = "frame-menu"
@@ -22,11 +22,10 @@ ROW_CLASS = "frame-row"
 _ARIA_TEXT = i18n.msg("nav.frame_strip_aria", "Your frames")
 _SEEN_TEXT = i18n.msg("nav.frame_tile_seen", "Seen %s")
 _ADD_TEXT = i18n.msg("nav.frame_tile_add", "Add a frame")
+_SOON_TEXT = i18n.msg("account.add_frame_soon", "Coming soon")
 _SHARED_BY_TEXT = i18n.msg("account.shared_by", "Shared by %s")
 _BUTTON_TEXT = i18n.msg("nav.frame_button", "Choose a frame")
 
-# Where the Add a frame row leads, for an administrator and for anyone else.
-_ADD_FRAME_HREF = "/pair-frame"
 
 def _shell():
     # Imported on use: companion.ui.shell imports this module.
@@ -97,9 +96,24 @@ def _action_row_html(modifier, href, label, glyph_html, detail="", is_current=Fa
 
 
 def add_row_html():
-    """The Add a frame row: a link to the Add a frame page (which offers an
-    administrator the Owner choice)."""
-    return _action_row_html("add", _ADD_FRAME_HREF, i18n.t(_ADD_TEXT), "+")
+    """The Add a frame row, greyed and inert with a "Coming soon" line: a
+    frame is claimed from its own QR code, and pairing by code is the
+    administrator's tool, reached from their Account page."""
+    return (
+        '<li><span class="%(cls)s %(cls)s--add %(cls)s--soon" aria-disabled="true">'
+        '<span class="%(cls)s__icon" aria-hidden="true">+</span>'
+        '<span class="%(cls)s__text"><span class="%(cls)s__name">%(label)s</span>'
+        '<span class="%(cls)s__soon">%(soon)s</span></span></span></li>') % {
+            "cls": ROW_CLASS, "label": escape_html(i18n.t(_ADD_TEXT)),
+            "soon": escape_html(i18n.t(_SOON_TEXT))}
+
+
+def _add_row_for_viewer():
+    """The Add a frame row for the signed-in person, or "" with none: their
+    Add a frame page (the button only appears in the personal space)."""
+    if prefs.current_principal() is None:
+        return ""
+    return add_row_html()
 
 
 def _button_html(name, dot_html):
@@ -139,8 +153,8 @@ def personal_menu_html(active):
         return ""
     now = device_scope.now_epoch()
     entries = shell._sheet_entries(active, now)
-    tail = ""
-    if len(entries) < 2:
+    tail = _add_row_for_viewer()
+    if len(entries) < 2 and not tail:
         return ""
     # The owner line tells frames apart: a lone frame needs none.
     rows = "".join(

@@ -78,17 +78,18 @@ def test_choosing_a_row_keeps_the_page_for_the_other_frame(new_context, app, rou
         context.close()
 
 
-def test_the_add_row_is_last_and_opens_the_pairing_flow(new_context, app):
-    """a user's popover (and an administrator's on a personal page) ends with an Add a frame
-    row to the Add a frame page; and the Fleet page's primary button leads to Prepare a frame"""
+def test_the_add_row_is_last_greyed_and_inert(new_context, app):
+    """the personal popover ends with a greyed Add a frame row that is not a link (a frame is
+    claimed from its own QR code); and the Fleet page's primary button leads to Prepare a frame"""
     context, page = _open(
         new_context, app, _live_path(app, "/display"), viewport=VIEWPORT_DESKTOP)
     try:
         open_menu(page)
-        last = page.locator(MENU + " ul.frame-menu__list > li").last.locator("a")
-        assert last.get_attribute("class").split() == ["frame-row", "frame-row--add"]
-        assert last.inner_text().strip().endswith("Add a frame")
-        assert page.locator(ADD).get_attribute("href") == "/pair-frame"
+        last = page.locator(MENU + " ul.frame-menu__list > li").last
+        assert last.locator("a").count() == 0
+        soon = last.locator(".frame-row--add")
+        assert soon.get_attribute("aria-disabled") == "true"
+        assert "Add a frame" in soon.inner_text() and "Coming soon" in soon.inner_text()
         page.goto(app.server.base_url() + "/fleet")
         assert page.locator(".fleet-add-button").count() == 0
         page.locator(".fleet-prepare-button").click()
@@ -205,7 +206,8 @@ def test_geometry_no_overflow_and_no_layout_shift(new_context, app, viewport, sc
             box = page.locator(ROW).nth(index).bounding_box()
             assert box["height"] >= ROW_FLOOR, (index, box)
         label = "Ajouter un cadre" if lang == "fr" else "Add a frame"
-        assert page.locator(ADD).inner_text().strip().endswith(label)
+        assert label in page.locator(ADD).inner_text()
+        assert page.locator(ADD).bounding_box()["height"] >= ROW_FLOOR
         pic = page.locator(FRAMES + " .frame-row__pic").first.bounding_box()
         assert pic["width"] > 0 and pic["height"] > pic["width"]
         assert not _assert_no_page_overflow(

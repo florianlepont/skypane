@@ -67,8 +67,11 @@ def test_the_strip_is_a_labelled_list_of_plain_links(fleet):
     assert strip.attrs["aria-label"] == "Your frames"
     for tag in ("dialog", "form", "select", "button", "script"):
         assert not root.select(tag)
-    assert not strip.select("a.frame-row--add")
-    assert all(a.attrs["href"].startswith("/devices/") for a in strip.select("a.frame-row"))
+    add = strip.select("a.frame-row--add")
+    assert not add and len(strip.select("span.frame-row--soon")) == 1
+    assert all(
+        a.attrs["href"].startswith("/devices/")
+        for a in strip.select("a.frame-row") if a not in add)
 
 
 def test_the_strip_is_french_in_french(fleet):
@@ -87,6 +90,8 @@ def test_the_strip_is_french_in_french(fleet):
     finally:
         prefs.set_request_prefs(lang="en")
     assert root.select_one("ul.frame-menu__list").attrs["aria-label"] == "Vos cadres"
+    soon = root.select_one("span.frame-row--add").text()
+    assert "Ajouter un cadre" in soon and "Bientôt disponible" in soon
     seen = [n.text().strip() for n in root.select(".frame-row__seen")]
     assert seen and all(word == "Pas encore vu" for word in seen)
 
