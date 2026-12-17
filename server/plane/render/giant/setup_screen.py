@@ -28,7 +28,7 @@ from PIL import Image, ImageDraw, ImageFont
 from server import panel_format as pf
 from server.plane import dither
 from server.plane.render import style
-from server.plane.render.giant import fonts, status
+from server.plane.render.giant import fonts, status, step_bar
 
 Size = Tuple[int, int]
 Window = Tuple[int, int, int, int]
@@ -68,8 +68,7 @@ FIRST_TITLE: Dict[str, Tuple[str, ...]] = {
     "fr": ("CONNEXION", "WI-FI"),
     "en": ("CONNECT", "WI-FI"),
 }
-# The label under the first setup's step bar, as "%d" (step) and "%d" (count).
-STEP_LABEL: Dict[str, str] = {"fr": "ÉTAPE %d SUR %d", "en": "STEP %d OF %d"}
+
 # The giant title after a refused password, on the red screen.
 REFUSED_TITLE: Dict[str, str] = {"fr": "REFUSÉ", "en": "REFUSED"}
 # The one line under the QR code, by language.
@@ -158,8 +157,6 @@ class SetupLayout:
     head_width: int
     first_y: int  # cap top of the two-line first-setup title
     first_max_px: int
-    bar: Tuple[int, int, int, int, int]  # x0, x1, y, thickness, gap
-    step: Tuple[int, int, int]  # x, y (top), px of "STEP 1 OF 8"
     join_qr: QrBox
     text: Tuple[int, int, int]  # x, y (top), px of the line under the code
     labels: Tuple[Tuple[int, int], ...]  # network, password, page labels
@@ -189,7 +186,6 @@ class HintLayout:
 # Join payload "WIFI:T:WPA;S:SkyPane-XXXX;P:XXXXXXXX;;" is 38 bytes: version
 # 3 (29 modules) at medium error correction.
 JOIN_QR_MODULES = 29
-STEP_COUNT = 8
 # The Wi-Fi join is the first of the getting-started steps.
 FIRST_STEP = 1
 # Typical run-time values, used to centre the network and page columns.
@@ -228,7 +224,6 @@ def setup_layout(size: Size) -> SetupLayout:
             centred=True, margin=m, mark=(w // 2 - 70, 190, 140, 20),
             head_x=w // 2, head_y=420, head_max_px=230, head_width=w - 2 * m,
             first_y=375, first_max_px=150,
-            bar=(m, w - m, 62, 14, 16), step=(w // 2, 104, 40),
             join_qr=QrBox((w - side) // 2, 738, module, JOIN_QR_MODULES),
             text=(w // 2, 1322, 40), labels=labels, values=values,
             small_px=30, value_px=42)
@@ -243,7 +238,6 @@ def setup_layout(size: Size) -> SetupLayout:
         centred=False, margin=m, mark=(m, 106, 78, 11),
         head_x=m + 112, head_y=116, head_max_px=108, head_width=room - 112,
         first_y=100, first_max_px=62,
-        bar=(m, w - m, 26, 7, 8), step=(m, 52, 19),
         join_qr=join, text=(m, 252, 21),
         labels=tuple((x, y + 5) for x, y in rows),
         values=tuple((m + 138, y) for _x, y in rows),
@@ -302,19 +296,6 @@ def _draw_title(draw: ImageDraw.ImageDraw, lay: HintLayout, title: str, ink: int
     draw.text((lay.margin - left, lay.title_y - cap_top), title, font=font, fill=ink)
 
 
-def _draw_steps(draw: ImageDraw.ImageDraw, lay: SetupLayout, lang: str, ink: int) -> None:
-    """The done segments of the step bar and its label (the segments to
-    come are the black "steps_ink" part)."""
-    x0, x1, y, t, gap = lay.bar
-    seg = (x1 - x0 - gap * (STEP_COUNT - 1)) / STEP_COUNT
-    for i in range(FIRST_STEP):
-        sx = round(x0 + i * (seg + gap))
-        draw.rectangle((sx, y, round(sx + seg) - 1, y + t - 1), fill=ink)
-    x, top, px = lay.step
-    draw.text((x, top), STEP_LABEL[lang] % (FIRST_STEP, STEP_COUNT),
-              font=fonts.inter_bold(px), fill=ink, anchor=lay.anchor)
-
-
 def _draw_fallback(draw: ImageDraw.ImageDraw, lay: SetupLayout, lang: str, ink: int) -> None:
     words = WORDS[lang]
     small = fonts.inter_bold(lay.small_px)
@@ -364,8 +345,9 @@ def _draw_keys(draw: ImageDraw.ImageDraw, size: Size, ink: int) -> None:
         radius=round(22 * s), outline=ink, width=max(3, round(8 * s)))
 
 
-def _draw_setup_part(draw: ImageDraw.ImageDraw, lay: SetupLayout, part: str, lang: str,
+def _draw_setup_part(draw: ImageDraw.ImageDraw, size: Size, part: str, lang: str,
                      ink: int) -> None:
+    lay = setup_layout(size)
     line = {"lines": LINES, "retry": RETRY_LINES}
     if part == "mark":
         x, y, px, stroke = lay.mark
@@ -375,15 +357,11 @@ def _draw_setup_part(draw: ImageDraw.ImageDraw, lay: SetupLayout, part: str, lan
         _draw_lines(draw, (title,), lay.head_x, lay.head_y, lay.head_max_px,
                     lay.head_width, lay.centred, ink)
     elif part == "first":
-        _draw_steps(draw, lay, lang, ink)
+        step_bar.draw_done(draw, size, FIRST_STEP, lang, ink)
         _draw_lines(draw, FIRST_TITLE[lang], lay.head_x, lay.first_y, lay.first_max_px,
                     lay.head_width, lay.centred, ink)
     elif part == "steps_ink":
-        x0, x1, y, t, gap = lay.bar
-        seg = (x1 - x0 - gap * (STEP_COUNT - 1)) / STEP_COUNT
-        for i in range(FIRST_STEP, STEP_COUNT):
-            sx = round(x0 + i * (seg + gap))
-            draw.rectangle((sx, y, round(sx + seg) - 1, y + t - 1), fill=ink)
+        step_bar.draw_todo(draw, size, FIRST_STEP, ink)
     elif part in line:
         x, y, px = lay.text
         draw.text((x, y), line[part][lang], font=fonts.inter_bold(px), fill=ink,
@@ -411,7 +389,7 @@ def _draw_part(draw: ImageDraw.ImageDraw, size: Size, part: str, lang: str,
         _text(draw, hint.margin, hint.text_y, HINT_LINES[lang], fonts.inter_bold(hint.text_px),
               ink)
     else:
-        _draw_setup_part(draw, setup_layout(size), part, lang, ink)
+        _draw_setup_part(draw, size, part, lang, ink)
 
 
 def part_canvas(size: Size, part: str, lang: str = DEFAULT_LANG) -> Image.Image:

@@ -598,7 +598,7 @@ def _wizard_screen(root_state_dir, ctx, hardware_type, image, mark_banded, mode)
             pass
         return image, mark_banded
     try:
-        panel = byos_wizard.claimed_panel(root_state_dir, ctx.mac, hardware_type)
+        panel = byos_wizard.claimed_panel(root_state_dir, ctx.state_dir, ctx.mac, hardware_type)
     except (ValueError, OSError):
         panel = None
     if panel is None or len(panel) != len(image):
@@ -958,14 +958,14 @@ def _retired_panel(directory, profile, margins):
 
 def _pairing_panel(conn, directory, current, profile, margins, now):
     """The pairing screen drawn in the frame's own window, or for a frame
-    prepared for the getting-started wizard its "continue on your phone"
+    prepared for the getting-started wizard its "scan this new code"
     screen, whose QR code carries the same code. A live, unexpired code is
     never re-issued while its screen for the current window exists; when the
     window has changed the old picture cannot be redrawn (the code is not
     kept), so a new code is issued in the new window.
     """
     wizard = bool(current["for_wizard"])
-    base = byos_wizard.CONTINUE_PANEL if wizard else PAIRING_PANEL
+    base = byos_wizard.SCAN_PANEL if wizard else PAIRING_PANEL
     render = byos_wizard.render_pending if wizard else pairing_image.render_pairing_image
     name = byos_calibration.window_name(base, margins)
     expires_at = current["code_expires_at"]

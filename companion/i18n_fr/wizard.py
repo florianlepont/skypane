@@ -45,7 +45,6 @@ MESSAGES = {
     "wizard.ready_title": "C’est prêt",
     "wizard.ready_line": "Le cadre affiche sa première image.",
     "wizard.ready_see": "Voir mon cadre",
-    "wizard.ready_finish": "Terminer",
     "wizard.ready_alt": "Première image",
     "wizard.wait_title": "Encore un instant",
     "wizard.wait_line": "Le cadre installe une mise à jour. Laissez-le allumé.",

@@ -49,6 +49,7 @@ _SAMPLE_MIDDLE = {
     routes.PrefixSuffix("/users/", "/enable"): "1",
     routes.PrefixSuffix("/users/", "/unlink"): "1",
     routes.PrefixSuffix("/users/", "/delete"): "1",
+    routes.PrefixSuffix("/c/", ""): "ABCD2345",
 }
 
 
@@ -88,6 +89,7 @@ _PUBLIC_EXEMPTIONS = {
     ("GET", routes.Exact("/welcome/address")),
     ("POST", routes.Exact("/welcome/address")),
     ("GET", routes.Exact("/welcome/signin")),
+    ("GET", routes.PrefixSuffix("/c/", "")),
     ("GET", routes.Exact("/account/deleted")),
     ("GET", routes.Exact("/account/password/done")),
     ("GET", routes.Exact("/api/export/battery-history")),
@@ -105,7 +107,7 @@ _GATED_ROUTE_IDS = [
 def test_public_routes_are_exactly_login_and_static_assets():
     """The only routes with a PUBLIC access are GET /login, the
     GET sign-in start and callback, the credits page, the frame-data disclosure, the welcome link from a
-    frame (which checks its own token), the bearer-token exports (which
+    frame and its short form /c/<code> (which check their own code), the bearer-token exports (which
     authenticate themselves), and one GET per companion/static_files.py STATIC_ROUTES entry - nothing
     else in the table ever grants pre-session access.
     """
@@ -120,6 +122,7 @@ def test_public_routes_are_exactly_login_and_static_assets():
         ("GET", routes.Exact("/welcome/address")),
         ("POST", routes.Exact("/welcome/address")),
         ("GET", routes.Exact("/welcome/signin")),
+        ("GET", routes.PrefixSuffix("/c/", "")),
         ("GET", routes.Exact("/account/deleted")),
         ("GET", routes.Exact("/account/password/done")),
         ("GET", routes.Exact("/api/export/battery-history")),

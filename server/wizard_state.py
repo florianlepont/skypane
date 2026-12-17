@@ -15,6 +15,8 @@ The file also keeps what only the wizard knows:
   frame shows its own picture instead of the "continue on your phone"
   screen;
 - `first_image_at`: when the device server first served that picture;
+- `step`: the step bar number of the wizard page the owner last opened,
+  which the frame's "continue on your phone" screen shows;
 - `fast_from`: when the frame's fast check-ins started
   (`server.wizard_fast`).
 """
@@ -98,6 +100,22 @@ def mark_chosen(state_dir: str, step_key: str) -> None:
         return True
     _change(state_dir, change)
     _arm_fast_checkins(state_dir)
+
+
+def note_step(state_dir: str, number: int) -> None:
+    """The owner opened the wizard page at step bar number `number`."""
+    def change(data: dict) -> bool:
+        if data.get("step") == number:
+            return False
+        data["step"] = int(number)
+        return True
+    _change(state_dir, change)
+
+
+def step(state_dir: str) -> int | None:
+    """The step bar number of the page the owner last opened, or None."""
+    value = _read_json(_path(state_dir)).get("step")
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def chosen(state_dir: str) -> frozenset[str]:

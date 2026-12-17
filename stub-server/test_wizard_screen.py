@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The "continue on your phone" screen through the device server: a pending
-frame prepared for the getting-started wizard shows it with a QR code to its
-resume address (its own pairing code), a classic pending frame keeps the
-pairing screen, and once claimed the frame shows it with a QR code to the
+"""The wizard's panel screens through the device server: a pending frame
+prepared for the getting-started wizard shows "scan this new code" with a QR
+code to its short link (its own pairing code), a classic pending frame keeps
+the pairing screen, and once claimed the frame shows "continue on your
+phone" with the step bar at the owner's last page and a QR code to the
 wizard until its owner reaches the last page, then its picture again (the
 first one served is recorded)."""
 import hashlib
@@ -58,17 +59,17 @@ def _profile():
 
 
 @pytest.mark.parametrize("wizard", (True, False), ids=("prepared", "classic"))
-def test_a_pending_frame_prepared_for_the_wizard_shows_the_continue_screen(
+def test_a_pending_frame_prepared_for_the_wizard_shows_the_scan_screen(
         tmp_path, monkeypatch, wizard):
     state_dir = str(tmp_path)
     _pending, _owner, row = _register(state_dir, wizard)
     monkeypatch.setenv("SKYPANE_COMPANION_HOST", "cadre.example.test")
     monkeypatch.setattr(pairing_code, "generate_code", lambda: CODE)
     image, _sleep = byos_server._pending_panel(state_dir, row, _profile(), 1000, None, None)
-    continue_panel = pairing_image.render_continue_image(
-        _profile(), ORIGIN + "/welcome?c=" + CODE, "fr")
+    scan_panel = pairing_image.render_scan_image(
+        _profile(), ORIGIN + "/c/" + CODE, "cadre.example.test/c/" + CODE, "fr")
     pairing_panel = pairing_image.render_pairing_image(_profile(), CODE)
-    assert image == (continue_panel if wizard else pairing_panel)
+    assert image == (scan_panel if wizard else pairing_panel)
 
 
 def test_without_the_companion_address_the_screen_has_no_qr_code(tmp_path, monkeypatch):
@@ -78,7 +79,7 @@ def test_without_the_companion_address_the_screen_has_no_qr_code(tmp_path, monke
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(pairing_code, "generate_code", lambda: CODE)
     image, _sleep = byos_server._pending_panel(state_dir, row, _profile(), 1000, None, None)
-    assert image == pairing_image.render_continue_image(_profile(), None, "fr")
+    assert image == pairing_image.render_scan_image(_profile(), None, None, "fr")
 
 
 def test_the_resume_code_opens_only_a_prepared_frame_and_claims_it_into_the_wizard(tmp_path):
@@ -132,8 +133,12 @@ def test_a_claimed_frame_shows_the_continue_screen_until_the_wizard_ends(tmp_pat
         finally:
             conn.close()
         device_dir = os.path.join(state_dir, "devices", result.device_id)
-        expected = pairing_image.render_continue_image(_profile(), ORIGIN + "/start", "fr")
+        expected = pairing_image.render_continue_image(_profile(), ORIGIN + "/start", 5, "fr")
         assert _display(server, token) == expected
+        # The step bar follows the page the owner last opened.
+        wizard_state.note_step(device_dir, 7)
+        assert _display(server, token) == pairing_image.render_continue_image(
+            _profile(), ORIGIN + "/start", 7, "fr")
         assert not wizard_state.first_image_shown(device_dir)
         # Once its owner reached the wizard's last page the frame shows its
         # picture, and the first one served is the wizard's first image.
@@ -150,6 +155,6 @@ def test_a_claimed_frame_shows_the_continue_screen_until_the_wizard_ends(tmp_pat
 
 def test_the_screen_addresses_come_from_configuration_only(monkeypatch):
     monkeypatch.setenv("SKYPANE_COMPANION_PUBLIC_URL", "https://site.example.test/")
-    assert byos_wizard.resume_text("abcd-2345") == "https://site.example.test/welcome?c=ABCD2345"
+    assert byos_wizard.resume_text("abcd-2345") == "https://site.example.test/c/ABCD2345"
     monkeypatch.setenv("SKYPANE_COMPANION_PUBLIC_URL", "http://site.example.test")
     assert byos_wizard.resume_text(CODE) is None

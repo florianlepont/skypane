@@ -75,6 +75,7 @@ ROUTE_POLICY = {
     ("GET", "/welcome/address"): PUBLIC,
     ("POST", "/welcome/address"): PUBLIC,
     ("GET", "/welcome/signin"): PUBLIC,
+    ("GET", "/c/{}"): PUBLIC,
     ("GET", "/welcome/claim"): SIGNED_IN,
     ("GET", "/start"): SIGNED_IN,
     ("GET", "/start/address"): SIGNED_IN,
@@ -221,6 +222,7 @@ UNKNOWN_ID = "d_00000000"
 # One concrete middle per templated route.
 SAMPLE_MIDDLE = {
     "/gallery/{}": "sample.png",
+    "/c/{}": "ABCD2345",
     "/runway-image/{}.png": "09",
     "/illustration/{}.png": "air-france",
     "/theme-preview/{}.png": "midnight",
