@@ -88,6 +88,14 @@ def _paint_lines(canvas: Image.Image, lines: Tuple[str, ...], x: int, top: int,
     return top + (len(lines) - 1) * step + (cap_bottom - cap_top)
 
 
+def _fitting(text: str, px: int, width: int):
+    """Inter Bold at `px`, or smaller (down to 60 %) until `text` fits `width`."""
+    floor = max(1, round(px * 0.6))
+    while px > floor and fonts.inter_bold(px).getlength(text) > width:
+        px -= 1
+    return fonts.inter_bold(px)
+
+
 def _phone_mask(height: int) -> Image.Image:
     """Binary "L" mask of the phone glyph, `height` pixels square: an
     outlined handset with its speaker slot and home dot."""
@@ -125,20 +133,22 @@ def build_scan(size: Size, qr_text: Optional[str], address: Optional[str] = None
                          round(w * 0.56)) if qr_text else round(w * 0.56)
         bottom = _paint_lines(canvas, SCAN_TITLES[lang], w // 2, 210 + side + 90, w - 2 * m,
                               200, True, ink)
-        x, anchor, gap = w // 2, "ma", (70, 118)
+        x, anchor, gap, column = w // 2, "ma", (70, 118), w - 2 * m
     else:
         m = 34
-        side = 340
+        # The QR code shrinks with a framed (smaller) window so the text
+        # column beside it keeps room for the written-out link.
+        side = min(340, h - 92 - m, round(w * 0.42))
         if qr_text:
             _paint_qr(canvas, qr_text, w - m - side, 92, side)
-        bottom = _paint_lines(canvas, SCAN_TITLES[lang], m, 130, w - 2 * m - side - 30,
-                              96, False, ink)
+        column = w - 2 * m - side - 30
+        bottom = _paint_lines(canvas, SCAN_TITLES[lang], m, 130, column, 96, False, ink)
         x, anchor, gap = m, "la", (44, 68)
     if qr_text and address:
         draw.text((x, bottom + gap[0]), OR_OPEN[lang], font=fonts.inter_bold(small),
                   fill=ink, anchor=anchor)
-        draw.text((x, bottom + gap[1]), address, font=fonts.inter_bold(big), fill=ink,
-                  anchor=anchor)
+        draw.text((x, bottom + gap[1]), address, font=_fitting(address, big, column),
+                  fill=ink, anchor=anchor)
     return canvas
 
 

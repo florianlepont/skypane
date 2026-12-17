@@ -69,3 +69,13 @@ def test_the_language_changes_the_title_and_an_unknown_one_falls_back_to_french(
 ])
 def test_the_companion_origin_comes_from_configuration(environ, expected):
     assert companion_origin.origin(environ) == expected
+
+
+@pytest.mark.parametrize("size", ((800, 480), (720, 420), (660, 400)))
+def test_the_written_link_never_runs_into_the_qr_code_in_landscape(size):
+    w, h = size
+    address = "skypane.algernon.is/c/DZDFABCD"
+    side = min(340, h - 92 - 34, round(w * 0.42))
+    column = w - 2 * 34 - side - 30
+    font = continue_screen._fitting(address, 21, column)
+    assert font.getlength(address) <= column

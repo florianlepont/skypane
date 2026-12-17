@@ -367,7 +367,10 @@ void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
      * done with its own pages. */
     step_bar(b, lang, 3, s == FP_WIZARD_JOIN_JOINED ? NULL : "/net?s=",
              s == FP_WIZARD_JOIN_JOINED ? NULL : name);
-    put(b, "<div class=\"hero\">");
+    /* The joined page holds the most; tighter, its OK button stays in
+     * view in an iPhone's sign-in window without scrolling. */
+    put(b, s == FP_WIZARD_JOIN_JOINED ? "<div class=\"hero tight\">"
+                                      : "<div class=\"hero\">");
     if (trying) {
         join_trying(b, t, name);
         tail(b, FP_WIZARD_JOIN_JS);
