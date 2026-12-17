@@ -167,10 +167,10 @@ def _frame_row_html(frame, now):
 
 def _add_frame_soon_row():
     """Add a frame for anyone but an administrator: shown, greyed and inert,
-    with a "Coming soon" value."""
+    with a "Coming soon" line under its name."""
     return ui_groups.row(
         i18n.t(pair_frame_page.ADD_LINK_TEXT), icon="icon-plus",
-        value_html="<span>%s</span>" % layout.escape_html(i18n.t(_ADD_FRAME_SOON_TEXT)),
+        detail=i18n.t(_ADD_FRAME_SOON_TEXT),
         extra_class="account-add-frame account-add-frame--soon", attrs='aria-disabled="true"')
 
 

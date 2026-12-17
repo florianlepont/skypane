@@ -324,7 +324,7 @@ def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_a_settings_
     # Pairing by code is the administrator's tool: a person's Add a frame row is greyed and inert.
     (soon,) = card.select("li.account-add-frame--soon")
     assert soon.attrs["aria-disabled"] == "true" and not soon.select("a")
-    assert soon.select_one(".row__value").text() == "Coming soon"
+    assert soon.select_one(".row__detail").text() == "Coming soon"
     names = [
         row.select_one(".row__label").text().replace(
             row.select_one(".account-frame__role").text(), "").strip() for row in rows]
