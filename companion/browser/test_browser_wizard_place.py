@@ -31,6 +31,7 @@ PIXEL = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x
 def rig(app_server_in_process):
     rig = Rig(app_server_in_process)
     wizard_state.start(_directory(rig))
+    wizard_state.mark_chosen(_directory(rig), "frame_name")
     conn = fleet_db.connect(rig.state_dir)
     try:
         fleet_db.set_user_names(conn, rig.seed.owner_id, "Camille", "Martin")
