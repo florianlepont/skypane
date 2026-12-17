@@ -138,7 +138,7 @@ def test_claim_creates_device_dir_and_audit(conn, root, owner):
     assert dev["state_path"] == "devices/" + res.device_id
     directory = os.path.join(root, "devices", res.device_id)
     with open(os.path.join(directory, "device_config.json")) as fh:
-        assert json.load(fh) == {"wake_interval_s": 900}
+        assert json.load(fh) == {"wake_interval_s": 300}
     panel = open(os.path.join(directory, "panel.bin"), "rb").read()
     assert len(panel) == PANEL_BYTES and set(panel) == {WHITE_BYTE}
     claim = [a for a in _audit_rows(conn) if a["action"] == "pairing.claim"]

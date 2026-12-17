@@ -94,6 +94,7 @@ from server import device_dirs  # noqa: E402
 import server.state_store as state_store  # noqa: E402
 from server import screen_layouts  # noqa: E402
 from server import history_db  # noqa: E402
+from server import redraw_policy  # noqa: E402
 from skypane_test_support import requires_non_root  # noqa: E402
 
 pytestmark = pytest.mark.slow
@@ -1896,7 +1897,8 @@ def test_a_name_given_on_frame_a_reaches_frame_bs_poll_cycle(tmp_path, clock, mo
         lambda path: (opened.append(os.path.basename(path)), real_load(path))[1])
 
     for hex_code, callsign, expected in (("a1b2c3", "OCN1234", "Oceanic"), ("d4e5f6", "AFR1234", "Skyline Air")):
-        _tick(clock, poll_cycle.MIN_ADVANCE_INTERVAL_S + 30)
+        # a new frame keeps one picture for the default redraw period
+        _tick(clock, redraw_policy.DEFAULT_REDRAW_INTERVAL_S + 30)
         del opened[:]
         poll_cycle.run_once(
             snapshot=_snapshot(hex_code, callsign, CLIMB), state_dir=frame_b,
@@ -1915,7 +1917,8 @@ def test_a_rename_on_frame_a_reaches_the_next_flight_of_frame_b(tmp_path, clock)
     manual_resolutions.add_entry(frame_a, "OCN", "Oceanic")
 
     def cycle(hex_code):
-        _tick(clock, poll_cycle.MIN_ADVANCE_INTERVAL_S + 30)
+        # a new frame keeps one picture for the default redraw period
+        _tick(clock, redraw_policy.DEFAULT_REDRAW_INTERVAL_S + 30)
         poll_cycle.run_once(
             snapshot=_snapshot(hex_code, "OCN1234", CLIMB), state_dir=frame_b,
             geofence=GEOFENCE_PATH, ledger_root=root)

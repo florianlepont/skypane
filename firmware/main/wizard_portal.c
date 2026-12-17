@@ -17,7 +17,7 @@ typedef struct {
     const char *pass_title, *net_pre, *net_post, *open_hint, *pass_label;
     const char *connect, *other_title, *name_label, *err_ssid, *err_pass;
     const char *trying_title, *trying_pre, *trying_post;
-    const char *ok_title, *ok_pre, *ok_post, *ok_scan, *ok;
+    const char *ok_title, *ok_pre, *ok_post, *ok_wait, *ok_scan;
     const char *refused_title, *refused_hint, *lost_title, *lost_hint, *retry;
     const char *sig_strong, *sig_good, *sig_weak, *open;
 } fp_wizard_text_t;
@@ -37,8 +37,8 @@ static const fp_wizard_text_t TEXT[2] = {
         "Le mot de passe doit faire de 8 à 63 caractères.",
         "Connexion du cadre…", "Au réseau « ", " ». Quelques secondes.",
         "Le cadre est connecté", "Sur le réseau « ", " ».",
-        "Cette page va se fermer. Scannez ensuite<br>le code du cadre avec l’appareil photo.",
-        "OK",
+        "Veuillez patienter…",
+        "Le cadre affiche le code à scanner.<br>Cette page se fermera toute seule.",
         "Mot de passe refusé", "Vérifiez-le et réessayez.",
         "Réseau introuvable", "Rapprochez le cadre de la box et réessayez.",
         "Réessayer",
@@ -57,8 +57,8 @@ static const fp_wizard_text_t TEXT[2] = {
         "The password must be 8 to 63 characters long.",
         "Connecting the frame…", "To the network “", "”. A few seconds.",
         "The frame is connected", "On the network “", "”.",
-        "This page will close. Then scan<br>the code on the frame with the camera.",
-        "OK",
+        "Please wait…",
+        "The frame is showing the code to scan.<br>This page will close by itself.",
         "Password refused", "Check it and try again.",
         "Network not found", "Move the frame closer to the router and try "
         "again.",
@@ -323,19 +323,22 @@ static void join_trying(fp_portal_buf_t *b, const fp_wizard_text_t *t,
 }
 
 static void join_ok(fp_portal_buf_t *b, const fp_wizard_text_t *t,
-                    const char *ssid, bool ok_button)
+                    const char *ssid, bool waiting)
 {
     put(b, FP_WIZARD_MARK_OK);
     title_block(b, t->ok_title, t->ok_pre, ssid, t->ok_post);
     put(b, "<div class=\"thumb\" aria-hidden=\"true\"><img src=\"/panel.webp\" "
-           "alt=\"\"></div><p class=\"scan\">");
+           "alt=\"\"></div>");
+    /* While the page waits to go to /fin by itself: a spinner and "Please
+     * wait"; /fin shows the same page without them. */
+    if (waiting) {
+        put(b, "<div class=\"waitrow\" role=\"status\">" FP_WIZARD_SPINNER "<strong>");
+        put_esc(b, t->ok_wait);
+        put(b, "</strong></div>");
+    }
+    put(b, "<p class=\"scan\">");
     put(b, t->ok_scan); /* fixed text with a line break, not escaped */
     put(b, "</p></div>");
-    if (ok_button) {
-        put(b, "<a class=\"btn\" href=\"/fin\">");
-        put_esc(b, t->ok);
-        put(b, "</a>");
-    }
 }
 
 static void join_failed(fp_portal_buf_t *b, const fp_wizard_text_t *t,
@@ -353,7 +356,7 @@ static void join_failed(fp_portal_buf_t *b, const fp_wizard_text_t *t,
 
 void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
                          const char *ssid, fp_wizard_join_t s,
-                         bool ok_button)
+                         bool waiting)
 {
     const fp_wizard_text_t *t = text(lang);
     const char *name = ssid ? ssid : "";
@@ -363,7 +366,7 @@ void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
                         : s == FP_WIZARD_JOIN_REFUSED ? t->refused_title
                                                       : t->lost_title;
     const char *extra = trying ? FP_WIZARD_JOIN_NOSCRIPT
-                        : s == FP_WIZARD_JOIN_JOINED && ok_button
+                        : s == FP_WIZARD_JOIN_JOINED && waiting
                             ? FP_WIZARD_JOINED_CLOSE
                             : NULL;
     head(b, lang, title, extra);
@@ -376,7 +379,7 @@ void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
         join_trying(b, t, name);
         tail(b, FP_WIZARD_JOIN_JS);
     } else if (s == FP_WIZARD_JOIN_JOINED) {
-        join_ok(b, t, name, ok_button);
+        join_ok(b, t, name, waiting);
         tail(b, NULL);
     } else {
         join_failed(b, t, name, s == FP_WIZARD_JOIN_REFUSED);

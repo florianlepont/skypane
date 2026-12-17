@@ -29,7 +29,8 @@
     ".thumb{width:210px;height:280px;border-radius:14px;background:#1F2430;padding:12px;" \
     "box-shadow:0 18px 40px rgba(31,36,48,.22)}" \
     ".thumb img{width:100%;height:100%;border-radius:4px;display:block}" \
-    ".hero .scan{margin:0;font-size:17px}" \
+    ".hero .scan{margin:0;font-size:17px;opacity:.75}" \
+    ".waitrow{display:flex;align-items:center;gap:12px;font-size:19px;margin:4px 0 -4px}" \
     ".hero+a.btn{margin-top:28px}" \
     "@media(max-height:760px){.hero{gap:14px;padding-top:0}.hero .hint{margin-top:-8px}" \
     ".ring{width:72px;height:72px}.thumb{width:150px;height:200px;padding:9px}" \
@@ -80,6 +81,13 @@
     "<svg class=\"lock\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" " \
     "stroke-width=\"1.6\" aria-hidden=\"true\"><rect x=\"3.5\" y=\"7\" width=\"9\" " \
     "height=\"7\" rx=\"1.5\"/><path d=\"M5.5 7V5a2.5 2.5 0 0 1 5 0v2\"/></svg>"
+
+/* The small spinner beside "Please wait" on the connected page. */
+#define FP_WIZARD_SPINNER \
+    "<svg class=\"spin\" width=\"26\" height=\"26\" viewBox=\"0 0 50 50\" fill=\"none\" " \
+    "stroke-width=\"6\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"25\" " \
+    "cy=\"25\" r=\"19\" style=\"stroke:var(--field)\"/><path d=\"M25 6A19 19 0 0 1 44 25\" " \
+    "stroke=\"currentColor\"/></svg>"
 
 #define FP_WIZARD_MARK_WAIT \
     "<div class=\"ring wait\" aria-hidden=\"true\"><svg class=\"spin\" width=\"46\" " \

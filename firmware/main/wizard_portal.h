@@ -58,13 +58,14 @@ void fp_wizard_page_password(fp_portal_buf_t *b, fp_portal_lang_t lang,
 void fp_wizard_page_other(fp_portal_buf_t *b, fp_portal_lang_t lang, int err);
 
 /* Step 3: the trial join of ssid in state s. Once joined: Le cadre est
- * connecté, the panel's next screen as a thumbnail, one line saying to
- * scan it, and OK to /fin, which lets the frame go; with ok_button false
- * (the /fin page itself) the button is left out. FP_WIZARD_JOIN_NONE
+ * connecté, the panel's next screen as a thumbnail, a spinner with
+ * "Please wait" and the line saying the code is coming; the page goes to
+ * /fin by itself, which lets the frame go. With waiting false (the /fin
+ * page itself) the spinner and the reload are left out. FP_WIZARD_JOIN_NONE
  * draws the waiting page; the caller sends the list instead. */
 void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
                          const char *ssid, fp_wizard_join_t s,
-                         bool ok_button);
+                         bool waiting);
 
 /* {"state":"<token>"} for /status. */
 void fp_wizard_status_json(fp_portal_buf_t *b, fp_wizard_join_t s);

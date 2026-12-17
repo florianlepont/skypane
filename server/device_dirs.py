@@ -24,10 +24,10 @@ DEVICES_DIRNAME = "devices"
 PANEL_FILENAME = "panel.bin"
 CONFIG_FILENAME = "device_config.json"
 
-# The wake interval a new frame starts with (15 minutes). It is written into
+# The wake interval a new frame starts with (5 minutes). It is written into
 # the new frame's own config only; a frame that already exists keeps whatever
 # it has stored, or the deployed default when it stores nothing.
-NEW_FRAME_WAKE_INTERVAL_S = 900
+NEW_FRAME_WAKE_INTERVAL_S = 300
 # `\Z` (not `$`) so a trailing newline cannot slip through.
 DEVICE_ID_RE = re.compile(r"\Ad_[0-9a-f]{8}\Z")
 
