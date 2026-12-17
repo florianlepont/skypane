@@ -46,7 +46,6 @@
 static const char *TAG = "fp_setup";
 
 #define SCAN_MAX        20
-#define PAGE_CAP        16384
 #define BODY_CAP        512
 #define LANG_CAP        64
 #define AP_CHANNEL      6     /* when the scan finds nothing */
@@ -79,7 +78,7 @@ typedef struct {
     wifi_ap_record_t scan[SCAN_MAX];
     fp_portal_net_t nets[SCAN_MAX];
     size_t n_nets;
-    char page[PAGE_CAP];
+    char page[FP_PORTAL_PAGE_CAP];
     char body[BODY_CAP];
     volatile bool saved;
     volatile int64_t saved_at_us;

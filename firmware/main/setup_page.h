@@ -15,7 +15,9 @@
     "--card:#1C222D;--text:#F1F3F6;--line:#2A3040;--field:#161A24;--accent:#F2EFE9;" \
     "--on:#14171F;--ok:#4ADE80;--err:#FB7185}}" \
     "*{box-sizing:border-box}" \
-    "html{background:linear-gradient(var(--bg1),var(--bg2) 45%,var(--bg3));min-height:100%}" \
+    ":root{color-scheme:light dark}" \
+    "html{background:linear-gradient(var(--bg1),var(--bg2) 45%,var(--bg3)) var(--bg3);" \
+    "min-height:100%}" \
     "body{margin:0;color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont," \
     "\"Segoe UI\",Roboto,sans-serif}" \
     "main{max-width:560px;margin:0 auto;padding:16px 20px 48px}" \
