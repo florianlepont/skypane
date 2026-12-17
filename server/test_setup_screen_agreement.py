@@ -8,7 +8,7 @@ Three checks, for both panel sizes:
   `firmware/tools/gen_fault_screen.py --setup-all` produces now. Regenerate
   in the CI container (python:3.14 with libraqm), never by hand.
 - The firmware renderer (`setup_screen.c`, compiled on the host) draws,
-  over its own dithered field, exactly what the server composes: the fixed
+  over its own black field, exactly what the server composes: the fixed
   parts in each language, the solid red screen of a refused password, the join QR
   code (same module matrix as the vendored Python encoder), the run-time
   characters, and the fit into a visible window.
@@ -91,7 +91,7 @@ def _unpack(packed, size):
 
 def _expected(field, size, lang, failed, window=None, first=False):
     # A refused screen is solid red; the others sit on the firmware's own
-    # dithered field.
+    # black field.
     canvas = pf.new_canvas(pf.IDX_RED, size) if failed else _unpack(field, size)
     setup_screen.compose_fixed(canvas, size, lang, failed, first)
     setup_screen._draw_runtime(canvas, size, SUFFIX, PASSPHRASE)
@@ -100,7 +100,7 @@ def _expected(field, size, lang, failed, window=None, first=False):
 
 @pytest.mark.parametrize("panel", sorted(PANELS))
 def test_firmware_screens_match_server(tmp_path, panel):
-    """Every firmware setup screen = its dithered field + what the server
+    """Every firmware setup screen = its black field + what the server
     composes on it, in both languages, plain and refused, and fitted into
     the type's default window."""
     size = PANELS[panel]

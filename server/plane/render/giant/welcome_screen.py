@@ -13,9 +13,12 @@ talked to the server, which is what sets its language.
 
 The back reuses the setup hint's picture and masks (`setup_screen.py`
 "back" and "back_ink"), moved to `back_origin(size)`; the firmware moves its
-copies of those masks the same way.
+copies of those masks the same way. It hangs like a framed photo: a white
+frame, a thin black edge and a light grey mat around the casing's body,
+drawn over the picture's margin; the firmware draws the same frame from the
+same numbers (`frame_spec`).
 """
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 from PIL import Image, ImageDraw
 
@@ -34,9 +37,11 @@ LANDSCAPE_LINES = ("Basculez l’interrupteur", "au dos.")
 # The welcome's own parts; "back" and "back_ink" are the setup hint's.
 PARTS = ("icon", "title", "line", "switch", "ring")
 PART_INK: Dict[str, int] = {"switch": pf.IDX_YELLOW, "ring": pf.IDX_RED}
-# Stamping order on the field: the white of the back, its black, then the
-# switch and the ring over them.
-STAMP_ORDER = ("icon", "title", "line", "back", "back_ink", "switch", "ring")
+# Stamping order on the field: the white of the back, its black, the frame
+# over the picture's margin (its white, then its black), then the switch and
+# the ring. The frame has no mask: the firmware draws it.
+STAMP_ORDER = ("icon", "title", "line", "back", "back_ink", "frame", "frame_ink",
+               "switch", "ring")
 
 # Where the power switch sits in the back's picture
 # (server/assets/setup/casing-back-<size>.png): its body, inclusive corners.
@@ -54,6 +59,19 @@ _PLANE = (
 )
 _SUPERSAMPLE = 4
 
+# The casing's body in the back's picture, inclusive corners: what the mat
+# surrounds. The picture's margin around it is covered by the frame.
+BODY_BOXES: Dict[Size, Box] = {
+    (1200, 1600): (26, 29, 433, 590),
+    (800, 480): (17, 19, 260, 356),
+}
+# (mat, edge, frame) widths in pixels, from the body outwards.
+FRAME_WIDTHS: Dict[bool, Tuple[int, int, int]] = {True: (24, 3, 34), False: (10, 2, 14)}
+# Top of the portrait line under the picture.
+_LINE_TOP = 1440
+# Room between the frame and the right edge of a landscape panel.
+_LANDSCAPE_EDGE = 24
+
 
 def _portrait(size: Size) -> bool:
     return size[0] < size[1]
@@ -63,14 +81,25 @@ def _geometry(size: Size) -> status._Geometry:
     return status._geometry(size)
 
 
+def _frame_pad(size: Size) -> int:
+    return sum(FRAME_WIDTHS[_portrait(size)])
+
+
 def back_origin(size: Size) -> Tuple[int, int]:
-    """Top-left corner of the back's picture on the full panel: centred
-    under the title in portrait, at the right in landscape."""
+    """Top-left corner of the back's picture on the full panel, placed so its
+    framed body sits centred between the title and the line in portrait, and
+    at the right, centred top to bottom, in landscape."""
     width, height = size
-    pic = setup_screen.casing_size(size)
+    left, top, right, bottom = BODY_BOXES[size]
+    pad = _frame_pad(size)
+    framed_h = bottom - top + 1 + 2 * pad
     if _portrait(size):
-        return (width - pic[0]) // 2, round(740 * width / 1200)
-    return width - _geometry(size).margin - pic[0] - 20, (height - pic[1]) // 2
+        title_bottom = _draw_title(ImageDraw.Draw(Image.new("P", size)), size, 0)
+        line_top = round(_LINE_TOP * width / 1200)
+        frame_top = title_bottom + (line_top - title_bottom - framed_h) // 2
+        return width // 2 - (left + right + 1) // 2, frame_top + pad - top
+    frame_right = width - _LANDSCAPE_EDGE
+    return frame_right - pad - right, (height - framed_h) // 2 + pad - top
 
 
 def back_shift(size: Size) -> Tuple[int, int]:
@@ -78,6 +107,33 @@ def back_shift(size: Size) -> Tuple[int, int]:
     x, y = back_origin(size)
     cas = setup_screen.CASINGS[size]
     return x - cas.x, y - cas.y
+
+
+def body_box(size: Size) -> Box:
+    """The casing's body on the full panel, inclusive corners."""
+    x, y = back_origin(size)
+    left, top, right, bottom = BODY_BOXES[size]
+    return x + left, y + top, x + right, y + bottom
+
+
+def frame_spec(size: Size) -> Tuple[Box, Tuple[int, int, int]]:
+    """What the firmware needs to draw the frame: the body box on the panel
+    and the (mat, edge, frame) widths."""
+    return body_box(size), FRAME_WIDTHS[_portrait(size)]
+
+
+def _frame_white(x: int, y: int, body: Box, widths: Tuple[int, int, int]) -> Optional[bool]:
+    """Whether the frame round `body` paints (x, y) white (True) or black
+    (False); None outside the frame. The mat is grey: one black pixel in
+    four, on even rows and columns."""
+    left, top, right, bottom = body
+    mat, edge, frame = widths
+    d = max(left - x, x - right, top - y, y - bottom)
+    if d <= 0 or d > mat + edge + frame:
+        return None
+    if d <= mat:
+        return not (x % 2 == 0 and y % 2 == 0)
+    return d > mat + edge
 
 
 def _plane_mask(height: int) -> Image.Image:
@@ -116,7 +172,7 @@ def _draw_line(draw: ImageDraw.ImageDraw, size: Size, ink: int) -> None:
     font = fonts.inter_bold(geom.body_px)
     if _portrait(size):
         # Centred under the casing drawing, which is centred too.
-        draw.text((size[0] // 2, round(1440 * size[0] / 1200)), LINE, font=font, fill=ink,
+        draw.text((size[0] // 2, round(_LINE_TOP * size[0] / 1200)), LINE, font=font, fill=ink,
                   anchor="ma")
         return
     scratch = ImageDraw.Draw(Image.new("P", size))
@@ -141,6 +197,19 @@ def _draw_ring(draw: ImageDraw.ImageDraw, size: Size, ink: int) -> None:
                  outline=ink, width=max(5, round(pic_h * 0.012)))
 
 
+def _draw_frame(canvas: Image.Image, size: Size, white: bool, ink: int) -> None:
+    """`ink` on the frame's white pixels (`white`) or on its black ones."""
+    body, widths = frame_spec(size)
+    left, top, right, bottom = body
+    pad = sum(widths)
+    px = canvas.load()
+    assert px is not None
+    for y in range(top - pad, bottom + pad + 1):
+        for x in range(left - pad, right + pad + 1):
+            if _frame_white(x, y, body, widths) is white:
+                px[x, y] = ink
+
+
 def _draw_part(canvas: Image.Image, size: Size, part: str, ink: int) -> None:
     draw = ImageDraw.Draw(canvas)
     geom = _geometry(size)
@@ -154,6 +223,8 @@ def _draw_part(canvas: Image.Image, size: Size, part: str, ink: int) -> None:
         draw.rectangle(switch_box(size), fill=ink)
     elif part == "ring":
         _draw_ring(draw, size, ink)
+    elif part in ("frame", "frame_ink"):
+        _draw_frame(canvas, size, part == "frame", ink)
     else:
         raise ValueError("unknown welcome part %r" % (part,))
 
@@ -174,7 +245,7 @@ def part_canvas(size: Size, part: str) -> Image.Image:
 
 
 def _ink(part: str) -> int:
-    if part == "back_ink":
+    if part in ("back_ink", "frame_ink"):
         return pf.IDX_BLACK
     return PART_INK.get(part, pf.IDX_WHITE)
 
