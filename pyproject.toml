@@ -167,6 +167,7 @@ files = [
     "server/firmware/frame_set.py",
     "server/image_container.py",
     "server/fleet_db.py",
+    "server/feedback.py",
     "server/fleet_db_migrations.py",
     "server/sqlite_migrations.py",
     "server/fleet_sessions.py",
