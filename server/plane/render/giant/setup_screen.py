@@ -178,16 +178,16 @@ def setup_layout(size: Size) -> SetupLayout:
             title_y=430, title_max_px=240, title_width=w - 2 * m,
             join_qr=QrBox(m, 700, 16, JOIN_QR_MODULES),
             text_x=m, text_y=1322, text_px=40,
-            fallback_y=1400, network_x=m, pass_x=450, page_x=830,
-            value_label_y=1440, value_y=1474, small_px=22, value_px=30)
+            fallback_y=1400, network_x=m, pass_x=500, page_x=820,
+            value_label_y=1404, value_y=1448, small_px=30, value_px=42)
     m = 34
     join = QrBox(w - 33 - (JOIN_QR_MODULES + 8) * 9, 33, 9, JOIN_QR_MODULES)
     return SetupLayout(
-        margin=m, icon_y=m, icon_px=115, icon_stroke=16,
-        title_y=175, title_max_px=120, title_width=join.x - 2 * m,
+        margin=m, icon_y=70, icon_px=80, icon_stroke=12,
+        title_y=196, title_max_px=110, title_width=join.x - 2 * m,
         join_qr=join, text_x=m, text_y=300, text_px=20,
-        fallback_y=372, network_x=m, pass_x=m + 180, page_x=m + 360,
-        value_label_y=396, value_y=416, small_px=13, value_px=19)
+        fallback_y=372, network_x=m, pass_x=m + 215, page_x=m + 385,
+        value_label_y=384, value_y=408, small_px=17, value_px=26)
 
 
 def suffix_x(size: Size) -> int:
@@ -219,7 +219,6 @@ def _draw_title(draw: ImageDraw.ImageDraw, lay: SetupLayout, title: str, ink: in
 def _draw_fallback(draw: ImageDraw.ImageDraw, lay: SetupLayout, lang: str, ink: int) -> None:
     words = WORDS[lang]
     small = fonts.inter_bold(lay.small_px)
-    _text(draw, lay.margin, lay.fallback_y, words["fallback"], small, ink)
     _text(draw, lay.network_x, lay.value_label_y, words["network"], small, ink)
     _text(draw, lay.pass_x, lay.value_label_y, words["password"], small, ink)
     _text(draw, lay.page_x, lay.value_label_y, words["page"], small, ink)
