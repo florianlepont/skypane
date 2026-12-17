@@ -49,7 +49,8 @@ def _claimed(rig):
     assert status == 303 and headers["Location"] == steps.START_ROUTE
     (device,) = owned_by(rig, INVITED)
     directory = os.path.join(rig.state_dir, device_dirs.DEVICES_DIRNAME, device[0])
-    # The place step has its own tests (test_wizard_place.py).
+    # The frame name and place steps have their own tests.
+    wizard_state.mark_chosen(directory, "frame_name")
     wizard_state.mark_chosen(directory, "place")
     return session, device[0], directory
 
@@ -82,7 +83,7 @@ def test_the_style_page_shows_the_four_layouts_on_the_frame_s_own_previews(rig):
     assert status == 303 and headers["Location"] == wizard_look_page.STYLE_ROUTE
     status, _h, page = _get(rig, wizard_look_page.STYLE_ROUTE, session)
     assert status == 200 and page.select_one("h1").text() == "Choose a style"
-    assert page.select_one(".wizard-step-no").text() == "Step 7 of 8"
+    assert page.select_one(".wizard-step-no").text() == "Step 8 of 9"
     assert page.select_one("a.wizard-back").attrs["href"] == "/start/place"
     radios = page.select('.wizard-tiles--2 input[type="radio"][name="layout"]')
     assert [r.attrs["value"] for r in radios] == ["classic", "a", "b", "c"]
@@ -112,7 +113,7 @@ def test_style_then_colour_save_to_the_frame_and_lead_to_the_last_page(rig):
     status, headers, _b = _post(rig, session, wizard_look_page.COLOUR_ROUTE, {"theme": "grey"})
     assert status == 303 and headers["Location"] == wizard_ready_page.READY_ROUTE
     assert _config(directory)["theme"] == "grey"
-    assert wizard_state.chosen(directory) == {"place", "style", "colour"}
+    assert wizard_state.chosen(directory) == {"frame_name", "place", "style", "colour"}
 
 
 def test_the_default_layout_counts_as_a_choice(rig):
@@ -133,7 +134,7 @@ def test_a_value_outside_the_pictures_is_refused_and_nothing_is_saved(rig, path,
     status, _h, body = _post(rig, session, path, fields)
     page = parse_html(body.decode("utf-8"))
     assert status == 400 and page.select_one(".field-error").text() == "Pick one of the pictures."
-    assert wizard_state.chosen(directory) == {"place"}
+    assert wizard_state.chosen(directory) == {"frame_name", "place"}
     assert not os.path.exists(os.path.join(directory, device_dirs.CONFIG_FILENAME)) or (
         "layout" not in _config(directory))
 
@@ -141,7 +142,7 @@ def test_a_value_outside_the_pictures_is_refused_and_nothing_is_saved(rig, path,
 def test_a_choice_needs_the_anti_forgery_token(rig):
     session, _device, directory = _claimed(rig)
     status, _h, _b = _post(rig, session, wizard_look_page.STYLE_ROUTE, {"layout": "a"}, csrf=False)
-    assert status == 403 and wizard_state.chosen(directory) == {"place"}
+    assert status == 403 and wizard_state.chosen(directory) == {"frame_name", "place"}
 
 
 def test_the_last_page_waits_for_the_choices(rig):
@@ -156,8 +157,8 @@ def test_the_last_page_lets_the_frame_show_its_picture_and_see_my_frame_ends(rig
     _choose(rig, session)
     status, _h, page = _get(rig, wizard_ready_page.READY_ROUTE, session)
     assert status == 200 and page.select_one("h1").text() == "It's ready"
-    assert page.select_one(".wizard-step-no").text() == "Step 8 of 8"
-    assert len(page.select(".wizard-steps span.is-done")) == 8
+    assert page.select_one(".wizard-step-no").text() == "Step 9 of 9"
+    assert len(page.select(".wizard-steps span.is-done")) == 9
     assert page.select_one("a.wizard-back").attrs["href"] == wizard_look_page.COLOUR_ROUTE
     src = page.select_one("img.wizard-picture").attrs["src"]
     assert "/frame-preview/grey.png" in src and "layout=a" in src and "size=large" in src

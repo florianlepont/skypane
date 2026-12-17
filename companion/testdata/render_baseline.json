@@ -490,6 +490,10 @@
    "location": "/login?next=%2Fstart%2Fcolour",
    "status": 303
   },
+  "GET /start/frame-name": {
+   "location": "/login?next=%2Fstart%2Fframe-name",
+   "status": 303
+  },
   "GET /start/name": {
    "location": "/login?next=%2Fstart%2Fname",
    "status": 303
@@ -856,6 +860,10 @@
   },
   "POST /start/colour": {
    "location": "/login?next=%2Fstart%2Fcolour&expired=1",
+   "status": 303
+  },
+  "POST /start/frame-name": {
+   "location": "/login?next=%2Fstart%2Fframe-name&expired=1",
    "status": 303
   },
   "POST /start/name": {

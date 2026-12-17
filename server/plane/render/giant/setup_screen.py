@@ -13,7 +13,7 @@ One language per screen, the frame's companion language (French until the
 server has said otherwise). In portrait every part is centred: the Wi-Fi
 mark, the giant title WI-FI, the QR code, one line under it and the
 fallback values; in landscape the QR code is on the right. A frame's first
-setup adds the getting-started step bar ("step 1 of 8") and is titled
+setup adds the getting-started step bar ("step 1 of 9") and is titled
 CONNEXION WI-FI. After a refused password ("failed") the screen is white
 on solid red, titled REFUSÉ, with the same QR code. Every part is drawn on
 the full panel, then the whole screen is fitted into the frame's visible

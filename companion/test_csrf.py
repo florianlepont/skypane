@@ -427,6 +427,7 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
         ("POST", routes.Exact("/account/password")),
         ("POST", routes.Exact("/account/address")),
         ("POST", routes.Exact("/start/name")),
+        ("POST", routes.Exact("/start/frame-name")),
         ("POST", routes.Exact("/start/style")), ("POST", routes.Exact("/start/colour")),
         ("POST", routes.Exact("/start/ready")), ("POST", routes.Exact("/start/place"))}
     airline_posts = {

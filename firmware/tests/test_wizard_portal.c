@@ -87,8 +87,8 @@ static void wifi_cases(void)
     assert(!b.overflow);
     assert(strstr(page, "<h1>Votre Wi-Fi</h1>"));
     assert(strstr(page, "Celui de la pièce où sera le cadre."));
-    assert(strstr(page, "Étape 1 sur 8"));
-    assert(count(page, "<span class=\"on\">") == 1 && count(page, "<span></span>") == 7);
+    assert(strstr(page, "Étape 1 sur 9"));
+    assert(count(page, "<span class=\"on\">") == 1 && count(page, "<span></span>") == 8);
     assert(strstr(page, "class=\"back\" href=\"/\""));
     assert(count(page, ">Maison<") == 1);
     assert(!strstr(page, "<img src=x"));
@@ -104,7 +104,7 @@ static void wifi_cases(void)
 
     fp_portal_buf_init(&b, page, sizeof page);
     fp_wizard_page_wifi(&b, FP_PORTAL_EN, NULL, 0);
-    assert(!b.overflow && strstr(page, "Step 1 of 8") && strstr(page, "Other network…"));
+    assert(!b.overflow && strstr(page, "Step 1 of 9") && strstr(page, "Other network…"));
 }
 
 static void password_cases(void)
@@ -118,7 +118,7 @@ static void password_cases(void)
     assert(strstr(page, "name=\"ssid\" value=\"Box &quot;&lt;x&gt;&quot;\""));
     assert(strstr(page, "type=\"password\""));
     assert(strstr(page, ">Connecter le cadre</button>"));
-    assert(strstr(page, "Étape 2 sur 8") && strstr(page, "href=\"/wifi\""));
+    assert(strstr(page, "Étape 2 sur 9") && strstr(page, "href=\"/wifi\""));
     assert(!strstr(page, "role=\"alert\""));
 
     fp_portal_buf_init(&b, page, sizeof page);
@@ -143,7 +143,7 @@ static void join_cases(void)
     assert(strstr(page, "<h1>Connexion du cadre…</h1>"));
     assert(strstr(page, "Au réseau « Box &lt;&amp;&gt; &quot;x&quot; ». Quelques secondes."));
     assert(strstr(page, "fetch('/status'") && strstr(page, "http-equiv=\"refresh\""));
-    assert(strstr(page, "Étape 3 sur 8"));
+    assert(strstr(page, "Étape 3 sur 9"));
     assert(strstr(page, "href=\"/net?s=Box%20%3C%26%3E%20%22x%22\""));
     assert(!strstr(page, TOKEN));
 
