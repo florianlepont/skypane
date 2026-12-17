@@ -834,10 +834,16 @@ reviewed by a lawyer.
 - [x] The Caddy filter has been deployed (2026-12-02). `X-Wake-Stats` no longer appears in the
       lines written since; the `X-Diag` filter is the same rule and is proven once a frame sends
       that header.
-- [ ] The owner's CNIL/GDPR reading of the telemetry views and of tester feedback about other
+- [x] The owner's CNIL/GDPR reading of the telemetry views and of tester feedback about other
       households (the period counts, the "Needs attention" group, the update events, the feedback
       snapshot, its 12-month retention and the CSV downloads with the sender's e-mail) is recorded
       here, with its outcome and date. It is the owner's decision; this document does not make it.
+      **Recorded 2026-12-17 (owner):** the beta is a handful of frames placed with people the
+      owner knows. Before handing a frame over, the owner gets each tester's written agreement
+      (a message pointing to `/frame-data`), which is the basis for the telemetry and feedback.
+      No lawyer's review. The owner chose not to act now on two points raised with this reading:
+      server log retention (journald, rotated by size only, holds IP addresses) and the region of
+      the Auth0 tenant.
 
 The page this section backs is `/frame-data`, open to anyone, signed in or not.
 
@@ -862,7 +868,7 @@ The page this section backs is `/frame-data`, open to anyone, signed in or not.
 | esptool-js | Yes, vendored | Confirmed (Apache-2.0) | None |
 | qrcodegen | Yes, vendored | Confirmed (MIT) | None |
 | Anthropic API | Yes, optional (key set on the server), administrator route only | Confirmed (docs fetched 2026-11-21; owner-held account) | None — only a prefix and up to 4 sample callsigns are sent |
-| Frame telemetry (own data, not a third-party source) | Yes | Draft, read by the owner; no lawyer's review | Owner's CNIL/GDPR reading of telemetry and tester feedback before the first frame leaves home |
+| Frame telemetry (own data, not a third-party source) | Yes | Draft, read by the owner; no lawyer's review | Owner's reading recorded 2026-12-17 (testers' written agreement before hand-over); journald retention and Auth0 region left as they are |
 
 The two OpenStreetMap rows name behaviour that the map page plan completes in
 `companion/static/place-map.js`; nothing else is open. PRIM's "revisit at v2 planning" note is a

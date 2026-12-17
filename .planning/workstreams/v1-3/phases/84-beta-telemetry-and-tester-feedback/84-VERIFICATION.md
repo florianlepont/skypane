@@ -120,6 +120,6 @@ _Verifier: Claude (gsd-verifier)_
 - The Feedback (Retours) Console pages were reworked after the owner's first look into the Fleet two-column layout (quick task 261217-pg1, PR 1159, mockups approved).
 - Deployed to production: main ef62e1e (deploy run 50154052322, success). On the VPS, fleet.db reports schema 8 and holds the owner's test message.
 - The owner checked the live product (Home pill and sheet, Fleet "Needs attention", Diagnostic period, Feedback list and detail, CSV downloads, /frame-data) and wrote "tout est validé".
-- Still open, owner item recorded in COMPLIANCE.md: the CNIL/GDPR legal reading of telemetry and feedback, to close before the first beta frame leaves home. The day-7 invitation could not be exercised live (it appears 7 days after a frame's first check-in) and stays covered by its tests.
+- The owner recorded his CNIL/GDPR reading in COMPLIANCE.md on 2026-12-17: testers give written agreement before hand-over; no lawyer; journald retention and the Auth0 region left as they are. The day-7 invitation could not be exercised live (it appears 7 days after a frame's first check-in) and stays covered by its tests.
 - The first nightly prune with the feedback table runs at 04:04 UTC on 2026-12-18.
 
