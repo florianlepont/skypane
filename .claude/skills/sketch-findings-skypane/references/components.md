@@ -64,6 +64,30 @@ browser test. Tokens: `tokens-and-theming.md`.
   region (`session-guard.js`, `ui/shell.py`). The Users Active switch answers with an
   `X-Quick-Switch-Result` header and a toast.
 
+## Tester feedback (Home)
+
+Owners and co-managers send a free-text message from Home (`pages/home_feedback.py`, routes in
+`companion/tester_feedback.py`: `POST /feedback` and `POST /feedback/dismiss` under the frame's own path, both with the
+anti-forgery token).
+- **Feedback pill.** A compact link pill (`home-pill home-pill--link home-pill--feedback`) after Place and before
+  Battery: the `icon-message` bubble and "Feedback" / "Avis", named "Give feedback". It opens the sheet.
+- **Invitation toast.** From seven days after the frame's first check-in, until dismissed or a message is sent: a docked
+  info toast (`.home-invite`) with a 40px sky chip holding the bubble, the title "How is your frame doing?", a "Give
+  feedback" link under it and a 44px cross that POSTs the dismissal (a form, never a GET).
+- **Feedback sheet.** `ui_modal.dialog_html(..., variant="sheet", scrim_close=False)`: a tap outside does not close it,
+  so typed text is not lost. A hero (the password hero's clouds with a speech bubble of three dots), the label "Your
+  message" with a counter at its right that appears from 900 characters ("# left", the script fills the number), a
+  five-row textarea capped at 1000, a caption "Your frame's state is attached." with a "See what is attached" link to
+  `/frame-data`, then "Send message" and "Close without sending". A refusal (empty, too long, the sixth message of the
+  day, a storage failure) re-renders Home with the sheet open, the error on the field and the text kept.
+- **Thank-you.** `ui_modal.result_dialog_html(..., once=True)`: the bubble with a check and a spark, "Thank you",
+  "Your message is sent.", one "Close window" button; closing it drops `?flash=feedback_sent` from the address.
+- **Snapshot keys.** The server attaches `companion/feedback_snapshot.py` `KEYS` (`battery_percent`,
+  `last_checkin_at`, `firmware_version`, `crashes_24h`, `failed_wakes_24h`, `update_failed`), never anything from the
+  form; `/frame-data` names them in plain words.
+- **Sprite icons.** `icon-message` (a speech bubble: the pill, the invitation chip, the Console Feedback entry, the
+  `/frame-data` group) and `icon-download` (a tray with an arrow: every download item of a ⋮ menu).
+
 ## Console variants (from 960px)
 
 The components that look different inside the Console (`dashboard-shell--console`) are described once, in
@@ -71,7 +95,8 @@ The components that look different inside the Console (`dashboard-shell--console
 toasts, key-value rows and the tiles drawn as rows, the back link, the lists and
 tables, the details list, the Editor thumbnail and dashed slot, and, under
 [Other Console controls and patterns](console.md#other-console-controls-and-patterns), the filter bar and chips, the
-row menu, the segmented switch, the plain steps and the release surfaces. The Console-only elements, the stacks of
+row menu, the segmented switch, the plain steps and the release surfaces. The attention row, the Diagnostic count
+rows, the Feedback rows, the sidebar unread count and the download menu each have their own entry there. The Console-only elements, the stacks of
 controls and the touch rule for rows are in [Scope and breakpoints](console.md#scope-and-breakpoints) and
 [Touch](console.md#touch); the variants are shown on the Console components page.
 

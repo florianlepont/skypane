@@ -12,13 +12,15 @@ the stored `device_health` columns, the event kinds and the counters it
 covers; a test compares them with `history_db.DEVICE_HEALTH_COLUMNS` and
 `diag_report.DIAG_COLUMNS`, so a field added later without an item fails the
 build. The retention figures come from the retention constants of the code
-that deletes the data.
+that deletes the data. The feedback group is tied the same way: its
+`FEEDBACK_ITEMS` cover every key of `feedback_snapshot.KEYS`, and its
+months come from `feedback.FEEDBACK_RETENTION_DAYS`.
 """
 from typing import NamedTuple
 
 from companion import i18n, layout
 from companion.ui import groups as ui_groups
-from server import history_db, history_diag
+from server import feedback, history_db, history_diag
 
 FRAME_DATA_ROUTE = "/frame-data"  # equals frame_settings_page.FRAME_DATA_ROUTE (a test compares them)
 ACCOUNT_ROUTE = "/account"
@@ -39,6 +41,8 @@ _BACK_TEXT = i18n.msg("frame_data.back_to_account", "Back to Account")
 _WAKE_GROUP = i18n.msg("frame_data.group_wake", "Sent at every wake")
 _HEALTH_GROUP = i18n.msg(
     "frame_data.group_health", "Health report (frames with newer software)")
+_FEEDBACK_GROUP = i18n.msg(
+    "frame_data.feedback_group", "What is sent with your message")
 _NEVER_GROUP = i18n.msg("frame_data.group_never", "Never sent")
 _SEEN_GROUP = i18n.msg("frame_data.group_seen", "Who can see it")
 _COPIES_GROUP = i18n.msg("frame_data.group_copies", "Copies and logs")
@@ -77,7 +81,8 @@ _KEPT_DIAG = i18n.msg(
     "frame_data.kept_diag", "Kept for %d days, then deleted automatically.")
 _KEPT_UPDATE = i18n.msg(
     "frame_data.kept_update",
-    "Kept in the frame's update record, which holds only its most recent entries.")
+    "Kept in the frame's update record, which holds only its most recent entries, "
+    "and for %d days in the frame's history, then deleted automatically.")
 _NOT_KEPT = i18n.msg(
     "frame_data.not_kept", "Used on the spot; not kept in the frame's history.")
 _KEPT_COUNT = i18n.msg(
@@ -130,11 +135,12 @@ WAKE_ITEMS = (
           i18n.msg("frame_data.software_label", "Software version"),
           i18n.msg("frame_data.software_purpose", "To know what the frame runs."),
           _KEPT_VERSION, "icon-nav-update"),
-    Item("update_result", (), (), ("update_result",),
+    Item("update_result", (), (history_diag.EVENT_UPDATE_OK, history_diag.EVENT_UPDATE_FAILED),
+         ("update_result",),
          i18n.msg(
              "frame_data.update_label", "Result of the last software update"),
          i18n.msg("frame_data.update_purpose", "To know whether an update worked."),
-         _KEPT_UPDATE, 0, "icon-check"),
+         _KEPT_UPDATE, _DIAG, "icon-check"),
     _wake("start_reason", ("boot_reason",),
           i18n.msg("frame_data.start_label", "Why the frame last started"),
           i18n.msg(
@@ -222,7 +228,8 @@ NEVER_SENT = (
     ("icon-globe", i18n.msg(
         "frame_data.never_address", "The address of your frame on your network")),
     ("icon-pin", i18n.msg("frame_data.never_location", "Where you live")),
-    ("icon-pencil", i18n.msg("frame_data.never_text", "Any free text")),
+    ("icon-pencil", i18n.msg(
+        "frame_data.never_text", "Free text from the frame itself")),
 )
 _NEVER_GUARD_LABEL = i18n.msg(
     "frame_data.never_guard_label", "Anything else is refused")
@@ -230,6 +237,50 @@ _NEVER_GUARD_DETAIL = i18n.msg(
     "frame_data.never_guard_detail",
     "A report may only hold numbers and short fixed words. The server drops a whole "
     "report that holds anything else.")
+
+# Feedback a person writes on Home. The snapshot the server attaches is the
+# fixed key list of companion/feedback_snapshot.py; each item names the keys
+# it covers, and a test compares them with `feedback_snapshot.KEYS`.
+FEEDBACK_RETENTION_MONTHS = round(feedback.FEEDBACK_RETENTION_DAYS * 12 / 365)
+
+
+class FeedbackItem(NamedTuple):
+    """One part of the frame state attached to a message: the snapshot
+    `keys` it covers, its name and the decorative glyph of its row."""
+    keys: tuple[str, ...]
+    label: i18n.Message
+    icon: str
+
+
+FEEDBACK_ITEMS = (
+    FeedbackItem(("battery_percent",),
+                 i18n.msg("frame_data.feedback_battery", "Battery level"), "icon-battery"),
+    FeedbackItem(("last_checkin_at",),
+                 i18n.msg("frame_data.feedback_contact", "Last contact"), "icon-calendar"),
+    FeedbackItem(("firmware_version",),
+                 i18n.msg("frame_data.feedback_software", "Software version"),
+                 "icon-nav-update"),
+    FeedbackItem(("crashes_24h", "failed_wakes_24h", "update_failed"),
+                 i18n.msg("frame_data.feedback_problems", "Recent problems"), "icon-warning"),
+)
+_FEEDBACK_MESSAGE_LABEL = i18n.msg("frame_data.feedback_message_label", "Your message")
+# The paragraph of the group; "%d" takes FEEDBACK_RETENTION_MONTHS.
+_FEEDBACK_PARAGRAPH = i18n.msg(
+    "frame_data.feedback_paragraph",
+    "Your message goes to the SkyPane team with a short snapshot of your frame: "
+    "battery level, last contact, software version and recent problems. Your Wi-Fi "
+    "name, network details and location are never attached. Messages are kept for "
+    "%d months. Only the people who run SkyPane can read them.")
+_FEEDBACK_NEVER_LABEL = i18n.msg("frame_data.feedback_never_label", "Never attached")
+_FEEDBACK_NEVER_DETAIL = i18n.msg(
+    "frame_data.feedback_never_detail",
+    "Your Wi-Fi name, network details and location.")
+_FEEDBACK_DELETE_LABEL = i18n.msg(
+    "frame_data.feedback_delete_label", "Deleted with your account")
+_FEEDBACK_DELETE_DETAIL = i18n.msg(
+    "frame_data.feedback_delete_detail",
+    "Deleting your account deletes the messages you sent. The backups follow as "
+    "they roll over.")
 
 _SEEN_RUNNER_LABEL = i18n.msg(
     "frame_data.seen_runner_label", "The person who runs SkyPane")
@@ -323,6 +374,22 @@ def _copies_rows():
         for icon, label, detail in rows)
 
 
+def _feedback_group():
+    """The group that says what a feedback message carries, how long it is
+    kept and who reads it."""
+    paragraph = i18n.t(_FEEDBACK_PARAGRAPH) % int(FEEDBACK_RETENTION_MONTHS)
+    rows = (
+        ui_groups.row(i18n.t(_FEEDBACK_MESSAGE_LABEL), detail=paragraph, icon="icon-message")
+        + "".join(
+            ui_groups.row(i18n.t(item.label), icon=item.icon) for item in FEEDBACK_ITEMS)
+        + _plain_rows((
+            ("icon-shield", _FEEDBACK_NEVER_LABEL, _FEEDBACK_NEVER_DETAIL),
+            ("icon-close", _FEEDBACK_DELETE_LABEL, _FEEDBACK_DELETE_DETAIL))))
+    return ui_groups.group(
+        rows, label=i18n.t(_FEEDBACK_GROUP), label_id="frame-data-feedback",
+        label_icon="icon-message", extra_class=GROUP_CLASS)
+
+
 def render(back=True):
     """The page body for the request language set through prefs. `back`
     adds the link back to Account, for a signed-in person only."""
@@ -340,6 +407,7 @@ def render(back=True):
             title, purpose=i18n.t(FRAME_DATA_PURPOSE), title_html=title_html)
         + _items_group(WAKE_ITEMS, _WAKE_GROUP, "frame-data-wake", "icon-upload")
         + _items_group(HEALTH_ITEMS, _HEALTH_GROUP, "frame-data-health", "icon-nav-health")
+        + _feedback_group()
         + ui_groups.group(
             never_rows, label=i18n.t(_NEVER_GROUP), label_id="frame-data-never",
             label_icon="icon-shield", extra_class=GROUP_CLASS)

@@ -886,14 +886,37 @@ the stored (issuer, subject), so neither change breaks it. Deleting an
 account, from Account (`companion/account_delete.py`) or the Console Users
 page (`companion/console/users.py`), runs `server/account_deletion.py` in one
 fleet transaction: owned frames are retired with their directory and history
-archives wiped, the person's places, sessions, co-manager rows and user row
-go, and the audit log is redacted; then `companion/identity_delete.py` deletes
+archives wiped, the person's places, sessions, co-manager rows, feedback messages,
+invitation dismissals and user row go, and the audit log is redacted; then `companion/identity_delete.py` deletes
 the Auth0 user (`delete:users`), found by address on the SkyPane database
 connection (`read:users`) when the account never signed in. A saved first and
 last name is copied onto the Auth0 profile (`companion/account_name.py`,
 `update:users`). The Management scopes the companion needs are
 `create:users`, `create:user_tickets`, `delete:users`, `update:users` and
 `read:users`.
+
+**Tester feedback and health views.** An owner or co-manager sends a free-text
+message from Home through two device-scoped POSTs with the anti-forgery token,
+`/devices/<id>/feedback` and `/devices/<id>/feedback/dismiss`
+(`companion/tester_feedback.py`, Home markup in `companion/pages/home_feedback.py`).
+The server attaches a snapshot built from a fixed key list
+(`companion/feedback_snapshot.py`: `battery_percent`, `last_checkin_at`,
+`firmware_version`, `crashes_24h`, `failed_wakes_24h`, `update_failed`) and
+stores it with the message in `fleet.db` (`server/feedback.py`). Administrators
+read the messages in the Console at `/console/feedback` and
+`/console/feedback/<id>` (`companion/console/retours.py`,
+`companion/pages/retours_page.py`), with Done, Unread and Reopen POSTs. One read
+model, `companion/frame_health.py` (`summarize`), counts check-ins, crashes,
+failed wakes, Wi-Fi failures, update results and redraws over a period; it feeds
+the Diagnostic section's period counts, the feedback snapshot and the health
+CSV, and its `FIELD_USE` table records for every stored telemetry column the
+view or export that reads it, or why it is left out.
+`companion/frame_attention.py` ranks the reasons that put a live frame in the
+Fleet list's "Needs attention" group. Two audited CSV downloads,
+`GET /fleet/export/health.csv` (one row per frame per Paris day,
+`companion/health_csv.py`) and `GET /console/export/feedback.csv` (every kept
+message with the sender's name and e-mail), live in
+`companion/console/csv_export.py`.
 
 **Hardware profiles.** `server/hardware.py` is a committed registry of
 hardware types: resolution, palette, layout family (portrait or landscape),
@@ -1219,7 +1242,9 @@ configuration interface, never by a real address.
 - **`skypane-history-maintenance.service` / `skypane-history-maintenance.timer`**:
   a nightly oneshot (04:00 UTC, after the backup) running
   `server/history_maintenance.py`, with no network and write access to the
-  state root only. `activate.sh` installs and smoke-tests it on every deploy
+  state root only. After the per-frame files it prunes `fleet.db`'s
+  `feedback` rows older than 365 days (`feedback.prune`, printed as
+  `feedback pruned=N`; a failure counts toward the exit code). `activate.sh` installs and smoke-tests it on every deploy
   but never enables it: the owner enables the timer once, after a dry run
   (`deploy/README.md`, "History maintenance").
 
@@ -1340,8 +1365,8 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 
 | Store | Where | Writers | Readers | Backed up | Notes |
 |-------|-------|---------|---------|-----------|-------|
-| `fleet.db` (SQLite, WAL, mode 0600, `user_version` 7) | root | companion (users, roles, sessions, audit, co-managers, pairing, frames, the enrolment-secret hash of a frame it registers); device server (device and pending bearer tokens, the pairing-code hash with its audit row, a pending frame's last-seen, battery and firmware fields; no enrolment secret); `stub-server/fleet_cli.py`; `server/fleet_migrate.py` (deploy step) | companion; device server (every request, the only identity source); poll process (`server/polling/fleet_cycle.py`) | yes: online copy through the sqlite3 backup API, then an integrity check | tables `users`, `locations`, `devices`, `meta`, `sessions`, `pending_devices`, `audit_log`, `device_co_managers` |
-| `history.db` (SQLite, WAL, `user_version` 4) | `devices/<id>/` | poll process (runway events, poll cycles, meta; the route request counters of older releases are dropped by schema step 4 and live in `metrics.db`); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file, with the diagnostic columns of a valid `X-Diag`; `device_events` rows for a crash and each failed wake; the `diag_dropped` meta counter of refused headers); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up; clears the diagnostic columns and deletes `device_events` rows older than 90 days) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `device_events`, `meta`, `wake_epochs`, `poll_cycles` |
+| `fleet.db` (SQLite, WAL, mode 0600, `user_version` 8) | root | companion (users, roles, sessions, audit, co-managers, pairing, frames, the enrolment-secret hash of a frame it registers); device server (device and pending bearer tokens, the pairing-code hash with its audit row, a pending frame's last-seen, battery and firmware fields; no enrolment secret); `stub-server/fleet_cli.py`; `server/fleet_migrate.py` (deploy step) | companion; device server (every request, the only identity source); poll process (`server/polling/fleet_cycle.py`) | yes: online copy through the sqlite3 backup API, then an integrity check | tables `users`, `locations`, `devices`, `meta`, `sessions`, `pending_devices`, `audit_log`, `device_co_managers`, and since schema 8 `feedback` (tester messages with the allow-listed frame snapshot, status unread/read/done; written by the companion's Home POST, read by the Console Feedback pages and CSV, deleted with the sender's account and pruned after 365 days by the nightly maintenance job, `server/feedback.py`) and `feedback_prompts` (one row per person and frame that dismissed the feedback invitation or sent a message) |
+| `history.db` (SQLite, WAL, `user_version` 4) | `devices/<id>/` | poll process (runway events, poll cycles, meta; the route request counters of older releases are dropped by schema step 4 and live in `metrics.db`); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file, with the diagnostic columns of a valid `X-Diag`; `device_events` rows for a crash, each failed wake and, from the `X-Ota-Result` header, one `update_ok` or `update_failed` row per version per UTC day; the `diag_dropped` meta counter of refused headers); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up; clears the diagnostic columns and deletes `device_events` rows of every kind, update events included, older than 90 days) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `device_events`, `meta`, `wake_epochs`, `poll_cycles` |
 | `metrics.db` (SQLite, WAL, mode 0600, `user_version` 2) | root | poll process, once per frame cycle after that frame's own history write (`server/metrics_store.py`: hourly counters of route-directory requests, of identification outcomes with source agreement, the last request and last answer per directory, the unresolved-prefix registry, and the poll heartbeat (per hashed frame: newest cycle, newest detection, whether the latest cycle saw every position source fail); additive upserts, so overlapping cycles lose nothing; a fault is logged and skipped, never failing a cycle); the same module's one-time carry-over of each frame's older rows (`server/metrics_backfill.py`, run at the start of a fleet run, a done marker per hashed frame id); no frame id, position or address is stored | Console System view (server-wide blocks) | yes: online copy through the sqlite3 backup API; a restore without it restarts the store empty, and the carry-over refills it from the frames' own databases | tables `route_requests`, `identifications`, `directory_state`, `unresolved_prefixes`, `heartbeat`, `meta`; counter buckets older than 35 days are deleted at most once a day |
 | `history-archive/` | root | `server/history_archive.py`, called by `server/fleet_ops.py` (re-activate) and `stub-server/fleet_cli.py` (`devices remove`) | nobody (kept for recovery) | yes | `<id>-<UTC time>-<reason>-<suffix>.sqlite.gz`, a gzip of a consistent copy of the frame's `history.db`; written before the history is wiped or orphaned (the action is refused when it cannot be written) and kept indefinitely |
 | `fast_checkins.json` | `devices/<id>/` | companion (arms the reactive window on a visit or an action, `server/fast_checkins.py`) | device server (starts or restarts the window at the next check-in and shortens `sleep_s`); companion (`data-fast-until`) | yes | `armed_at` and `from` epoch seconds only; atomic writes, mode 0640; an unreadable file means no window |

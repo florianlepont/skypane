@@ -54,6 +54,10 @@ offline (no contact).
   one fixed tip, in four states (restarted, power, Wi-Fi, screen). It names no code, figure or step
   and no administrator, and never appears beside the amber or red notification or the administrator
   attention row. Owners and co-managers see only this; the raw values stay in the Fleet console.
+- Home's facts area shows one thing at a time, in this priority: the notice (amber/red), then the administrator
+  attention row, then the plain-language diagnostic note, then the feedback invitation
+  (`components.md`, [Tester feedback](components.md#tester-feedback-home)). The feedback pill sits among the pills
+  whatever the facts area shows; the sheet and the thank-you are siblings outside the swapped regions.
 - Quiet-hours dialog (`settings/quiet_hours.py`): a banded switch row on top (script only: a
   semibold "Use quiet hours" label, a caption line for the state - "The screen rests during the hours
   you choose." / "The screen stays on day and night." - and the app's `.switch`, a `role="switch"`

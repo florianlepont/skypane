@@ -74,6 +74,20 @@ def test_one_missed_check_in_is_no_reason_two_are(tmp_path):
     assert _codes(_reasons(tmp_path, last_checkin=two)) == [(fa.MISSED, 2)]
 
 
+def test_a_day_of_silence_counts_days_not_missed_check_ins(tmp_path):
+    _frame(tmp_path)
+    almost = NOW - timedelta(hours=23)
+    assert [r.code for r in _reasons(tmp_path, last_checkin=almost)] == [fa.MISSED]
+    long_ago = NOW - timedelta(days=139, hours=5)
+    assert _codes(_reasons(tmp_path, last_checkin=long_ago)) == [(fa.NO_CONTACT, 139)]
+
+
+def test_silent_days_needs_a_readable_check_in():
+    assert fa.silent_days(None, NOW) is None
+    assert fa.silent_days("not a time", NOW) is None
+    assert fa.silent_days(_iso(NOW - timedelta(hours=24)), NOW) == 1
+
+
 # ---- battery level ---------------------------------------------------------
 
 
@@ -204,7 +218,7 @@ def test_several_reasons_come_in_priority_order_with_their_severity(tmp_path):
     health_seed.seed_event(
         tmp_path, NOW - timedelta(hours=2), history_diag.EVENT_FAILED_WAKE, "b")
     reasons = _reasons(tmp_path, last_checkin=NOW - timedelta(seconds=900), percent=10)
-    assert [r.code for r in reasons] == list(fa.PRIORITY)
+    assert [r.code for r in reasons] == [c for c in fa.PRIORITY if c != fa.NO_CONTACT]
     assert [r.severity for r in reasons] == ["error"] * 3 + ["warn"] * 3
     assert dict(_codes(reasons))[fa.MISSED] == 3
 

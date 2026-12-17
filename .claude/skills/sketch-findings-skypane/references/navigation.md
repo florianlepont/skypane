@@ -54,7 +54,9 @@ Native `<details>`, so it works with scripts blocked. Content, top to bottom:
    More cell; screen-reader close is the More summary.
 2. Account row (`.mobile-nav__link.tab-bar__account`): avatar circle with the e-mail's initial,
    "Account" over the signed-in e-mail, chevron.
-3. Console pages that live only in More (Audit).
+3. Console pages that live only in More (Audit, Feedback). The Feedback row carries the unread count before its
+   chevron, and while a message is unread the More cell itself carries the accent Unread dot (decorative) and a
+   visually-hidden ", N unread" / ", N non lus" at the end of its name. The bar keeps its five cells.
 4. Administrators only: the space card (`link_card_html`): in the personal space "Console"
    (subtitle "Fleet, users, audit"); inside the Console the same slot is the "My frames" card
    leading back.
@@ -75,7 +77,10 @@ owner device check. Tests: `test_browser_more_sheet.py`, `test_browser_more_scri
 A floating glass panel (16px margin, `view-transition-name: skypane-sidebar`), full names, 44px
 links, current item a solid graphite (ivory in Dark) pill.
 - Personal: Home, Flights, Airlines, Style, Location, then an Account group.
-- Console: eyebrow "Admin" over Fleet, Users, Editor, Activity, System; then Account.
+- Console: eyebrow "Admin" over Fleet, Users, Feedback; then Editor, Activity, Release policy, System; then Account.
+  Feedback (`icon-message`, "Feedback" / "Retours") comes right after Users and ends in a plain unread numeral
+  (`aria-hidden`, with a visually-hidden ", N unread"); nothing shows at zero
+  ([Sidebar unread count](console.md#sidebar-unread-count)).
 - Administrators also get one **Console** link (`console_link_html`) above the sidebar navigation as
   its own landmark (`nav.console-link`, named "Console navigation"): a plain 44px sidebar row with a shield glyph that
   goes to the Console home (`/fleet`), never marked current, set off from the list by a hairline. The way back is the

@@ -597,7 +597,9 @@ is relaxed.
 
 > **Draft written by Claude, not legal advice.** This section describes what the code does. It
 > has been read and answered by the owner (see "Owner's answers") and has not been reviewed by a
-> lawyer. A lawyer's review, if the owner wants one, happens before the first frame leaves home.
+> lawyer. The parts added on 2026-12-17 (tester feedback, the Console's period counts, "Needs
+> attention" group and CSV downloads, the update events) have not yet been read by the owner. A
+> lawyer's review, if the owner wants one, happens before the first frame leaves home.
 > That review is a hand-over gate, not a code gate:
 > nothing in the build waits for it. Every statement below names the file that implements it so a
 > reader can check the code; the questions at the end are left open on purpose.
@@ -610,7 +612,9 @@ is relaxed.
   columns and to the retention constants (`companion/test_frame_data_page.py`), so a field added
   later without a disclosure fails the build.
 - **Where it is stored:** in each frame's own `history.db` (`devices/<id>/`), written by `server/history_db.py` and `server/history_diag.py`; the update
-  result in the firmware registry's device report. Everything is on one rented virtual server (see
+  result in the firmware registry's device report and, since 2026-12-17, as an `update_ok` or
+  `update_failed` event in the frame's `history.db`. Tester feedback is in `fleet.db` (see "Tester
+  feedback"). Everything is on one rented virtual server (see
   "Where it is hosted").
 
 ### What a frame sends
@@ -627,7 +631,7 @@ nothing it cannot parse.
 | `X-Rssi` | Wi-Fi signal strength | `device_health.rssi` | 90 days, then deleted | the person who runs the service |
 | `X-Wake-Stats` | wake number, step durations, previous wake outcome (13 fields, `server/wake_stats.py`, at most 192 bytes) | `device_health` wake columns | durations: 90 days in full, then hourly totals and highest values with no end date; wake numbers and outcome: 90 days, then deleted | the person who runs the service |
 | `X-Diag` | health report (nine counters and codes, a ring of at most four failed wakes; `server/diag_report.py`, at most 256 bytes) | nine `diag_*` columns of `device_health` and the `device_events` table | 90 days, then deleted by the nightly job | the person who runs the service in detail; the household a short sentence |
-| `X-Ota-Result` | result of the last software update | the device report of the firmware registry (the most recent entries per frame) | only the most recent entries | the person who runs the service |
+| `X-Ota-Result` | result of the last software update | the device report of the firmware registry (the most recent entries per frame), and one `update_ok` or `update_failed` row of `device_events` per version per UTC day (`server/history_diag.py` `store_update_event`) | the registry: only the most recent entries; the events: 90 days, then deleted by the nightly job | the person who runs the service |
 | `X-Hw-Type`, `X-Img-Fmt` | kind of frame, image format | not stored (they choose the picture) | not kept | nobody |
 
 Two more things are kept without being telemetry: a running count of refused `X-Diag` headers
@@ -636,7 +640,8 @@ Two more things are kept without being telemetry: a running count of refused `X-
 ### What is never sent, and why
 
 No network name, router identifier, Wi-Fi password, address on the home network, location or free
-text is sent. This holds by construction, not by promise: `X-Wake-Stats` and `X-Diag` are closed
+text is sent by the frame itself. (A person can type a feedback message on Home; it is described
+under "Tester feedback" and never comes from the frame.) This holds by construction, not by promise: `X-Wake-Stats` and `X-Diag` are closed
 grammars of numbers and short fixed words with a bound on every number (`server/wake_stats.py`,
 `server/diag_report.py`), a 256-byte cap on `X-Diag`, and the whole header is dropped (and counted)
 on any violation. A compiled test builds the firmware's formatter and feeds its output to the
@@ -657,7 +662,9 @@ flash; it is never uploaded.
 
 | Data | Retention | Where set |
 |---|---|---|
-| Diagnostic columns and events | 90 days, then deleted; readers hide older data even before the nightly job runs | `server/history_diag.py` `DIAG_RETENTION_DAYS`, `server/history_maintenance.py` |
+| Diagnostic columns and events (crashes, failed wakes, `update_ok`, `update_failed`) | 90 days, then deleted; readers hide older data even before the nightly job runs | `server/history_diag.py` `DIAG_RETENTION_DAYS`, `server/history_maintenance.py` |
+| Tester feedback (message, frame snapshot, sender link) in `fleet.db` | 365 days, then deleted by the nightly prune; readers hide older rows even before it runs; deleted at once with its author's account; backups hold it until they roll off (the newest 14 on the server, the owner's copies as below) | `server/feedback.py` `FEEDBACK_RETENTION_DAYS`, `server/history_maintenance.py`, `server/fleet_db.py` `delete_user_guarded` |
+| Feedback invitation dismissals in `fleet.db` | until the account is deleted | `server/feedback.py`, `server/fleet_db.py` `delete_user_guarded` |
 | Raw battery readings and wake columns | 90 days, then rolled into hourly rows and deleted | `server/history_db.py` `RAW_RETENTION_DAYS` |
 | Hourly summary | no end date (battery, version, step totals); signal strength, restart reason, wake number and outcome are not part of it | `server/history_maintenance.py` |
 | Nightly backups on the server | the newest 14 | `deploy/backup/skypane_backup.py` `DEFAULT_KEEP` |
@@ -670,7 +677,13 @@ flash; it is never uploaded.
 ### Who sees what
 
 - **The person who runs the service** sees every stored value in detail on the Fleet console
-  (the Diagnostics block, administrators only) and can read the logs and backups.
+  (the Diagnostics block, administrators only) and can read the logs and backups. The Console
+  views added on 2026-12-17 are administrators only too: the Diagnostic section's counts over a
+  chosen period (check-ins received against expected, crashes, failed wakes, Wi-Fi failures,
+  update results, redraws; `companion/frame_health.py`), the Fleet list's "Needs attention"
+  group with one reason per frame (failed update, crash, failed wake, missed check-ins, low
+  battery, fast battery drop; `companion/frame_attention.py`), the Feedback list and message
+  pages, and two CSV downloads (see "Tester feedback").
 - **Owners and co-managers** see the battery level, and one calm sentence on Home when a frame
   restarted unexpectedly, lost power, had trouble joining Wi-Fi or reported a screen fault in the
   last three days. No value, code, figure or step name reaches them, and a test fetching every
@@ -685,6 +698,51 @@ flash; it is never uploaded.
   stored `device_health` readings with the frame identifier, the hardware type and a flag. It never
   carries a diagnostic value, a name, an owner, a token or a secret (`server/history_export.py`,
   `server/test_history_diag_compat.py`).
+
+### Tester feedback
+
+- **What is typed:** an owner or co-manager of a frame can send a free-text message from Home
+  (at most 1000 characters, 5 per person per day, 200 for everyone per day), through
+  `POST /devices/<id>/feedback`; `POST /devices/<id>/feedback/dismiss` records that the invitation
+  was dismissed (`companion/tester_feedback.py`). Both need the session's anti-forgery token.
+- **What the server attaches:** a snapshot of the frame built by the server from a fixed key list
+  (`companion/feedback_snapshot.py` `KEYS`): battery percentage, time of the last check-in,
+  software version (only when it parses as a release), crashes and failed wakes of the last 24
+  hours, and whether the last update failed. It never attaches a Wi-Fi name, router identifier,
+  internet or network address, location, place or any setting; a test seeds those values into the
+  frame's files and checks none reaches the stored row.
+- **Where it is stored:** the `feedback` table of `fleet.db` (schema 8), with the sender's user
+  id, the frame id and name, the time and the status (unread, read, done); `feedback_prompts`
+  holds the invitation dismissals (`server/feedback.py`).
+- **Who reads it:** administrators only, in the Console (`/console/feedback` and one page per
+  message; `companion/console/retours.py`). The sender's household sees only the thank-you. The
+  message is escaped wherever it is shown and never put in a link, an address or a log line.
+- **How long:** 365 days (shown to people as 12 months), then deleted by the nightly job; readers
+  ignore older rows before that. Deleting an account deletes its feedback and dismissals at once
+  (`server/fleet_db.py` `delete_user_guarded`). Backups keep the rows until they roll off.
+- **CSV downloads:** `GET /console/export/feedback.csv` carries every kept message with the
+  sender's first name, last name and e-mail address, the frame and its snapshot; `GET
+  /fleet/export/health.csv` carries one row per frame per Paris day (counts, battery range, median
+  signal strength), with no person. Both are administrators only, refuse any query string, are sent
+  with `Cache-Control: no-store`, and write an audit row (`device.feedback_export`,
+  `device.health_export`) before the first byte (`companion/console/csv_export.py`). A downloaded
+  file leaves the server and is then the administrator's to keep safe.
+- **On `/frame-data`:** the group "What is sent with your message" / "Ce qui est envoyé avec votre
+  message" says what is attached, what is never attached, the 12 months and who reads it; a test
+  ties its items to the snapshot keys and its months to `FEEDBACK_RETENTION_DAYS`.
+
+### Telemetry fields left out by choice
+
+Every stored telemetry column is read by a view, an export or the feedback snapshot, or is left
+out on purpose. The table is `FIELD_USE` in `companion/frame_health.py`, and a test fails when a
+stored column has no entry. The columns left out of the Console views and the health CSV, and why:
+
+- `boot_reason`: the crash events and the reset reason already carry what it says.
+- `wake_seq`, `prev_seq`: sequence counters; the check-in slots already show lost wakes.
+- `diag_wifi_refused`, `diag_wifi_new`: they belong to the Wi-Fi setup result, not to the counts.
+
+They are still stored and kept as described above, and the health CSV names them in its
+`unreported_fields` column.
 
 ### Copies and logs
 
@@ -731,6 +789,8 @@ These are questions, not answers.
   (Erasure of an account is now self-service; access and objection still go by e-mail.)
 - Is the English and French wording of the page and its "not legal advice" footer acceptable to
   publish as it is?
+- Is it proportionate to attach a frame snapshot to a tester's message and keep both for 12 months,
+  and to let administrators download the messages with the sender's e-mail address as a CSV file?
 
 ### Owner's answers (not legal advice)
 
@@ -774,6 +834,10 @@ reviewed by a lawyer.
 - [x] The Caddy filter has been deployed (2026-12-02). `X-Wake-Stats` no longer appears in the
       lines written since; the `X-Diag` filter is the same rule and is proven once a frame sends
       that header.
+- [ ] The owner's CNIL/GDPR reading of the telemetry views and of tester feedback about other
+      households (the period counts, the "Needs attention" group, the update events, the feedback
+      snapshot, its 12-month retention and the CSV downloads with the sender's e-mail) is recorded
+      here, with its outcome and date. It is the owner's decision; this document does not make it.
 
 The page this section backs is `/frame-data`, open to anyone, signed in or not.
 
@@ -798,7 +862,7 @@ The page this section backs is `/frame-data`, open to anyone, signed in or not.
 | esptool-js | Yes, vendored | Confirmed (Apache-2.0) | None |
 | qrcodegen | Yes, vendored | Confirmed (MIT) | None |
 | Anthropic API | Yes, optional (key set on the server), administrator route only | Confirmed (docs fetched 2026-11-21; owner-held account) | None — only a prefix and up to 4 sample callsigns are sent |
-| Frame telemetry (own data, not a third-party source) | Yes | Draft, read by the owner; no lawyer's review | Owner's CNIL/GDPR reading before the first frame leaves home |
+| Frame telemetry (own data, not a third-party source) | Yes | Draft, read by the owner; no lawyer's review | Owner's CNIL/GDPR reading of telemetry and tester feedback before the first frame leaves home |
 
 The two OpenStreetMap rows name behaviour that the map page plan completes in
 `companion/static/place-map.js`; nothing else is open. PRIM's "revisit at v2 planning" note is a

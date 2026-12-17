@@ -226,6 +226,11 @@ Mono is for identifiers only. Secondary ink is the text colour at 70%, as everyw
 | Editor thumbnail | `.airlines-lead` | 44 by 26px | [sample](/components/console#components-console-editor-pictures) |
 | Dashed slot | `.airlines-missing__slot` | 44 by 26px | [sample](/components/console#components-console-editor-pictures) |
 | Toast | `.toast` | flat, 6px radius | [sample](/components/console#components-console-toast) |
+| Attention row | `.fleet-frame-row--attention` | 36px, reason on the line (its own line on a phone) | [sample](/components/console#components-console-attention-row) |
+| Diagnostic count row | `.diag-count`, `.diag-count--warn`, `.diag-count--error`, `.diag-count--none` | 36px, 14px icon | [sample](/components/console#components-console-diagnostic-counts) |
+| Feedback row | `.retours-row`, `.retours-row--unread`, `.retours-day` | 56px, 8px state dot | [sample](/components/console#components-console-feedback-rows) |
+| Sidebar unread count | `.sidebar-link__count` | caption-size numeral at the right edge | [sample](/components/console#components-console-feedback-entry) |
+| Download menu | `.export-menu` | 30px trigger, items with a 16px icon | [sample](/components/console#components-console-download-menu) |
 | Button and icon button | none | 30px high, icon 30 by 30px | none |
 | Field and select | none | 30px high | none |
 | Segmented track | none | 30px track, 24 or 26px choices | none |
@@ -343,6 +348,42 @@ Flat: no shadow, no blur, a hairline edge and the `--console-radius` radius. The
 so their rules are written under `html:has(...)` of the scope, and they start at the right edge of the sidebar
 (`left: var(--console-sidebar-w)`). A personal page keeps its floating toast.
 
+### Attention row
+
+A frame in the Fleet list's first group, "Needs attention · N" / "À surveiller · N": the dot is red when the frame
+itself misbehaved (failed update, crash, failed wake) and amber otherwise, and the caption is its first reason, then
+" · +N" when it has more (`fleet_frames_list.attention_line`). The caption carries `data-status="attention"` and the
+full line as its title; the owner is not appended. Below 960px the row's text becomes a column, so the reason sits on
+its own line. The zebra runs on across groups. The reasons and their order are `companion/frame_attention.py`.
+
+### Diagnostic count row
+
+The first rows of a frame's Diagnostic section, built by `diag_card.counts_items_html`: Check-ins received ("412 of
+480", the percentage, "outside quiet hours"), Crashes, Failed wakes, Wi-Fi failures, Updates and Redraws, in that order;
+battery is not counted there. Status sits on the icon and the value: `diag-count--error` (red) for crashes and failed
+updates, `diag-count--warn` (amber, the value text mixed 55% with the ink for 4.5:1) for failed wakes, Wi-Fi failures
+and check-ins under 80%, `diag-count--none` (muted) for "Not reported". The number always shows. Before the first
+check-in there is one "No contact yet" row.
+
+### Feedback row
+
+One message of the Feedback / Retours list (`retours_page.row_html`) under an uppercase caption-size day heading
+(`.retours-day`, a strong hairline under it): line 1 the sender's name, semibold while Unread; line 2 the state dot and
+word (Unread the accent dot, Read a hollow dot, Done green), the frame and the relative time. The text of the message is
+never in the list. 56px rows, zebra from the first row of each day, the current row on the tint.
+
+### Sidebar unread count
+
+The Feedback entry (`icon-message`, after Users) ends in a plain numeral at the right edge, caption size, tabular,
+muted; no pill. It is `aria-hidden` and a visually-hidden ", N unread" / ", N non lus" says it. Nothing shows at zero.
+
+### Download menu
+
+A list header's ⋮ "More actions" menu (`entity_list.row_menu_html` with `extra_class="export-menu"`), placed in the page
+header: the Fleet list's "Download health (CSV)" and the Feedback list's "Download feedback (CSV)", each with
+`icon-download` before its label, on one line. The header holding it is raised above the page so the open panel covers
+the list.
+
 ### Other Console controls and patterns
 
 The page does not sample these; each is shown by the page that uses it, described in `page-patterns.md`.
@@ -362,6 +403,20 @@ The page does not sample these; each is shown by the page that uses it, describe
   belongs to a whole table: "Expand all" at the right of its caption and "Show the N others" under it. It is Console-only
   markup with a 44px invisible hit area under a coarse pointer. Shown on the Console components page.
 - **Row menu.** A 30px icon trigger, a flat panel on a hairline, 30px items, the danger entry kept.
+- **Diagnostic period.** The Diagnostic section's heading line carries a native select (Last 24 hours, Last 7 days
+  by default, Since delivery) inside a GET form that submits on change (`data-autosubmit`); a "Since 12 Dec" caption,
+  or "Since delivery · last 90 days" when retention caps the period, sits under it (`diag_card.period_select_html`,
+  `period_caption_html`).
+- **Feedback message page.** One page per message: the h1 is the sender's name with a caption line (state · frame ·
+  date); header actions are a "Mark as done" secondary button and a ⋮ menu (Mark as unread, Reopen feedback, Open the
+  frame, each with an icon). The Message section is the escaped text in a pre-wrap block on the zebra tint (6px
+  radius, 12 by 16px padding, line height 1.5); "Frame state when sent" is key-value rows (Frame, Sent by with the
+  e-mail muted under the name, Battery, Last contact, Software version, Recent problems), an unknown value's row hidden.
+  From 1200px the list stays as a 360px column beside the message (master-detail); below it the page has a
+  "Feedback" back link.
+- **Feedback list page.** The day groups above, 50 rows per page with a pager, a frame filter
+  from two frames with feedback (a chip menu from 960px, a native row below), an empty state and an empty-after-filter
+  state with an "All frames" link.
 - **Compact dialog.** The rename, invite and reassign dialogs (and the other compact ones): a 16px semi-bold title, a
   13px muted label over a 30px field, an optional muted 13px helper line under it (`.modal__helper`, Console-only markup:
   "This name appears in your list of frames.", "You get a link to send them. It is shown only once."), 16px between

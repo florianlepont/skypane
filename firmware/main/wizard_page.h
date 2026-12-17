@@ -31,6 +31,9 @@
     ".thumb img{width:100%;height:100%;border-radius:4px;display:block}" \
     ".hero .scan{margin:0;font-size:17px}" \
     ".hero+a.btn{margin-top:28px}" \
+    "@media(max-height:760px){.hero{gap:14px;padding-top:0}.hero .hint{margin-top:-8px}" \
+    ".ring{width:72px;height:72px}.thumb{width:150px;height:200px;padding:9px}" \
+    ".hero+a.btn{margin-top:20px}}" \
     ".scr{position:relative;height:100%;border-radius:4px;background:#fff;overflow:hidden;" \
     "color:#1F2430;text-align:left}" \
     ".scr .k{position:absolute;left:12px;top:12px;font-size:9px;font-weight:700;" \
@@ -103,6 +106,12 @@
     ".then(function(r){return r.json()}).then(function(j){" \
     "if(j.state==='trying'){setTimeout(p,1000)}else{location.replace(location.href)}}," \
     "function(){setTimeout(p,1000)})}setTimeout(p,1000)})();"
+
+/* Le cadre est connecté goes to /fin by itself after a few seconds, as OK
+ * does: the frame then stops its access point and iOS closes the captive
+ * window with it. A plain refresh, so it works without scripts too. */
+#define FP_WIZARD_JOINED_CLOSE \
+    "<meta http-equiv=\"refresh\" content=\"10;url=/fin\">"
 
 /* Without scripts the waiting page reloads itself instead. */
 #define FP_WIZARD_JOIN_NOSCRIPT \

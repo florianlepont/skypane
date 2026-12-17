@@ -32,6 +32,9 @@ MISSED_THRESHOLD = 2
 BATTERY_LOW_BELOW = battery.LOW_BATTERY_DISPLAY_PERCENT
 DROP_POINTS_PER_DAY = 5.0
 RECENT_S = 86400
+# Past this much silence since the last check-in, the reason counts days
+# without contact instead of missed check-ins, which grow too large to read.
+NO_CONTACT_AFTER_S = 86400
 
 # How many complete Paris days the battery slope reads, and how many
 # readings today's partial day needs before it counts as the newest point.
@@ -47,10 +50,12 @@ UPDATE_FAILED = "update_failed"
 CRASH = "crash"
 FAILED_WAKE = "failed_wake"
 MISSED = "missed"
+NO_CONTACT = "no_contact"
 LOW_BATTERY = "low_battery"
 BATTERY_DROP = "battery_drop"
 
-PRIORITY = (UPDATE_FAILED, CRASH, FAILED_WAKE, MISSED, LOW_BATTERY, BATTERY_DROP)
+PRIORITY = (
+    UPDATE_FAILED, CRASH, FAILED_WAKE, NO_CONTACT, MISSED, LOW_BATTERY, BATTERY_DROP)
 
 SEVERITY_ERROR = "error"
 SEVERITY_WARN = "warn"
@@ -92,6 +97,21 @@ def missed_in_a_row(
     if late_s < 0:
         return 0
     return 1 + int(late_s // interval_s)
+
+
+def silent_days(last_checkin_ts: Optional[str], now: datetime) -> Optional[int]:
+    """Whole days since the last check-in once at least NO_CONTACT_AFTER_S
+    have passed; None before that or without a readable check-in time."""
+    if not last_checkin_ts:
+        return None
+    try:
+        seen = _utc(datetime.fromisoformat(last_checkin_ts))
+    except (TypeError, ValueError):
+        return None
+    silent_s = (_utc(now) - seen).total_seconds()
+    if silent_s < NO_CONTACT_AFTER_S:
+        return None
+    return int(silent_s // 86400)
 
 
 def _day(text: object) -> Optional[date]:
@@ -225,7 +245,11 @@ def reasons_for(
         found[FAILED_WAKE] = history.failed_wakes
     missed = missed_in_a_row(next_iso, interval_s, now)
     if missed >= MISSED_THRESHOLD:
-        found[MISSED] = missed
+        days = silent_days(last_checkin_ts, now)
+        if days is None:
+            found[MISSED] = missed
+        else:
+            found[NO_CONTACT] = days
     if isinstance(battery_percent, int) and battery_percent < BATTERY_LOW_BELOW:
         found[LOW_BATTERY] = battery_percent
     today = history_db.paris_day_or_none(history_db.utc_text(now))

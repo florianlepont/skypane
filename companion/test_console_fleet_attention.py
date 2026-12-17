@@ -110,9 +110,10 @@ def test_a_frame_with_three_missed_check_ins_leads_the_list_in_english(fleet):
     assert len(flagged) == 1 and "Orly frame" in flagged[0]
     state = re.search(r'<span class="fleet-frame-state" data-status="attention"[^>]*>(.*?)</span>',
                       flagged[0]).group(1)
-    assert state == "3 missed check-ins"
+    assert state == "3 missed check-ins in a row"
     assert "Orly frame" not in _group(page, "live")
-    assert "dot--warn" in flagged[0]
+    # Already past the no-contact delay: the dot takes the status's red.
+    assert "dot--error" in flagged[0] and 'aria-label="No contact"' in flagged[0]
 
 
 def test_the_group_and_reason_in_french(fleet):
@@ -120,7 +121,17 @@ def test_the_group_and_reason_in_french(fleet):
     _missed_three(server, seed.live_id)
     page = _page(server, cookie, "fr")
     assert _label(page, "attention") == "À surveiller · 1"
-    assert "3 contacts manqués" in _group(page, "attention")
+    assert "3 contacts manqués d’affilée" in _group(page, "attention")
+
+
+def test_a_frame_silent_for_days_reads_days_and_a_red_dot(fleet):
+    server, seed, cookie = fleet
+    _check_in(server, seed.live_id, ago_s=3 * 86400 + 600)
+    _check_in(server, seed.owned_id)
+    flagged = _rows(_group(_page(server, cookie), "attention"))
+    assert len(flagged) == 1 and "No contact for 3 days" in _text(flagged[0])
+    assert "dot--error" in flagged[0]
+    assert "Aucun contact depuis 3 jours" in _group(_page(server, cookie, "fr"), "attention")
 
 
 def test_several_reasons_show_the_first_and_a_count(fleet):
