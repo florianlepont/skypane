@@ -59,12 +59,6 @@ CONFIG_LWIP_DHCP_DOES_ARP_CHECK=n
 # default of 10 ran out with one iPhone (accept errno 23).
 CONFIG_LWIP_MAX_SOCKETS=16
 
-# During a first setup, once the frame has joined the home network, the
-# phone on the frame's access point reaches the Internet through it
-# (address translation), so the online wizard opens in the same window.
-CONFIG_LWIP_IP_FORWARD=y
-CONFIG_LWIP_IPV4_NAPT=y
-
 # Trust only the ISRG roots behind the VPS's Let's Encrypt certificate; if
 # Let's Encrypt ever moves to a root not in this directory, a certificate
 # change ships as an ordinary signed release over OTA -- there is no

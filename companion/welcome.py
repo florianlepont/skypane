@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The getting-started entry from a frame: GET /welcome?t=<claim token>, the
-link behind the Continue button of the page the frame serves once it has
-joined Wi-Fi, or GET /welcome?c=<pairing code>, the QR code of the "continue
-on your phone" screen the frame shows meanwhile (for whoever closed the page).
+"""The getting-started entry from a frame: GET /c/<pairing code>, the QR
+code and written-out address of the screen a frame prepared for the wizard
+shows once it has joined Wi-Fi (GET /welcome?c=<code> is the same), or GET
+/welcome?t=<claim token>, the Continue link of frames whose own page led
+straight to the wizard.
 
 Security invariants:
 - The token travels in the query (key `t`), which the companion's request log
@@ -19,13 +20,11 @@ Security invariants:
   code; a locked caller is refused without a lookup's answer mattering.
 - A valid token is kept in a short-lived HttpOnly, SameSite=Lax cookie for
   the sign-in that claims the frame; it is the cookie's only content.
-- `w=1` next to a token says the person is on the frame's own network,
-  which the frame shares with the phone during the wizard; it is kept in a
-  second cookie holding only "1", so the wizard's last button leads back
-  to the frame's own page (FRAME_FIN_URL), which lets the frame go.
-- A code follows the same rules (query key `c`, deleted by the same log
-  filters). It opens only a frame prepared for the wizard, is checked
-  against the salted hash its screen stored, and expires with that screen.
+- A code follows the same rules (query key `c`, or the path /c/<code>,
+  which the companion's request log writes as /c/- and the Caddy log
+  filter blanks too). It opens only a frame prepared for the wizard, is
+  checked against the salted hash its screen stored, and expires with that
+  screen.
 """
 import hashlib
 import re
@@ -42,11 +41,8 @@ TOKEN_QUERY = "t"
 CODE_QUERY = "c"
 COOKIE_NAME = "sp_welcome"
 COOKIE_MAX_AGE_S = 3600
-FRAME_NET_QUERY = "w"
-FRAME_NET_COOKIE = "sp_frame_net"
-# The page the frame serves at the end of the wizard, on its own access
-# point (its fixed address there); visiting it ends the frame's sharing.
-FRAME_FIN_URL = "http://192.168.4.1/fin"
+# The short form of the code's address, written out on the frame's screen.
+SHORT_PREFIX = "/c/"
 # Where a valid token goes next: the wizard's email page.
 NEXT_ROUTE = welcome_email_page.EMAIL_ROUTE
 REFUSED_STATUS = 404
@@ -134,16 +130,10 @@ def clear_cookie_header():
         COOKIE_NAME, auth.secure_cookie_flag())
 
 
-def on_frame_network(h):
-    """True when this browser came from the frame's own network (`w=1`)."""
-    return auth.parse_cookies(h.headers.get("Cookie")).get(FRAME_NET_COOKIE) == "1"
-
-
-def frame_net_cookie_header(on):
-    """The Set-Cookie value that keeps, or ends, the frame-network mark."""
-    return "%s=%s; HttpOnly%s; SameSite=Lax; Path=/; Max-Age=%d" % (
-        FRAME_NET_COOKIE, "1" if on else "", auth.secure_cookie_flag(),
-        COOKIE_MAX_AGE_S if on else 0)
+def loggable_path(path):
+    """`path` as the request log may write it: a short code address as
+    /c/-, every other path unchanged."""
+    return SHORT_PREFIX + "-" if path.startswith(SHORT_PREFIX) else path
 
 
 def cookie_header(token):
@@ -164,7 +154,10 @@ def refused(h):
     return h.send_html(REFUSED_STATUS, welcome_page.refused_page(h._resolved_ui_theme()))
 
 
-def handle_get(h, m):
+def _admit(h, value, counted):
+    """Keep a token or code that opens a pending frame in the welcome
+    cookie and go on to the email page; refuse anything else. `counted`
+    is False for a bare /welcome, where a refused claim lands."""
     prefs.set_request_prefs(lang=h._lang_from_request())
     prefs.set_request_csrf("")
     # Per request (the handler object serves one request): the token's
@@ -172,23 +165,31 @@ def handle_get(h, m):
     h.referrer_policy = "no-referrer"
     key = _caller_key(h)
     locked = bool(CALLER_THROTTLE.locked_for(key) or GLOBAL_THROTTLE.locked_for(_GLOBAL_KEY))
-    value = _query_value(m.query, TOKEN_QUERY)
-    if not value:
-        code = pairing_code.normalise_code(_query_value(m.query, CODE_QUERY))
-        # A malformed code still costs one lookup, with an impossible value.
-        value = code if code is not None else "-"
     if locked or not _opens(h, value):
-        # A bare /welcome (no token at all) is where a refused claim lands:
-        # it shows the page without counting as a guess.
-        return _refuse(h, key, locked or not m.query)
+        return _refuse(h, key, locked or not counted)
     CALLER_THROTTLE.record_success(key)
-    cookies = [cookie_header(value)]
-    if not is_resume_code(value) and _query_value(m.query, FRAME_NET_QUERY) == "1":
-        cookies.append(frame_net_cookie_header(True))
-    return h.redirect(NEXT_ROUTE, set_cookie=cookies)
+    return h.redirect(NEXT_ROUTE, set_cookie=[cookie_header(value)])
+
+
+def _code_value(raw):
+    code = pairing_code.normalise_code(raw)
+    # A malformed code still costs one lookup, with an impossible value.
+    return code if code is not None else "-"
+
+
+def handle_get(h, m):
+    value = _query_value(m.query, TOKEN_QUERY) or _code_value(_query_value(m.query, CODE_QUERY))
+    return _admit(h, value, bool(m.query))
+
+
+def handle_short(h, m):
+    """GET /c/<code>: the code's short address, as GET /welcome?c=<code>."""
+    return _admit(h, _code_value(m.captured), True)
 
 
 ROUTES = (
     route_types.Route(
         "GET", route_types.Exact(WELCOME_ROUTE), handle_get, route_types.PUBLIC),
+    route_types.Route(
+        "GET", route_types.PrefixSuffix(SHORT_PREFIX, ""), handle_short, route_types.PUBLIC),
 )

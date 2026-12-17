@@ -116,7 +116,9 @@ def _draw_line(draw: ImageDraw.ImageDraw, size: Size, ink: int) -> None:
     geom = _geometry(size)
     font = fonts.inter_bold(geom.body_px)
     if _portrait(size):
-        draw.text((geom.margin, round(1440 * size[0] / 1200)), LINE, font=font, fill=ink)
+        # Centred under the casing drawing, which is centred too.
+        draw.text((size[0] // 2, round(1440 * size[0] / 1200)), LINE, font=font, fill=ink,
+                  anchor="ma")
         return
     scratch = ImageDraw.Draw(Image.new("P", size))
     y = _draw_title(scratch, size, ink) + 28

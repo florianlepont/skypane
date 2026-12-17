@@ -9,6 +9,7 @@ runs on the VPS inside activate.sh.
 """
 
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -190,11 +191,12 @@ def test_device_block_carries_no_encode_directive():
 
 
 def test_companion_log_drops_callback_query_values():
-    """The companion access log deletes the sign-in callback query keys, the
-    welcome link's claim token, the wizard's address hint and the redirect
-    Location that repeats it.
+    """The companion access log blanks the sign-in callback query values,
+    the welcome link's claim token and code (query or short /c/ path), the
+    wizard's address hint, and drops the redirect Location that repeats it.
 
-    Text assertions on the rendered output; the real `caddy validate`
+    The rendered filter's expression is applied here with Python's `re`,
+    which reads this RE2 subset the same way; the real `caddy validate`
     runs on the VPS inside deploy/activate.sh.
     """
     result = _render("pub.example.org", "cfg.example.org")
@@ -203,9 +205,21 @@ def test_companion_log_drops_callback_query_values():
     lines = _non_comment_lines(blocks["cfg.example.org"])
     assert "format filter {" in lines
     assert "wrap json" in lines
-    assert "request>uri query {" in lines
-    for key in ("code", "state", "error_description", "t", "c", "login_hint"):
-        assert "delete " + key in lines, key
+    regexp = [ln for ln in lines if ln.startswith("request>uri regexp ")]
+    assert len(regexp) == 1, lines
+    pattern, replacement = shlex.split(regexp[0])[2:]
+    replacement = replacement.replace("${1}", r"\g<1>")
+    cases = {
+        "/c/K7QF2M9X": "/c/-",
+        "/welcome?c=AB12CD34&t=SECRET&z=2": "/welcome?c=-&t=-&z=2",
+        "/callback?code=XYZ&state=S1&error_description=bad": (
+            "/callback?code=-&state=-&error_description=-"),
+        "/login/auth0?next=/welcome/claim&login_hint=a%40b.fr": (
+            "/login/auth0?next=/welcome/claim&login_hint=-"),
+        "/start/place?tc=1": "/start/place?tc=1",
+    }
+    for uri, logged in cases.items():
+        assert re.sub(pattern, replacement, uri) == logged, uri
     assert "resp_headers>Location delete" in lines
     assert "format json" not in lines
 

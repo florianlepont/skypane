@@ -208,24 +208,49 @@ static void draw_text(uint8_t *buf, int x, int y, const char *text)
     }
 }
 
-/* The fixed parts on the field: the mark, the fallback block, then the
- * sentence, moved down under the red band after a refused password. */
+/* The fixed parts on the field: the mark, the fallback block, the title
+ * and the line under the QR code. */
 static void draw_fixed(uint8_t *buf, fp_setup_lang_t lang, bool failed,
                        bool first, fp_hold_screen_tick_fn tick)
 {
     /* A refused password asks the owner to act: white ink on solid red,
-     * titled REFUSÉ; otherwise the dithered dark field titled WI-FI, or
-     * DÉMARRAGE on a first setup. */
-    fp_setup_part_t title = first ? FP_SETUP_PART_FIRST : FP_SETUP_PART_TITLE;
-    const fp_hold_mask_t *icon = fp_setup_mask(FP_SETUP_PART_ICON, lang);
+     * titled REFUSÉ; otherwise the dithered dark field titled WI-FI, or,
+     * on a first setup, the getting-started step bar and CONNEXION WI-FI. */
+    const fp_hold_mask_t *mark = fp_setup_mask(FP_SETUP_PART_MARK, lang);
     if (failed) {
-        fp_hold_screen_render_solid(buf, icon, FP_HOLD_FIELD_RED, tick);
+        fp_hold_screen_render_solid(buf, mark, FP_HOLD_FIELD_RED, tick);
     } else {
-        fp_hold_screen_render(buf, icon, tick);
+        fp_hold_screen_render(buf, mark, tick);
     }
     fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_FALLBACK, lang), 0);
-    fp_setup_mask_stamp(buf, fp_setup_mask(failed ? FP_SETUP_PART_BAND : title, lang), 0);
-    fp_setup_mask_stamp(buf, fp_setup_mask(failed ? FP_SETUP_PART_RETRY : FP_SETUP_PART_LINES, lang), 0);
+    if (failed) {
+        fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_BAND, lang), 0);
+        fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_RETRY, lang), 0);
+        return;
+    }
+    if (first) {
+        fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_FIRST, lang), 0);
+        fp_setup_mask_stamp_ink(buf, fp_setup_mask(FP_SETUP_PART_STEPS_INK, lang), 0, 0x0);
+    } else {
+        fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_HEAD, lang), 0);
+    }
+    fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_LINES, lang), 0);
+}
+
+/* Left edge of the passphrase: centred on FP_SETUP_PASS_X in portrait. */
+static int pass_left(const char *pass)
+{
+#if FP_SETUP_PASS_CENTRED
+    int width = 0;
+    for (const char *c = pass; *c; c++) {
+        const fp_setup_glyph_t *g = find_glyph(*c);
+        width += g ? g->advance : 0;
+    }
+    return FP_SETUP_PASS_X - width / 2;
+#else
+    (void)pass;
+    return FP_SETUP_PASS_X;
+#endif
 }
 
 bool fp_setup_screen_render(uint8_t *buf, const fp_setup_screen_t *screen,
@@ -245,7 +270,7 @@ bool fp_setup_screen_render(uint8_t *buf, const fp_setup_screen_t *screen,
     draw_qr(buf, join, FP_SETUP_JOIN_QR_X, FP_SETUP_JOIN_QR_Y, FP_SETUP_JOIN_QR_MODULE_PX);
     memset(join, 0, sizeof join);
     draw_text(buf, FP_SETUP_SUFFIX_X, FP_SETUP_SUFFIX_Y, suffix);
-    draw_text(buf, FP_SETUP_PASS_X, FP_SETUP_PASS_Y, pass);
+    draw_text(buf, pass_left(pass), FP_SETUP_PASS_Y, pass);
     fp_setup_window_fit(buf, &screen->window);
     return true;
 }

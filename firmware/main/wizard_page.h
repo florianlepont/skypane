@@ -2,10 +2,10 @@
  * SPDX-License-Identifier: Apache-2.0 */
 /* The fixed parts the first-setup pages add to the setup page's look
  * (setup_page.h): the step bar, the Bienvenue drawing with the plane
- * crossing it, the round result marks, the link button, and the small
- * script of the waiting page. Movement stops under prefers-reduced-motion.
- * No external resource: the phone has no Internet while it is joined to
- * the frame, until the frame shares its own network. Included by wizard_portal.c only. */
+ * crossing it, the round result marks, the panel thumbnail, the link
+ * button, and the small script of the waiting page. Movement stops under
+ * prefers-reduced-motion. No external resource: the phone has no Internet
+ * while it is joined to the frame. Included by wizard_portal.c only. */
 #pragma once
 
 #define FP_WIZARD_PAGE_CSS \
@@ -26,6 +26,11 @@
     ".hero .hint{margin-top:-14px}" \
     ".mini{width:210px;height:270px;border-radius:14px;background:#1F2430;padding:14px;" \
     "box-shadow:0 18px 40px rgba(31,36,48,.22)}" \
+    ".thumb{width:210px;height:280px;border-radius:14px;background:#1F2430;padding:12px;" \
+    "box-shadow:0 18px 40px rgba(31,36,48,.22)}" \
+    ".thumb img{width:100%;height:100%;border-radius:4px;display:block}" \
+    ".hero .scan{margin:0;font-size:17px}" \
+    ".hero+a.btn{margin-top:28px}" \
     ".scr{position:relative;height:100%;border-radius:4px;background:#fff;overflow:hidden;" \
     "color:#1F2430;text-align:left}" \
     ".scr .k{position:absolute;left:12px;top:12px;font-size:9px;font-weight:700;" \

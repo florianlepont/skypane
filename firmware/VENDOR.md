@@ -115,8 +115,8 @@ replace theirs.
   is required.
 - **Upstream hashes:** `dns_server.c` `3518fb31750735e0b1e74fd423b96eeed53fa98c9757e38af43328445919a001`,
   `dns_server.h` `8d5ce968858b3331feec73fd088eebb9734c06f5013847886ba5c16e7301a9a3`
-  (the header differs only by `dns_server_set_upstream`).
-- **Local modifications:** the reply is built by
+  (the header is kept byte for byte).
+- **Local modifications (`dns_server.c` only):** the reply is built by
   `main/dns_reply.c` (original to this repository, host-tested by
   `tests/test_dns_reply.c`) instead of upstream's `parse_dns_request`.
   Upstream announced one answer per question but wrote one only for A
@@ -130,11 +130,6 @@ replace theirs.
   or a compression pointer is refused). At most four questions; receive
   buffer 300 bytes; TTL 60 s. The tag is `fp_dns`; each question is logged
   at info level (name and type only) during a setup window.
-  `dns_server_set_upstream` (declared in the header) switches the server
-  to a relay: each query goes to that server (the frame's home network's
-  DNS) and the answer with the same id comes back unchanged, within
-  1.5 s, up to 1500 bytes. A first setup turns it on once the frame has
-  joined, so the phone reaches the Internet through the frame.
 - **Use:** `main/wifi_setup.c`, during a setup window only.
 
 ## Original To This Repository
@@ -327,19 +322,22 @@ Files in `firmware/` that are not vendored from upstream at all:
   new files of this project: the pages a frame prepared for the
   getting-started wizard serves on its access point before it has a
   network (Bienvenue, Votre Wi-Fi, Mot de passe, then the trial join's
-  page: Connexion du cadre…, Le cadre est connecté with Continuer, or
-  Mot de passe refusé with Réessayer), the `/status` answer and the
-  Continuer link (companion origin + `/welcome?t=` + claim token), pure
-  and tested on the host (`tests/test_wizard_portal.c`). The token is
-  written into that one link only. `wifi_setup.c` runs the trial join
-  with the access point kept up (`fp_wifi_trial_*` in `wifi.c`); once
-  joined it shares the home network with the phone (lwIP NAPT and the DNS
-  relay) so the online wizard opens in the same window, until the wizard
-  sends the phone to `/fin`, 20 minutes pass, or the phone leaves.
-- `main/portal_a320.webp` — the picture of the first page, embedded with
-  `EMBED_FILES`: `server/assets/icons/illustrations/air-france.png`
-  (provenance in that folder's `VENDOR.md`) scaled to 660 px wide, WebP
-  quality 75.
+  page: Connexion du cadre…, Le cadre est connecté with the panel's next
+  screen as a thumbnail and OK, or Mot de passe refusé with Réessayer)
+  and the `/status` answer, pure and tested on the host
+  (`tests/test_wizard_portal.c`). No page links off the frame and the
+  claim token is never written into one. `wifi_setup.c` runs the trial
+  join with the access point kept up (`fp_wifi_trial_*` in `wifi.c`), and
+  closes the access point once OK sent the phone to `/fin`, three minutes
+  after the join, or a minute after the phone left.
+- `main/portal_a320.webp` / `main/portal_panel.webp` — pictures of those
+  pages, embedded with `EMBED_FILES`. `portal_a320.webp` is
+  `server/assets/icons/illustrations/air-france.png` (provenance in that
+  folder's `VENDOR.md`) scaled to 660 px wide, WebP quality 75;
+  `portal_panel.webp` is the server's own "SCANNEZ CE NOUVEAU CODE" panel
+  screen (`server/plane/render/giant/continue_screen.py` `build_scan`,
+  1200x1600, French, with the sample code K7QF2M9X, in the panel's
+  colours) scaled to 364x486, WebP quality 60.
 - `main/welcome.h` / `main/welcome.c` / `main/welcome_gate.h` /
   `main/welcome_gate.c` / `main/welcome_screen.h` / `main/welcome_screen.c`
   and the `main/welcome_*_mask*.h` headers — new files of this project:

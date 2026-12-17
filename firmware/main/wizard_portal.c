@@ -17,10 +17,9 @@ typedef struct {
     const char *pass_title, *net_pre, *net_post, *open_hint, *pass_label;
     const char *connect, *other_title, *name_label, *err_ssid, *err_pass;
     const char *trying_title, *trying_pre, *trying_post;
-    const char *ok_title, *ok_pre, *ok_post, *go;
+    const char *ok_title, *ok_pre, *ok_post, *ok_scan, *ok;
     const char *refused_title, *refused_hint, *lost_title, *lost_hint, *retry;
     const char *sig_strong, *sig_good, *sig_weak, *open;
-    const char *fin_title, *fin_line;
 } fp_wizard_text_t;
 
 static const fp_wizard_text_t TEXT[2] = {
@@ -37,12 +36,13 @@ static const fp_wizard_text_t TEXT[2] = {
         "Ce nom de réseau n’est pas valable (1 à 32 caractères).",
         "Le mot de passe doit faire de 8 à 63 caractères.",
         "Connexion du cadre…", "Au réseau « ", " ». Quelques secondes.",
-        "Le cadre est connecté", "Sur le réseau « ", " ».", "Continuer",
+        "Le cadre est connecté", "Sur le réseau « ", " ».",
+        "Touchez OK, puis scannez le code<br>du cadre avec l’appareil photo.",
+        "OK",
         "Mot de passe refusé", "Vérifiez-le et réessayez.",
         "Réseau introuvable", "Rapprochez le cadre de la box et réessayez.",
         "Réessayer",
         "Signal fort", "Signal moyen", "Signal faible", "ouvert",
-        "C’est terminé", "Votre première image arrive sur le cadre.",
     },
     {
         "DEPARTURE", "NEW<br>YORK", "Welcome",
@@ -56,13 +56,14 @@ static const fp_wizard_text_t TEXT[2] = {
         "This network name is not valid (1 to 32 characters).",
         "The password must be 8 to 63 characters long.",
         "Connecting the frame…", "To the network “", "”. A few seconds.",
-        "The frame is connected", "On the network “", "”.", "Continue",
+        "The frame is connected", "On the network “", "”.",
+        "Tap OK, then scan the code<br>on the frame with the camera.",
+        "OK",
         "Password refused", "Check it and try again.",
         "Network not found", "Move the frame closer to the router and try "
         "again.",
         "Try again",
         "Strong signal", "Fair signal", "Weak signal", "open",
-        "All done", "Your first picture is on its way to the frame.",
     },
 };
 
@@ -96,25 +97,6 @@ fp_wizard_join_t fp_wizard_join_from_reason(int reason)
         return FP_WIZARD_JOIN_NOT_FOUND;
     }
     return FP_WIZARD_JOIN_REFUSED;
-}
-
-bool fp_wizard_continue_url(char *out, size_t cap, const char *origin,
-                            const char *token)
-{
-    if (!out || cap == 0) {
-        return false;
-    }
-    out[0] = 0;
-    if (!origin || !token || !fp_companion_origin_valid(origin) ||
-        !fp_claim_token_valid(token)) {
-        return false;
-    }
-    int n = snprintf(out, cap, "%s/welcome?t=%s&w=1", origin, token);
-    if (n < 0 || (size_t)n >= cap) {
-        memset(out, 0, cap);
-        return false;
-    }
-    return true;
 }
 
 static void head(fp_portal_buf_t *b, fp_portal_lang_t lang, const char *title,
@@ -341,18 +323,19 @@ static void join_trying(fp_portal_buf_t *b, const fp_wizard_text_t *t,
 }
 
 static void join_ok(fp_portal_buf_t *b, const fp_wizard_text_t *t,
-                    const char *ssid, const char *continue_url)
+                    const char *ssid, bool ok_button)
 {
     put(b, FP_WIZARD_MARK_OK);
     title_block(b, t->ok_title, t->ok_pre, ssid, t->ok_post);
-    if (continue_url && continue_url[0]) {
-        put(b, "<a class=\"btn\" id=\"go\" href=\"");
-        put_esc(b, continue_url);
-        put(b, "\">");
-        put_esc(b, t->go);
+    put(b, "<div class=\"thumb\" aria-hidden=\"true\"><img src=\"/panel.webp\" "
+           "alt=\"\"></div><p class=\"scan\">");
+    put(b, t->ok_scan); /* fixed text with a line break, not escaped */
+    put(b, "</p></div>");
+    if (ok_button) {
+        put(b, "<a class=\"btn\" href=\"/fin\">");
+        put_esc(b, t->ok);
         put(b, "</a>");
     }
-    put(b, "</div>");
 }
 
 static void join_failed(fp_portal_buf_t *b, const fp_wizard_text_t *t,
@@ -370,7 +353,7 @@ static void join_failed(fp_portal_buf_t *b, const fp_wizard_text_t *t,
 
 void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
                          const char *ssid, fp_wizard_join_t s,
-                         const char *continue_url)
+                         bool ok_button)
 {
     const fp_wizard_text_t *t = text(lang);
     const char *name = ssid ? ssid : "";
@@ -389,22 +372,12 @@ void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
         join_trying(b, t, name);
         tail(b, FP_WIZARD_JOIN_JS);
     } else if (s == FP_WIZARD_JOIN_JOINED) {
-        join_ok(b, t, name, continue_url);
+        join_ok(b, t, name, ok_button);
         tail(b, NULL);
     } else {
         join_failed(b, t, name, s == FP_WIZARD_JOIN_REFUSED);
         tail(b, NULL);
     }
-}
-
-void fp_wizard_page_fin(fp_portal_buf_t *b, fp_portal_lang_t lang)
-{
-    const fp_wizard_text_t *t = text(lang);
-    head(b, lang, t->fin_title, NULL);
-    put(b, "<div class=\"hero\">" FP_WIZARD_MARK_OK);
-    title_block(b, t->fin_title, t->fin_line, NULL, NULL);
-    put(b, "</div>");
-    tail(b, NULL);
 }
 
 void fp_wizard_status_json(fp_portal_buf_t *b, fp_wizard_join_t s)

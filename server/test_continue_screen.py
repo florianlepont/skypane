@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The "continue on your phone" screen: drawn at the panel's own size in
-both orientations, the same bytes for the same inputs, the QR code only when
-there is an address, the title in the screen's language, and the companion
+"""The wizard's two panel screens, "scan this new code" and "continue on your
+phone": drawn at the panel's own size in both orientations, the same bytes
+for the same inputs, the QR code only when there is an address, the step bar
+following the step, the title in the screen's language, and the companion
 address read from configuration only."""
 import pytest
 
@@ -9,13 +10,12 @@ from server import companion_origin, panel_format as pf
 from server.plane.render.giant import continue_screen
 
 SIZES = ((1200, 1600), (800, 480))
-TEXT = "https://cadre.example.test/welcome?c=ABCD2345"
+TEXT = "https://cadre.example.test/c/ABCD2345"
+WRITTEN = "cadre.example.test/c/ABCD2345"
 
 
-def _bottom_left_white(canvas):
-    w, h = canvas.size
-    box = canvas.crop((0, h * 3 // 4, w // 3, h))
-    return box.tobytes().count(bytes([pf.IDX_WHITE]))
+def _white(canvas):
+    return canvas.tobytes().count(bytes([pf.IDX_WHITE]))
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -29,7 +29,25 @@ def test_the_screen_is_drawn_at_the_panel_size_and_is_deterministic(size):
 def test_the_qr_code_is_drawn_only_with_an_address(size):
     with_code = continue_screen.build_continue(size, TEXT, flat=True)
     without = continue_screen.build_continue(size, None, flat=True)
-    assert _bottom_left_white(with_code) > 5 * _bottom_left_white(without) + 1000
+    assert _white(with_code) > _white(without) + 10000
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_scan_screen_is_deterministic_and_draws_its_code_and_link(size):
+    first = continue_screen.build_scan(size, TEXT, WRITTEN, flat=True)
+    assert first.size == size and first.mode == "P"
+    assert first.tobytes() == continue_screen.build_scan(size, TEXT, WRITTEN, flat=True).tobytes()
+    without_link = continue_screen.build_scan(size, TEXT, None, flat=True)
+    without_code = continue_screen.build_scan(size, None, None, flat=True)
+    assert len({first.tobytes(), without_link.tobytes(), without_code.tobytes()}) == 3
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_step_bar_follows_the_step_and_is_clamped(size):
+    shots = {step: continue_screen.build_continue(size, None, step=step, flat=True).tobytes()
+             for step in (0, 1, 5, 8, 9)}
+    assert shots[0] == shots[1] and shots[9] == shots[8]
+    assert len({shots[1], shots[5], shots[8]}) == 3
 
 
 def test_the_language_changes_the_title_and_an_unknown_one_falls_back_to_french():

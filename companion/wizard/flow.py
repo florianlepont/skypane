@@ -12,6 +12,7 @@ Security invariants:
   answers on the same page.
 """
 import sqlite3
+from urllib.parse import urlsplit
 
 from companion import access, account_name, device_scope, layout, prefs, route_types
 from companion.pages import welcome_email_page, wizard_name_page as name_page
@@ -58,7 +59,20 @@ def open_wizard(h):
     if device is not None:
         device_scope.set_request_scope(
             device, (device,), principal.user_id, h.args.state_dir)
+        _note_step(h, device)
     return principal, device
+
+
+def _note_step(h, device):
+    """Keep the step of the page being opened, for the frame's screen.
+    Best effort: a failed write only leaves the screen one step behind."""
+    step = steps.for_path(urlsplit(h.path).path)
+    if step is None:
+        return
+    try:
+        wizard_state.note_step(device.state_dir, step.number)
+    except OSError:
+        pass
 
 
 def handle_start(h, m):

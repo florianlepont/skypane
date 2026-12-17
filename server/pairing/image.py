@@ -85,12 +85,23 @@ def render_pairing_image(profile: hardware.HardwareProfile, code: str) -> bytes:
     return _pack(_framed(profile, lambda size: status.build_pairing(size, shown)))
 
 
-def render_continue_image(
-        profile: hardware.HardwareProfile, qr_text: str | None, lang: str = "fr") -> bytes:
-    """The "continue on your phone" screen as packed panel nibbles, with the
-    QR code of `qr_text` when given."""
+def render_scan_image(
+        profile: hardware.HardwareProfile, qr_text: str | None, address: str | None,
+        lang: str = "fr") -> bytes:
+    """The "scan this new code" screen as packed panel nibbles: the QR code
+    of `qr_text` and `address` written out under the title."""
     return _pack(_framed(
-        profile, lambda size: continue_screen.build_continue(size, qr_text, lang=lang)))
+        profile, lambda size: continue_screen.build_scan(size, qr_text, address, lang=lang)))
+
+
+def render_continue_image(
+        profile: hardware.HardwareProfile, qr_text: str | None, step: int = 5,
+        lang: str = "fr") -> bytes:
+    """The "continue on your phone" screen as packed panel nibbles, its step
+    bar at `step`, with the small QR code of `qr_text` when given."""
+    return _pack(_framed(
+        profile,
+        lambda size: continue_screen.build_continue(size, qr_text, step=step, lang=lang)))
 
 
 def render_retired_image(profile: hardware.HardwareProfile) -> bytes:

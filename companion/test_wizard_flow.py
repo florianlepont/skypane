@@ -194,6 +194,16 @@ def test_the_name_page_speaks_french(rig):
     assert page.select_one(".wizard-step-no").text() == "Étape 5 sur 8"
 
 
+def test_opening_a_step_page_records_its_number_for_the_frame_screen(rig):
+    session, device = _claimed(rig)
+    directory = _state_dir(rig, device)
+    assert wizard_state.step(directory) is None
+    _get(rig, wizard_name_page.NAME_ROUTE, session)
+    assert wizard_state.step(directory) == 5
+    assert steps.for_path("/start/place/near").number == 6
+    assert steps.for_path("/start") is None and steps.for_path("/startx") is None
+
+
 def test_the_wizard_file_records_start_and_finish(tmp_path):
     directory = str(tmp_path)
     assert not wizard_state.is_open(directory)
@@ -251,6 +261,21 @@ def test_the_resume_code_of_the_frame_screen_leads_to_the_claim_and_the_wizard(r
     (device,) = owned_by(rig, INVITED)
     assert wizard_state.is_open(_state_dir(rig, device[0]))
     assert RESUME_CODE not in repr(rig.rows("SELECT * FROM audit_log"))
+
+
+def test_the_short_link_of_the_frame_screen_opens_like_the_resume_code(rig):
+    _give_code(rig)
+    status, headers, _b = http_request_full(rig.server.url("/c/" + RESUME_CODE.lower()))
+    assert status == 303 and headers["Location"] == "/welcome/address"
+    assert headers["Referrer-Policy"] == "no-referrer"
+    assert named_cookie(headers, "sp_welcome") == "sp_welcome=" + RESUME_CODE
+
+
+@pytest.mark.parametrize("path", ("/c/ABCD2346", "/c/ABC", "/c/", "/c/" + RESUME_CODE + "/x"))
+def test_a_wrong_short_link_gets_the_refused_page(rig, path):
+    _give_code(rig)
+    status, headers, _b = http_request_full(rig.server.url(path))
+    assert status == 404 and named_cookie(headers, "sp_welcome") is None
 
 
 @pytest.mark.parametrize("query", ("c=ABCD2346", "c=ABC", "c=" + RESUME_CODE + "&c=x"))

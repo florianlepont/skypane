@@ -9,7 +9,7 @@
 
 #include <stdint.h>
 
-#define FP_WELCOME_LINE_MASK_X 113
+#define FP_WELCOME_LINE_MASK_X 304
 #define FP_WELCOME_LINE_MASK_Y 1448
 #define FP_WELCOME_LINE_MASK_W 592
 #define FP_WELCOME_LINE_MASK_H 39

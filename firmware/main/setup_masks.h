@@ -1,12 +1,13 @@
 /* SPDX-FileCopyrightText: 2026 Florian Lepont
  * SPDX-License-Identifier: Apache-2.0 */
 /* The fixed parts of the Wi-Fi setup screens, one ink mask each, in the
- * frame's companion language: the Wi-Fi mark and the giant WI-FI title
- * (shared), the fallback block, the line under the QR code, the refused
- * screen's title (BAND) and line (RETRY), the hint's line, and the
- * hint's picture of the frame's back: its white (BACK) and black
- * (BACK_INK) pixels and the red ring round the keys (KEYS), and the
- * title of a frame's first setup (FIRST, DÉMARRAGE). Masks
+ * frame's companion language. The hint screen's Wi-Fi mark (ICON), giant
+ * WI-FI title (TITLE) and line (HINT), and its picture of the frame's
+ * back: its white (BACK) and black (BACK_INK) pixels and the red ring
+ * round the keys (KEYS). The setup screen's mark (MARK), WI-FI title
+ * (HEAD), fallback block, line under the QR code, refused title (BAND)
+ * and line (RETRY), and a first setup's step bar, step label and title
+ * (FIRST) with the bar's black segments to come (STEPS_INK). Masks
  * are generated together by firmware/tools/gen_fault_screen.py --setup-all
  * from server/plane/render/giant/setup_screen.py part_canvas(). Pure C11,
  * no ESP-IDF. */
@@ -33,6 +34,9 @@ typedef enum {
     FP_SETUP_PART_BACK_INK,
     FP_SETUP_PART_KEYS,
     FP_SETUP_PART_FIRST,
+    FP_SETUP_PART_MARK,
+    FP_SETUP_PART_HEAD,
+    FP_SETUP_PART_STEPS_INK,
     FP_SETUP_PART_COUNT,
 } fp_setup_part_t;
 

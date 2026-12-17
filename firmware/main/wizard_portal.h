@@ -25,11 +25,6 @@
 /* Parts of the wizard's step bar; the frame's pages are its first three. */
 #define FP_WIZARD_STEPS 8
 
-/* Room for origin + "/welcome?t=" + token + "&w=1" and the NUL. */
-#define FP_WIZARD_URL_CAP \
-    (FP_NVS_COMPANION_MAX + sizeof("/welcome?t=") + FP_NVS_CLAIM_LEN + \
-     sizeof("&w=1") - 1)
-
 typedef enum {
     FP_WIZARD_JOIN_NONE = 0,  /* no network chosen yet */
     FP_WIZARD_JOIN_TRYING,    /* the frame is joining it */
@@ -45,14 +40,6 @@ const char *fp_wizard_join_token(fp_wizard_join_t s);
  * no-network reasons (ESP-IDF 201 and 210 to 212) and no reason at all
  * read as not found, any other as refused. */
 fp_wizard_join_t fp_wizard_join_from_reason(int reason);
-
-/* Writes origin + "/welcome?t=" + token + "&w=1" into out; w=1 tells the
- * companion the wizard runs on the frame's own network, so its last
- * button comes back to the frame's /fin page. False, with out
- * emptied, when origin is not a companion origin, token not a claim
- * token (validate.h), or the link does not fit. */
-bool fp_wizard_continue_url(char *out, size_t cap, const char *origin,
-                            const char *token);
 
 /* The landing page: the plane crossing a drawn frame, Bienvenue, one
  * line, Commencer to /wifi. */
@@ -70,18 +57,14 @@ void fp_wizard_page_password(fp_portal_buf_t *b, fp_portal_lang_t lang,
 /* Step 2 for a network typed by name. */
 void fp_wizard_page_other(fp_portal_buf_t *b, fp_portal_lang_t lang, int err);
 
-/* Step 3: the trial join of ssid in state s. continue_url (from
- * fp_wizard_continue_url) is the Continuer link once joined, opened on
- * the frame's shared network in the same window; with none,
- * the joined page has no button. FP_WIZARD_JOIN_NONE draws the waiting
- * page; the caller sends the list instead. */
+/* Step 3: the trial join of ssid in state s. Once joined: Le cadre est
+ * connecté, the panel's next screen as a thumbnail, one line saying to
+ * scan it, and OK to /fin, which lets the frame go; with ok_button false
+ * (the /fin page itself) the button is left out. FP_WIZARD_JOIN_NONE
+ * draws the waiting page; the caller sends the list instead. */
 void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
                          const char *ssid, fp_wizard_join_t s,
-                         const char *continue_url);
-
-/* The page the wizard ends on, served by the frame: C'est terminé and
- * one line. The frame stops its network right after. */
-void fp_wizard_page_fin(fp_portal_buf_t *b, fp_portal_lang_t lang);
+                         bool ok_button);
 
 /* {"state":"<token>"} for /status. */
 void fp_wizard_status_json(fp_portal_buf_t *b, fp_wizard_join_t s);

@@ -151,11 +151,12 @@ def _check_clear(size, lay, lang, failed):
     def widest(chars):
         return max(atlas[c].advance for c in chars)
 
-    suffix = _box(setup_screen.suffix_x(size), lay.value_y,
+    suffix = _box(setup_screen.suffix_x(size), lay.values[0][1],
                   widest(setup_screen.SSID_SUFFIX_CHARS) * setup_screen.SSID_SUFFIX_LEN,
                   tallest)
-    password = _box(lay.pass_x, lay.value_y,
-                    widest(setup_screen.PASS_CHARS) * setup_screen.PASS_LEN, tallest)
+    pass_w = widest(setup_screen.PASS_CHARS) * setup_screen.PASS_LEN
+    pass_left = lay.values[1][0] - (pass_w // 2 if lay.centred else 0)
+    password = _box(pass_left, lay.values[1][1], pass_w, tallest)
     assert not _overlap(suffix, password)
     for text in (suffix, password):
         assert text[2] <= size[0] and text[3] <= size[1]

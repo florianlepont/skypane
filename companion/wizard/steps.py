@@ -68,6 +68,14 @@ def first_open(state: State) -> Step | None:
     return None
 
 
+def for_path(path: str) -> Step | None:
+    """The step whose page (or one of its sub-pages) is at `path`."""
+    for step in STEPS:
+        if path == step.route or path.startswith(step.route + "/"):
+            return step
+    return None
+
+
 def previous_route(key: str) -> str | None:
     """The page Back leads to from step `key`; None for the first step."""
     keys = [step.key for step in STEPS]

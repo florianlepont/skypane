@@ -18,7 +18,6 @@ WAIT_REFRESH_S = 15
 READY_TITLE = i18n.msg("wizard.ready_title", "It's ready")
 READY_LINE = i18n.msg("wizard.ready_line", "The frame is showing its first picture.")
 SEE_FRAME = i18n.msg("wizard.ready_see", "See my frame")
-FINISH = i18n.msg("wizard.ready_finish", "Finish")
 PICTURE_ALT = i18n.msg("wizard.ready_alt", "First picture")
 WAIT_TITLE = i18n.msg("wizard.wait_title", "One moment")
 WAIT_LINE = i18n.msg(
@@ -28,7 +27,7 @@ WAIT_AFTER = i18n.msg("wizard.wait_after", "Your first picture shows right after
 WAIT_ALT = i18n.msg("wizard.wait_alt", "First picture, after the update")
 
 
-def _ready_card(picture_src, finish=False):
+def _ready_card(picture_src):
     escape = layout.escape_html
     return (
         '<section class="wizard-card"><form class="wizard-card__body" method="post" '
@@ -36,7 +35,7 @@ def _ready_card(picture_src, finish=False):
         '<button type="submit" class="btn btn--primary">%s</button></form></section>'
     ) % (
         READY_ROUTE, layout.csrf_field(), escape(picture_src),
-        escape(i18n.t(PICTURE_ALT)), escape(i18n.t(FINISH if finish else SEE_FRAME)))
+        escape(i18n.t(PICTURE_ALT)), escape(i18n.t(SEE_FRAME)))
 
 
 def _wait_card(picture_src):
@@ -52,26 +51,15 @@ def _wait_card(picture_src):
         escape(i18n.t(WAIT_ALT)), escape(i18n.t(WAIT_AFTER)))
 
 
-def render(ui_theme, back_href, picture_src, updating=False, finish=False):
+def render(ui_theme, back_href, picture_src, updating=False):
     """The whole page; `updating` shows "One moment" instead of "It's
-    ready"; `finish` labels the button "Finish" (the person is on the
-    frame's own network, and the button leads back to the frame)."""
+    ready"."""
     if updating:
         body = wizard_shell.page_head_html(i18n.t(WAIT_TITLE), i18n.t(WAIT_LINE)) + (
             _wait_card(picture_src))
         return wizard_shell.document(
             i18n.t(WAIT_TITLE), body, STEP, ui_theme, back_href, refresh_s=WAIT_REFRESH_S)
     body = wizard_shell.page_head_html(i18n.t(READY_TITLE), i18n.t(READY_LINE)) + (
-        _ready_card(picture_src, finish))
+        _ready_card(picture_src))
     return wizard_shell.document(i18n.t(READY_TITLE), body, STEP, ui_theme, back_href)
 
-
-def handoff(ui_theme, fin_url):
-    """After "Finish": the same title and a link to the frame's own last
-    page, which the page also opens by itself at once."""
-    escape = layout.escape_html
-    body = wizard_shell.page_head_html(i18n.t(READY_TITLE), i18n.t(READY_LINE)) + (
-        '<a class="btn btn--primary" href="%s">%s</a>' % (
-            escape(fin_url), escape(i18n.t(FINISH))))
-    return wizard_shell.document(
-        i18n.t(READY_TITLE), body, STEP, ui_theme, None, refresh_s=0, refresh_url=fin_url)
