@@ -1594,7 +1594,9 @@ owner's, in the Auth0 dashboard:
 2. Authorise it for the **Auth0 Management API** with exactly four
    permissions, `create:users`, `create:user_tickets`, `delete:users` and
    `update:users`, and no other (no read permission). `update:users` lets a
-   person change their e-mail address from Account; without it the change
+   person change their e-mail address from Account, and copies the first
+   and last name they save onto their Auth0 profile (a refused copy is
+   audited as `user.names_sync` and keeps the local name); without it the change
    fails with "Your address could not be changed" and the audit row says
    `permission_denied`. `create:user_tickets` also serves the Account
    password change. `delete:users` lets a

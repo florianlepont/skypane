@@ -9,7 +9,7 @@ no others:
     create:users          POST /api/v2/users
     create:user_tickets   POST /api/v2/tickets/password-change
     delete:users          DELETE /api/v2/users/{id}
-    update:users          PATCH /api/v2/users/{id} (address change)
+    update:users          PATCH /api/v2/users/{id} (address and name changes)
 
 The client credential is read only from the environment (the environment
 file on the server); it is never written anywhere. This module does not log
@@ -83,6 +83,7 @@ REASON_EXISTS = "exists"
 REASON_CHANGE_EMAIL = "change_email_failed"
 REASON_OTHER_TENANT = "other_tenant"
 REASON_DELETE = "delete_failed"
+REASON_NAMES = "names_failed"
 
 # A sign-in subject as Auth0 issues it ("auth0|<id>", "google-oauth2|<id>"):
 # printable, no space, bounded; it is sent percent-encoded as one path segment.
@@ -554,3 +555,49 @@ def delete_user(environ: Mapping[str, str], iss: str | None, sub: str | None,
     if reply.status == 403:
         return Result(False, REASON_FORBIDDEN)
     return Result(False, _failure(reply, REASON_DELETE))
+
+
+def names_document(first: str, last: str) -> dict[str, str]:
+    """The Auth0 profile fields for a first and last name: `given_name`,
+    `family_name` and the full `name`. Auth0 refuses an empty value, so an
+    empty name is left out and both empty gives an empty document."""
+    document = {}
+    if first:
+        document["given_name"] = first
+    if last:
+        document["family_name"] = last
+    full = " ".join(part for part in (first, last) if part)
+    if full:
+        document["name"] = full
+    return document
+
+
+def set_names(environ: Mapping[str, str], iss: str | None, sub: str | None,
+              first: str, last: str, post: Transport = requests_post_json,
+              patch: Transport = requests_patch_json) -> Result:
+    """Copy a SkyPane account's first and last name onto its Auth0 user
+    (`PATCH /api/v2/users/<id>`; scope `update:users`). Nothing to do, and
+    ok, without a Management configuration, for an account that never signed
+    in or when both names are empty. Same tenant and subject checks as
+    `delete_user`. Never raises; no name or subject appears in a result.
+    """
+    cfg = from_env(environ)
+    document = names_document(first, last)
+    if cfg is None or (not iss and not sub) or not document:
+        return Result(True)
+    if not isinstance(iss, str) or not _valid_sub(sub):
+        return Result(False, REASON_BAD_IDENTITY)
+    if not _same_tenant(cfg, iss):
+        return Result(False, REASON_OTHER_TENANT)
+    token, reason = _access_token(cfg, post)
+    if not token:
+        return Result(False, reason)
+    url = cfg.base_url + "/api/v2/users/" + urllib.parse.quote(str(sub), safe="")
+    reply, reason = _call(patch, url, document, {"Authorization": "Bearer " + token})
+    if reply is None:
+        return Result(False, reason)
+    if reply.status == 200:
+        return Result(True)
+    if reply.status == 403:
+        return Result(False, REASON_FORBIDDEN)
+    return Result(False, _failure(reply, REASON_NAMES))
