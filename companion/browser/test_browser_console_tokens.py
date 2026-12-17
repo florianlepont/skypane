@@ -130,9 +130,10 @@ _CONTROLS = """() => {
             height: height, font: s.fontSize,
             edge: s.borderTopColor, shadow: s.boxShadow};
   };
-  // A role select is text until it is pointed at (see the Users table), so it has no edge at rest.
+  // A role select is text until it is pointed at (see the Users table), so it has no edge at rest;
+  // the Diagnostics period on a heading line is quiet text with a chevron, with no edge at all.
   const field = 'main input:not([type=checkbox]):not([type=radio]):not([type=hidden])'
-    + ':not([type=range]), main select:not(.users-role-chip select)';
+    + ':not([type=range]), main select:not(.users-role-chip select):not(.diag-period select)';
   return {btn: [...document.querySelectorAll('main .btn')].filter(visible).map(facts),
           field: [...document.querySelectorAll(field)].filter(visible).map(facts)};
 }""" % _VISIBLE

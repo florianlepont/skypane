@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the Diagnostics block on a frame's Fleet page: it fits at 320, 390 and
 1440 px in both languages and both themes without a horizontal scroll, no value or detail is
-clipped, the value and detail lines keep 4.5:1 contrast, the block has no control to measure,
-and a frame that never reported says so in a row that fits too."""
+clipped, the value and detail lines keep 4.5:1 contrast, the rows have no control to measure
+(the period choice on the heading line is the block's one control), and a frame that checked in
+but never reported shows its counts and says so in a row that fits too."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -140,7 +141,8 @@ def test_the_block_fits_without_clipping_or_horizontal_scroll(
         where = "diagnostics %d/%s/%s" % (viewport["width"], lang, theme)
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         _assert_rows_fit(page, where)
-        assert page.locator(BLOCK + " li.row").count() == 6
+        # Six period counts, then the six last-report rows.
+        assert page.locator(BLOCK + " li.row").count() == 12
     finally:
         context.close()
 
@@ -173,13 +175,18 @@ def test_value_and_detail_lines_keep_four_and_a_half_to_one(new_context, reporte
         context.close()
 
 
-def test_the_block_has_nothing_to_click_type_or_focus(new_context, reported):
+def test_the_block_has_nothing_to_click_type_or_focus_but_the_period(new_context, reported):
     context, page = _open(new_context, reported, VIEWPORTS[1][1])
     try:
+        rows = BLOCK + " ul.group"
         controls = page.locator(
-            BLOCK + " a, " + BLOCK + " button, " + BLOCK + " input, " + BLOCK + " select, "
-            + BLOCK + " textarea, " + BLOCK + " [tabindex]")
+            rows + " a, " + rows + " button, " + rows + " input, " + rows + " select, "
+            + rows + " textarea, " + rows + " [tabindex]")
         assert controls.count() == 0
+        # The one control of the block is the period choice; its button is for a page without
+        # scripts only.
+        assert page.locator(BLOCK + " select").count() == 1
+        assert page.locator(BLOCK + " a, " + BLOCK + " textarea, " + BLOCK + " [tabindex]").count() == 0
     finally:
         context.close()
 
@@ -187,16 +194,18 @@ def test_the_block_has_nothing_to_click_type_or_focus(new_context, reported):
 @pytest.mark.parametrize("lang,sentence", (
     ("en", "Not reported by this firmware"), ("fr", "Non communiqué par ce firmware")))
 @pytest.mark.parametrize("viewport", [v[1] for v in VIEWPORTS], ids=[v[0] for v in VIEWPORTS])
-def test_a_frame_that_never_reported_has_no_diagnostics_block_in_view(
+def test_a_frame_that_checked_in_but_never_reported_shows_its_counts(
         new_context, silent, viewport, lang, sentence):
     context, page = _open(new_context, silent, viewport, lang)
     try:
         where = "not reported %d/%s" % (viewport["width"], lang)
         assert not _assert_no_page_overflow(page, where, viewport["width"])
-        assert page.locator(BLOCK + " li.row").count() == 1
+        # Six counts, then the one row that says the firmware sends no diagnostics.
+        assert page.locator(BLOCK + " li.row").count() == 7
         assert sentence in page.locator(BLOCK).text_content()
-        # The page leaves out a block that has nothing to report, at every width.
-        assert not page.locator(BLOCK).is_visible()
+        # The frame checked in, so the block is shown with its counts, at every width.
+        assert page.locator(BLOCK).is_visible()
+        _assert_rows_fit(page, where)
     finally:
         context.close()
 

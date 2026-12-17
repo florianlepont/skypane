@@ -52,7 +52,7 @@ pages' glass surface and edge (its shape, size, shadow and accent slider are the
   the phone sheet only changes what a phone needs differently: 44px rows and controls, the key column at 8rem.
 - **A frame's page** reads like a phone's settings list, with no anchor strip and no tabs; a section the server names after
   a save is scrolled to. The order is State, Settings, Access, Tools, then the support sections Identity and Diagnostics
-  (Diagnostics is left out when the frame reports none). Every row is 52px at least, every second row of a section on
+  (Diagnostics is left out only when the frame never checked in and reports none). Every row is 52px at least, every second row of a section on
   `--console-zebra`, a name in full ink (15px, semibold) over one muted line. A State row leads with a status dot
   (`--color-status-ok/warn/error`, `--color-switch-off` for none) and a row with a detail page is a link marked by a
   chevron alone. A setting is one row with its value at the right in the native list (`select`) that the phone opens in
@@ -260,7 +260,14 @@ A hairline row of the shared row markup: the label, then the value and its muted
 must. A label may lead with `.console-row-icon`, a 14px decorative icon (`aria-hidden`, so the label stays the
 accessible name) built by `row_icon_html` in `companion/ui/console_only.py` from an existing symbol: person rows
 `icon-person`, Diagnostics rows `icon-nav-history` (Last report), `icon-refresh` (Last restart), `icon-server`
-(Memory), `icon-radio` (Wi-Fi), `icon-warning` (Failed wakes) and `icon-device` (Screen). An action row (Add a
+(Memory), `icon-radio` (Wi-Fi), `icon-warning` (Failed wakes) and `icon-device` (Screen). The Diagnostics section
+opens with six period counts (Check-ins received, Crashes, Failed wakes, Wi-Fi failures, Updates, Redraws; icons
+`icon-nav-history`, `icon-warning`, `icon-warning`, `icon-radio`, `icon-nav-update`, `icon-device`): a count's status is
+its icon and value in the status colour (`.diag-count--error` red for crashes and failed updates, `.diag-count--warn`
+amber otherwise and for check-ins under 80%, the amber value mixed 55% with the ink for 4.5:1; `.diag-count--none` muted
+for "Not reported"). Its period is a quiet native select at the right end of the heading line (caption size, muted, no
+edge or fill, a 14px chevron, 16px text under a touch pointer, its box pulled back to the heading's line height), a GET
+form that submits on change and keeps the section anchor; Since delivery adds one muted caption under it. An action row (Add a
 co-manager, Reassign, the Tools section buttons, Pair frame, Re-activate) never has an icon, and the plus of Add a co-manager is a plain
 14px icon in the icon column because the row is the control. On a frame, the State and Settings tiles are drawn as these rows: icon and
 label in the `--console-key-w` column, the value (its state in words with a 6px dot), an optional Details link, and the

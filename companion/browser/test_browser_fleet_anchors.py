@@ -18,8 +18,9 @@ from companion.browser.test_browser_ux_helpers import (
 pytestmark = pytest.mark.browser
 
 PHONE = {"width": 390, "height": 844}
-# The stacked sections, read top to bottom, when Diagnostics has nothing to show.
-PHONE_SECTIONS = ("state", "settings", "access", "options", "ids")
+# The stacked sections, read top to bottom, of a frame that checked in: Diagnostics shows its period
+# counts last.
+PHONE_SECTIONS = ("state", "settings", "access", "options", "ids", "diagnostics")
 _SETTLED = animation_settle.SETTLED
 _PROBE = """() => {
   const shown = (el) => el.getClientRects().length > 0;
