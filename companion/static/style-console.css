@@ -1869,3 +1869,234 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-shadow: none;
   }
 }
+
+/* Feedback (the tester messages): the list under day headings, one message with its frame state,
+ * and from 1200px the list as a column beside the message. Shared by the phone and the desktop;
+ * the phone sheet adds its 44px rules. */
+@media screen {
+  .dashboard-shell--console .retours-list {
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .dashboard-shell--console .retours-day {
+    display: block;
+    list-style: none;
+    padding: var(--space-md) var(--space-sm) var(--space-xs);
+    border-bottom: 1px solid var(--console-line-strong);
+    font-size: var(--font-caption-size);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .dashboard-shell--console .retours-list > .row + .row {
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .retours-list > .row > .row__main {
+    min-height: 56px;
+    padding: var(--space-xs) var(--space-sm);
+  }
+
+  .dashboard-shell--console .retours-list > .retours-row--zebra {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .retours-list > .retours-row--current {
+    background: var(--console-tint);
+  }
+
+  .dashboard-shell--console .retours-row .row__label {
+    font-size: var(--console-text-size);
+    font-weight: 400;
+  }
+
+  .dashboard-shell--console .retours-row--unread .row__label {
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .retours-row .row__detail {
+    font-size: var(--font-caption-size);
+  }
+
+  .dashboard-shell--console .retours-state {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .dashboard-shell--console .retours-state .dot {
+    width: 8px;
+    height: 8px;
+    margin-right: var(--space-6);
+  }
+
+  .dashboard-shell--console .retours-state .retours-dot--unread {
+    background: var(--color-accent);
+  }
+
+  .dashboard-shell--console .retours-caption {
+    margin: 0;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .retours-pager {
+    display: flex;
+    gap: var(--space-sm);
+    margin-top: var(--space-sm);
+  }
+
+  .dashboard-shell--console .retours-filter {
+    margin-bottom: var(--space-sm);
+  }
+
+  .dashboard-shell--console .retours-filter__form {
+    margin: 0;
+  }
+
+  .dashboard-shell--console .retours-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-md);
+    margin-bottom: var(--console-heading-gap);
+  }
+
+  .dashboard-shell--console .retours-head__title {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-shell--console .retours-head__caption {
+    margin: var(--space-xs) 0 0;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .retours-head__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .retours-done {
+    margin: 0;
+  }
+
+  .dashboard-shell--console .retours-done__button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-6);
+  }
+
+  .dashboard-shell--console .retours-menu {
+    position: relative;
+  }
+
+  .dashboard-shell--console .retours-menu .row-menu__panel {
+    right: 0;
+    left: auto;
+  }
+
+  .dashboard-shell--console .retours-menu__form {
+    margin: 0;
+  }
+
+  .dashboard-shell--console .retours-menu .row-menu__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    width: 100%;
+  }
+
+  .dashboard-shell--console .retours-section + .retours-section {
+    margin-top: var(--console-section-gap);
+  }
+
+  .dashboard-shell--console .retours-message {
+    margin: 0;
+    padding: var(--space-12) var(--space-md);
+    background: var(--console-zebra);
+    border-radius: 6px;
+    font-size: var(--console-text-size);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-shell--console .retours-facts .row__value {
+    max-width: 60%;
+    white-space: normal;
+  }
+
+  .dashboard-shell--console .retours-email {
+    display: block;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .retours-split__list {
+    display: none;
+  }
+}
+
+/* The desktop's frame filter is a chip that opens a menu of frames; the phone's native row is
+ * hidden by the Console lists sheet. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .retours-filter__desktop {
+    display: block;
+    position: relative;
+  }
+
+  .dashboard-shell--console .retours-filter__form {
+    display: none;
+  }
+
+  .dashboard-shell--console .retours-filter__chip {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--console-control-h);
+    padding: 0 var(--space-12);
+    border: 1px solid var(--console-line-strong);
+    border-radius: var(--radius-chip);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .dashboard-shell--console .retours-filter__chip::-webkit-details-marker {
+    display: none;
+  }
+
+  .dashboard-shell--console .retours-filter__menu .row-menu__item[aria-current] {
+    font-weight: var(--weight-semibold);
+  }
+}
+
+/* From 1200px the list stays as a column beside the message, like the Fleet list beside a frame;
+ * the back link is then not needed. */
+@media screen and (min-width: 1200px) {
+  .dashboard-shell--console .retours-split {
+    display: grid;
+    grid-template-columns: var(--console-list-w) minmax(0, 1fr);
+    gap: var(--space-xl);
+    align-items: start;
+  }
+
+  .dashboard-shell--console .retours-split__list {
+    display: block;
+    padding-right: var(--space-md);
+    border-right: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .retours-back {
+    display: none;
+  }
+}

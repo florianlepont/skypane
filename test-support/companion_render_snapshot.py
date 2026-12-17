@@ -182,6 +182,8 @@ _UNAUTH_GET_REQUESTS = (
     "/fleet/pair/p_00000000",
     "/audit",
     "/console/versions",
+    "/console/feedback",
+    "/console/feedback/1",
     "/components",
     "/components/console",
     "/users",
@@ -280,6 +282,9 @@ _UNAUTH_POST_REQUESTS = (
     "/wifi-change/ack",
     "/feedback",
     "/feedback/dismiss",
+    "/console/feedback/1/done",
+    "/console/feedback/1/unread",
+    "/console/feedback/1/reopen",
     _NOT_FOUND_PATH,
 )
 

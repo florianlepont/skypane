@@ -2,7 +2,7 @@
 """The admin console's route paths, route aggregator and navigation entries.
 
 Each console page and action lives in its own module (`console_pairing`,
-`console_lifecycle`, `console_users`, `console_export`, `console_prepare`, `console_prepare_calibration`, `console_prepare_label`, `console_reset`) exporting a
+`console_lifecycle`, `console_users`, `console_export`, `console_prepare`, `console_prepare_calibration`, `console_prepare_label`, `console_reset`, `console_retours`) exporting a
 `ROUTES` tuple; `ROUTES` here is their concatenation and `companion/routes.py`
 appends it to the one route table. The route modules must build their
 `Route` entries from `companion.route_types`, never from `companion.routes`
@@ -13,7 +13,7 @@ Navigation links are derived from the live route table, so a link exists
 only while its GET page does.
 """
 from companion import i18n
-from companion.console import calibration as console_calibration, components as console_components, export as console_export, lifecycle as console_lifecycle, pairing as console_pairing, prepare as console_prepare, prepare_calibration as console_prepare_calibration, prepare_label as console_prepare_label, reset as console_reset, users as console_users
+from companion.console import calibration as console_calibration, components as console_components, export as console_export, lifecycle as console_lifecycle, pairing as console_pairing, prepare as console_prepare, prepare_calibration as console_prepare_calibration, prepare_label as console_prepare_label, reset as console_reset, retours as console_retours, users as console_users
 from companion.ui.base import (
     AIRLINE_EDITOR_LABEL, AIRLINE_EDITOR_ROUTE)
 
@@ -38,6 +38,9 @@ USER_DELETE_SUFFIX = "/delete"
 
 AUDIT_ROUTE = "/audit"
 
+# The tester feedback list; a message is FEEDBACK_ROUTE + "/<id>".
+FEEDBACK_ROUTE = console_retours.FEEDBACK_ROUTE
+
 UPDATE_ROUTE = "/update"
 
 # The fleet release policy page (promote, pause, follow the rollout); equal to
@@ -55,11 +58,13 @@ ROUTES = (
     + console_prepare_calibration.ROUTES
     + console_prepare_label.ROUTES
     + console_reset.ROUTES
+    + console_retours.ROUTES
 )
 
 ADMINISTRATION_LABEL = i18n.msg("nav.administration", "Admin")
 FLEET_LABEL = i18n.msg("nav.fleet", "Fleet")
 USERS_LABEL = i18n.msg("nav.users", "Users")
+FEEDBACK_LABEL = console_retours.FEEDBACK_LABEL
 AUDIT_LABEL = i18n.msg("nav.audit_log", "Activity")
 SYSTEM_LABEL = i18n.msg("nav.system", "System")
 RELEASES_LABEL = i18n.msg("nav.releases", "Releases")
@@ -80,6 +85,7 @@ COMPONENTS_CONSOLE_ROUTE = "/components/console"
 CONSOLE_NAV_ENTRIES = (
     ("fleet", FLEET_ROUTE, FLEET_LABEL),
     ("users", USERS_ROUTE, USERS_LABEL),
+    ("feedback", FEEDBACK_ROUTE, FEEDBACK_LABEL),
     ("editor", AIRLINE_EDITOR_ROUTE, AIRLINE_EDITOR_LABEL),
     ("audit", AUDIT_ROUTE, AUDIT_LABEL),
     ("releases", UPDATE_ROUTE, RELEASES_LABEL),
@@ -92,6 +98,7 @@ CONSOLE_TITLES = {
     FLEET_ROUTE: FLEET_LABEL,
     USERS_ROUTE: USERS_LABEL,
     AUDIT_ROUTE: AUDIT_LABEL,
+    FEEDBACK_ROUTE: FEEDBACK_LABEL,
 }
 
 # The Fleet entry is also the destination of the phone tab bar's Admin tab.
@@ -110,5 +117,5 @@ def available_nav_entries():
 
 
 def is_console_path(path):
-    """True for one of the four console page paths (not Releases)."""
+    """True for one of the console page paths with a title of their own (not Releases)."""
     return path in CONSOLE_TITLES

@@ -246,6 +246,8 @@ _UNCHANGED_IN_FRENCH = frozenset({
     "wifi_change.group",
     # "application" and "secret" are the French words too, in the stage names of a frame write.
     "admin_prepare.region_app", "admin_prepare.region_secret",
+    # "Message" is the French word too, for the heading of a tester's feedback.
+    "retours.section_message",
 })
 
 

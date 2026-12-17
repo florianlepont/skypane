@@ -49,6 +49,10 @@ _SAMPLE_MIDDLE = {
     routes.PrefixSuffix("/users/", "/enable"): "1",
     routes.PrefixSuffix("/users/", "/unlink"): "1",
     routes.PrefixSuffix("/users/", "/delete"): "1",
+    routes.PrefixSuffix("/console/feedback/", "/done"): "1",
+    routes.PrefixSuffix("/console/feedback/", "/unread"): "1",
+    routes.PrefixSuffix("/console/feedback/", "/reopen"): "1",
+    routes.PrefixSuffix("/console/feedback/", ""): "1",
 }
 
 
