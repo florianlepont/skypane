@@ -56,3 +56,19 @@ def test_the_row_opens_the_sheet_that_fits_and_cancel_closes_it(
         dialog.wait_for(state="hidden")
     finally:
         context.close()
+
+
+def test_continue_reaches_the_identity_provider(signed_in, new_context):
+    """The sheet's form posts to the companion, whose answer redirects to the
+    identity provider on another origin; the page's form-action must allow
+    that hop or the browser silently stops on Continue."""
+    server, cookie = signed_in
+    context, page = _open(new_context, server, cookie, {"width": 390, "height": 844}, "fr")
+    try:
+        page.locator("li.account-password a.row__main").click()
+        dialog = page.locator("dialog#dlg-account-password")
+        dialog.wait_for(state="visible")
+        with page.expect_request(lambda r: "/authorize?" in r.url and "prompt=login" in r.url):
+            dialog.get_by_role("button", name="Continuer").click()
+    finally:
+        context.close()
