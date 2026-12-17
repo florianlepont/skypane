@@ -20,7 +20,7 @@ import re
 import sqlite3
 from urllib.parse import urlencode
 
-from companion import audit, prefs, route_types, throttle, welcome
+from companion import audit, login_page, prefs, route_types, throttle, welcome
 from companion.pages import welcome_email_page as page, welcome_page
 from server import fleet_db, fleet_ops
 
@@ -91,7 +91,13 @@ def handle_post(h, m):
         ADDRESS_THROTTLE.record_failure(keys[1])
         return _answer(h, 400, typed, page.NOT_INVITED)
     query = urlencode({"next": CLAIM_ROUTE, "login_hint": address})
-    return h.redirect("%s?%s" % (SIGN_IN_ROUTE, query))
+    # A page whose meta refresh starts the sign-in, not a redirect: the
+    # sign-in start redirects on to the identity provider, and a redirect
+    # chain that follows this form's POST is held to the CSP's
+    # `form-action 'self'`, so the browser would stop it without a word.
+    return h.send_html(200, login_page.interstitial_page(
+        login_page.INTERSTITIAL_IN, "%s?%s" % (SIGN_IN_ROUTE, query),
+        login_page.CONTINUE_TARGET_SIGN_IN, h._resolved_ui_theme()))
 
 
 def handle_claim(h, m):
