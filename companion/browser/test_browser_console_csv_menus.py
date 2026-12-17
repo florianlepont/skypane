@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The Console download menus in a browser: the Fleet list header's ⋮ and the Feedback list
-header's ⋮ open on a click, their one item is on top of everything around it (not covered by the
+"""The Console download menus in a browser: the ⋮ on the Fleet and the Feedback list heads
+open on a click, their one item is on top of everything around it (not covered by the
 list below), and following it downloads the CSV file."""
 
 import pytest
@@ -15,7 +15,7 @@ VIEWPORTS = (pytest.param({"width": 390, "height": 844}, id="390"),
 MENUS = (
     pytest.param("/fleet", ".fleet-list__title details.export-menu",
                  "/fleet/export/health.csv", "skypane-health-", id="health"),
-    pytest.param("/console/feedback", ".page-header details.export-menu",
+    pytest.param("/console/feedback", ".fleet-list__title details.export-menu",
                  "/console/export/feedback.csv", "skypane-feedback-", id="feedback"),
 )
 

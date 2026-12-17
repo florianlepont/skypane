@@ -1870,9 +1870,10 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 }
 
-/* Feedback (the tester messages): the list under day headings, one message with its frame state,
- * and from 1200px the list as a column beside the message. Shared by the phone and the desktop;
- * the phone sheet adds its 44px rules. */
+/* Feedback (the tester messages), laid out with the Fleet page's classes: the list column (its
+ * head holds the title and the ⋮ menu) under day headings that stay stuck while it scrolls, a
+ * placeholder pane or one message on a frame page's margins beside it from 1200px. Shared by the
+ * phone and the desktop; the phone sheet adds its 44px rules and the phone's sticky offset. */
 @media screen {
   .dashboard-shell--console .retours-list {
     overflow: visible;
@@ -1885,8 +1886,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .retours-day {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: block;
     list-style: none;
+    background: var(--console-page);
     padding: var(--space-md) var(--space-sm) var(--space-xs);
     border-bottom: 1px solid var(--console-line-strong);
     font-size: var(--font-caption-size);
@@ -1965,12 +1970,31 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-md);
-    margin-bottom: var(--console-heading-gap);
   }
 
   .dashboard-shell--console .retours-head__title {
-    margin: 0;
     overflow-wrap: anywhere;
+  }
+
+  /* The two sections stack with the section gap only, like a frame page's blocks. */
+  .dashboard-shell--console .retours-blocks {
+    gap: 0;
+    margin-bottom: 0;
+  }
+
+  .dashboard-shell--console .retours-blocks > .group-block {
+    margin-bottom: 0;
+  }
+
+  /* The title line keeps the ⋮ button's height when there is nothing to download. */
+  .dashboard-shell--console .retours-listing .fleet-list__title {
+    min-height: var(--console-control-h);
+  }
+
+  /* With nothing kept the placeholder sits under the list title below 1200px; the pane shows
+   * it from there. */
+  .dashboard-shell--console .retours-empty--inline {
+    margin-top: var(--space-xl);
   }
 
   .dashboard-shell--console .retours-head__caption {
@@ -2041,10 +2065,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     font-size: var(--font-caption-size);
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
   }
-
-  .dashboard-shell--console .retours-split__list {
-    display: none;
-  }
 }
 
 /* The desktop's frame filter is a chip that opens a menu of frames; the phone's native row is
@@ -2080,29 +2100,16 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 }
 
-/* From 1200px the list stays as a column beside the message, like the Fleet list beside a frame;
- * the back link is then not needed. */
+/* From 1200px the list column stays beside the message, so the back link is not needed, and
+ * the empty-store placeholder shows in the pane only. */
 @media screen and (min-width: 1200px) {
-  .dashboard-shell--console .retours-split {
-    display: grid;
-    grid-template-columns: var(--console-list-w) minmax(0, 1fr);
-    gap: var(--space-xl);
-  }
-
-  /* Each column keeps its own height instead of stretching to the taller one. */
-  .dashboard-shell--console .retours-split__main {
-    align-self: start;
-  }
-
-  .dashboard-shell--console .retours-split__list {
-    display: block;
-    align-self: start;
-    padding-right: var(--space-md);
-    border-right: 1px solid var(--console-line);
-  }
-
-  .dashboard-shell--console .retours-back {
+  .dashboard-shell--console :is(.retours-back, .retours-empty--inline) {
     display: none;
+  }
+
+  /* The list body scrolls inside its own top padding: a stuck day heading meets its top edge. */
+  .dashboard-shell--console .fleet-list__body .retours-day {
+    top: calc(-1 * var(--space-sm));
   }
 }
 

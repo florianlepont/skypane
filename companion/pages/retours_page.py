@@ -2,6 +2,12 @@
 """The Console "Feedback" pages: the list of tester messages and one message
 with the frame state it was sent with.
 
+Both pages share the Fleet page's layout: a list column (a head with the
+title and the ⋮ download menu, then the rows) and, from 1200px, a pane beside
+it showing either a "Select a message" placeholder or the open message, on a
+Fleet frame page's margins. Below 1200px the list page shows the list alone
+and a message page the message alone.
+
 Pure markup: it takes a `ListView` or a `DetailView` and reads nothing else.
 Security invariants:
 - The message, the sender's names and e-mail and the frame name are tester
@@ -53,7 +59,11 @@ _STATE_DOTS = {
     feedback.DONE: "dot--ok",
 }
 
-_EMPTY = i18n.msg("retours.empty", "No feedback yet.")
+_SELECT_TITLE = i18n.msg("retours.select_title", "Select a message")
+_SELECT_HINT = i18n.msg("retours.select_hint", "Choose a message in the list to read it.")
+_EMPTY_TITLE = i18n.msg("retours.empty_title", "No feedback yet")
+_EMPTY_HINT = i18n.msg(
+    "retours.empty_hint", "Feedback sent from a frame's Home will arrive here.")
 _EMPTY_FILTER = i18n.msg("retours.empty_filter", "No feedback for this frame.")
 _ALL_FRAMES = i18n.msg("retours.all_frames", "All frames")
 _FRAME_FILTER = i18n.msg("retours.frame_filter", "Frame")
@@ -267,20 +277,74 @@ def _caption_html(text):
     return '<p class="retours-caption text-hint">%s</p>' % text
 
 
+def _has_messages(view):
+    """True when at least one message is kept (`frames` lists every frame
+    with one, whatever the frame filter)."""
+    return not view.failed and bool(view.frames)
+
+
+def _placeholder_html(title_msg, hint_msg, tag="h1", extra_class=""):
+    """The Fleet page's neutral pane: the message icon in a halo, a short
+    heading and one muted line. `tag` is the heading's element: the pane's is
+    the page's `<h1>` on a wide screen, the inline copy under the list title an
+    `<h2>`."""
+    return (
+        '<div class="fleet-empty retours-empty%s"><div class="empty-state__halo '
+        'fleet-empty__halo">%s</div><%s class="fleet-empty__title">%s</%s>'
+        '<p class="fleet-empty__hint">%s</p></div>') % (
+            " " + extra_class if extra_class else "", icon_html("icon-message", 28), tag,
+            _esc(i18n.t(title_msg)), tag, _esc(i18n.t(hint_msg)))
+
+
 def list_body_html(view):
-    """The list's markup, without the page header."""
+    """The list column's body: the filter, the rows and the pager, or the
+    caption or placeholder that stands in for them."""
     if view.failed:
         return _caption_html(_esc(i18n.t(_UNAVAILABLE)))
     if not view.rows:
         if view.frame:
             return _filter_html(view) + _caption_html('%s <a class="text-link" href="%s">%s</a>' % (
                 _esc(i18n.t(_EMPTY_FILTER)), _esc(FEEDBACK_ROUTE), _esc(i18n.t(_ALL_FRAMES))))
-        return _caption_html(_esc(i18n.t(_EMPTY)))
+        return _placeholder_html(_EMPTY_TITLE, _EMPTY_HINT, "h2", "retours-empty--inline")
     return _filter_html(view) + _rows_html(view) + _pager_html(view)
 
 
+def _heading_html(landing):
+    """The list's title. Beside a message it is an `<h2>`. On the list page a
+    phone shows it as the page's `<h1>`; a wide screen shows the pane's heading
+    as the `<h1>` and the list's title as an `<h2>`."""
+    text = _esc(i18n.t(TITLE))
+    if not landing:
+        return '<h2 class="fleet-list__heading">%s</h2>' % text
+    return (
+        '<h1 class="fleet-list__heading fleet-list__heading--narrow">%s</h1>'
+        '<h2 class="fleet-list__heading fleet-list__heading--wide">%s</h2>' % (text, text))
+
+
+def list_column_html(view, landing):
+    """The list column: a head with the title and, when a message is kept,
+    the ⋮ download menu on the same line, then the body."""
+    actions = list_actions_html() if _has_messages(view) else ""
+    return (
+        '<div class="fleet-list retours-listing"><div class="fleet-list__head">'
+        '<div class="fleet-list__title">%s<div class="fleet-list__actions">%s</div></div></div>'
+        '<div class="fleet-list__body">%s</div></div>') % (
+            _heading_html(landing), actions, list_body_html(view))
+
+
+def _split(mode, list_html, main_html):
+    """The list and the main column side by side from 1200px, with the Fleet
+    page's classes. Below 1200px "list" shows the list alone and any other
+    mode the main column alone."""
+    return (
+        '<div class="fleet-split retours-split" data-fleet-mode="%s">'
+        '<div class="fleet-split__list retours-split__list">%s</div>'
+        '<div class="fleet-split__main retours-split__main">%s</div></div>') % (
+            mode, list_html, main_html)
+
+
 def list_actions_html():
-    """The list header's ⋮ menu; its one item downloads every kept message
+    """The list head's ⋮ menu; its one item downloads every kept message
     as CSV, whatever the frame filter."""
     return entity_list.row_menu_html(
         i18n.t(_MORE_ACTIONS),
@@ -289,7 +353,13 @@ def list_actions_html():
 
 
 def render_list(view):
-    return '<div class="retours-page">%s</div>' % list_body_html(view)
+    """The list page: the list column and, from 1200px, the placeholder pane
+    ("No feedback yet" when nothing is kept, "Select a message" otherwise)."""
+    if not view.failed and not view.frame and not view.frames:
+        pane = _placeholder_html(_EMPTY_TITLE, _EMPTY_HINT)
+    else:
+        pane = _placeholder_html(_SELECT_TITLE, _SELECT_HINT)
+    return _split("list", list_column_html(view, landing=True), pane)
 
 
 # ---- detail ---------------------------------------------------------------
@@ -423,23 +493,22 @@ def _detail_head_html(view):
         % (_esc(FEEDBACK_ROUTE), _esc(i18n.t(TITLE)), icon_html("icon-chevron-left", 16),
            _esc(i18n.t(TITLE))))
     return (
-        '%s<header class="retours-head"><div class="retours-head__text">'
-        '<h1 class="page-header__title retours-head__title">%s</h1>'
+        '%s<header class="fleet-head retours-head"><div class="fleet-head__text retours-head__text">'
+        '<h1 class="fleet-head__title retours-head__title">%s</h1>'
         '<p class="retours-head__caption">%s</p></div>'
         '<div class="retours-head__actions">%s%s</div></header>' % (
             back, _esc(sender_name(row)), caption, _done_html(row), _menu_html(view)))
 
 
 def render_detail(view):
-    """One message: the header, the Message section and the frame state when
-    sent; from 1200px the list stays beside it."""
+    """One message: the header, then the Message section and the frame state
+    when sent; from 1200px the list column stays beside it with the message's
+    row current."""
     message = (
         '<section class="group-block retours-section" aria-labelledby="retours-message-heading">'
         '%s<div class="retours-message">%s</div></section>' % (
             ui_groups.section_label(i18n.t(_SECTION_MESSAGE), "retours-message-heading"),
             _esc(view.row.message)))
-    main = '<div class="retours-split__main">%s%s%s</div>' % (
+    main = '%s<div class="fleet-blocks retours-blocks">%s%s</div>' % (
         _detail_head_html(view), message, _state_rows_html(view))
-    listing = '<div class="retours-split__list">%s</div>' % (
-        list_body_html(view.listing))
-    return '<div class="retours-split">%s%s</div>' % (listing, main)
+    return _split("message", list_column_html(view.listing, landing=False), main)

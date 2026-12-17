@@ -1,0 +1,16 @@
+# Quick task 261217-pg1: Retours page like the Fleet page
+
+Owner-approved mockups (17 Dec 2026). Project files: phase-84-maquettes/retours-v7 (1-6) and retours-v8/2-ordi-message.png. Mockups were made by injecting JS into the real /fleet page (fleet-split layout) with the Retours rows and detail.
+
+## Decisions (locked)
+- D-01 Desktop (same breakpoint as the Fleet split, `fleet-split` / `fleet-split__list` / `fleet-split__main` in companion/console/fleet_view.py `_split`): /console/feedback shows the list column on the left and a right pane. The list column reuses the Fleet list column's look: a head line with the title "Retours"/"Feedback" at left and the ⋮ export menu at right on the SAME line (like `fleet-list__head` / `fleet-list__title` / `fleet-list__actions`), then the day groups and rows.
+- D-02 Right pane with no message chosen: the Fleet placeholder pattern (`fleet-empty`, halo + title + hint, see `_EMPTY_TITLE`/`_EMPTY_HINT` in fleet_view.py) with the `icon-message` bubble in the halo, title "Select a message" / FR "Sélectionnez un retour", hint "Choose a message in the list to read it." / FR "Choisissez un message dans la liste pour le lire."
+- D-03 Opening a message (/console/feedback/<id>) keeps the same two-column layout with the row current in the list; the message pane uses exactly the Fleet frame pane's margins: title in the `fleet-head__title` size/position (19px, at the pane's 48px top / 32px left padding, same as a frame page), sections the same width and left edge as the frame page's `fleet-blocks`, the first section starting at the same height as the frame page's first block. No extra padding on top of the pane's own.
+- D-04 No messages at all: no ⋮ menu (nothing to download). Desktop: list column holds only its head; the right pane shows the placeholder with title "No feedback yet" / FR "Aucun retour pour l’instant" and hint "Feedback sent from a frame's Home will arrive here." / FR "Les avis envoyés depuis l’accueil d’un cadre arriveront ici." Phone: the same halo + title + hint centred under the page title. The frame-filter empty case ("No feedback for this frame" + All frames link) stays as it is.
+- D-05 Phone (<960px): list alone (no pane); the ⋮ menu sits at the right of the page title on the same line (today it wraps under the title).
+- D-06 Day headings (`retours-day`) are sticky like Activité's `audit-day`: on phone `top: calc(48px + var(--safe-top))` under the compact title bar, in the desktop list column `top: 0` of the scrolling column (or below its sticky head if the head is sticky).
+- D-07 Everything else (row markup, states, filter, pager, detail actions, CSV) unchanged. Bilingual strings in companion/i18n_fr/. Light and dark.
+
+## Constraints
+- Project rules in .claude/CLAUDE.md (no plan IDs in comments, behaviour-over-source tests, function-size 80, CSS 1500-line ceiling per file with TRACKED_FILE_EXCEPTIONS, single `align-items: start` guard, pinned page digests in companion/test_sign_in_surfaces.py, render baseline via `PYTHONPATH=.:test-support:companion:stub-server python test-support/companion_render_snapshot.py --write`, touch 44px sweep test companion/browser/test_browser_console_sweep.py).
+- Local test env: /tmp/venv/bin/python -m pytest, PYTHONPATH=.:test-support:companion:stub-server, PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb.

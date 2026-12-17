@@ -19,7 +19,9 @@ from server import feedback, fleet_db
 
 _LANGS = ("en", "fr")
 _WORDS = {
-    "en": {"unread": "Unread", "read": "Read", "done": "Done", "empty": "No feedback yet.",
+    "en": {"unread": "Unread", "read": "Read", "done": "Done", "title": "Feedback",
+           "empty": "No feedback yet", "empty_hint": "Feedback sent from a frame's Home will arrive here.",
+           "select": "Select a message", "select_hint": "Choose a message in the list to read it.",
            "empty_filter": "No feedback for this frame.", "all": "All frames",
            "toast": "Marked as done", "state": "Frame state when sent",
            "rows": ("Frame", "Sent by", "Battery", "Last contact", "Software version",
@@ -28,8 +30,11 @@ _WORDS = {
            "unavailable": "Feedback unavailable right now. Reload the page.",
            "more": "More actions", "unread_item": "Mark as unread",
            "reopen": "Reopen feedback", "open": "Open the frame", "done_button": "Mark as done"},
-    "fr": {"unread": "Non lu", "read": "Lu", "done": "Traité",
-           "empty": "Aucun retour pour l’instant.",
+    "fr": {"unread": "Non lu", "read": "Lu", "done": "Traité", "title": "Retours",
+           "empty": "Aucun retour pour l’instant",
+           "empty_hint": "Les avis envoyés depuis l’accueil d’un cadre arriveront ici.",
+           "select": "Sélectionnez un retour",
+           "select_hint": "Choisissez un message dans la liste pour le lire.",
            "empty_filter": "Aucun retour pour ce cadre.", "all": "Tous les cadres",
            "toast": "Marqué comme traité", "state": "État du cadre à l’envoi",
            "rows": ("Cadre", "Envoyé par", "Batterie", "Dernier contact",
@@ -172,11 +177,74 @@ def test_no_filter_with_one_frame(rig):
     assert doc.select(".retours-filter") == []
 
 
+def _placeholder(node):
+    """The (icon, heading tag, title, hint) of a halo placeholder."""
+    title = node.select_one(".fleet-empty__title")
+    return (node.select_one(".fleet-empty__halo use").attrs["href"], title.tag,
+            title.text(), node.select_one(".fleet-empty__hint").text())
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_the_list_page_is_a_fleet_split_with_the_menu_on_the_list_head(rig, lang):
+    words = _WORDS[lang]
+    rig.add(who="a")
+    rig.add(who="b")
+    doc, _ = rig.page("/console/feedback", lang=lang)
+    split = doc.select("div.fleet-split.retours-split")
+    assert len(split) == 1 and split[0].attrs["data-fleet-mode"] == "list"
+    title = doc.select_one(".fleet-split__list .fleet-list__head .fleet-list__title")
+    assert title.select_one("h1.fleet-list__heading--narrow").text() == words["title"]
+    assert title.select_one("h2.fleet-list__heading--wide").text() == words["title"]
+    menu = title.select_one(".fleet-list__actions details.export-menu")
+    assert [a.attrs["href"] for a in menu.select("a")] == ["/console/export/feedback.csv"]
+    assert len(doc.select("details.export-menu")) == 1
+    assert doc.select(".page-header details.export-menu") == []
+    body = doc.select_one(".fleet-split__list .fleet-list__body")
+    assert body.select_one(".retours-filter") is not None
+    assert len(body.select("ul.retours-list > li.retours-day")) >= 1
+    assert len(body.select("ul.retours-list > .retours-row")) == 2
+    pane = doc.select_one(".fleet-split__main .fleet-empty")
+    assert _placeholder(pane) == ("#icon-message", "h1", words["select"], words["select_hint"])
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_a_message_page_keeps_the_split_on_frame_page_classes(rig, lang):
+    words = _WORDS[lang]
+    rig.add(who="b")
+    feedback_id = rig.add(who="a", ago=30)
+    doc, _ = rig.page("/console/feedback/%d" % feedback_id, lang=lang)
+    split = doc.select_one("div.fleet-split.retours-split")
+    assert split.attrs["data-fleet-mode"] == "message"
+    title = doc.select_one(".fleet-split__list .fleet-list__title")
+    assert [h.tag for h in title.select(".fleet-list__heading")] == ["h2"]
+    assert title.select_one("h2").text() == words["title"]
+    assert title.select_one(".fleet-list__actions details.export-menu") is not None
+    current = doc.select_one(".fleet-split__list .retours-row--current a")
+    assert current.attrs["aria-current"] == "page"
+    assert current.attrs["href"] == "/console/feedback/%d" % feedback_id
+    main = doc.select_one(".fleet-split__main")
+    assert main.select_one(".retours-back").attrs["href"] == "/console/feedback"
+    head = main.select_one("header.fleet-head")
+    h1 = head.select_one(".fleet-head__text h1")
+    assert {"fleet-head__title", "retours-head__title"} <= set(h1.attrs["class"].split())
+    assert "page-header__title" not in h1.attrs["class"]
+    blocks = main.select_one("div.fleet-blocks.retours-blocks")
+    assert [s.attrs["aria-labelledby"] for s in blocks.select("section.retours-section")] == [
+        "retours-message-heading", "retours-state-heading"]
+    assert main.select(".fleet-empty") == []
+
+
 @pytest.mark.parametrize("lang", _LANGS)
 def test_the_empty_states(rig, lang):
     words = _WORDS[lang]
     doc, _ = rig.page("/console/feedback", lang=lang)
-    assert doc.select_one(".retours-caption").text() == words["empty"]
+    assert doc.select("details.export-menu") == []
+    assert doc.select_one(".fleet-list__title h1").text() == words["title"]
+    inline = doc.select_one(".fleet-split__list .fleet-list__body .retours-empty--inline")
+    assert _placeholder(inline) == ("#icon-message", "h2", words["empty"], words["empty_hint"])
+    pane = doc.select_one(".fleet-split__main .fleet-empty")
+    assert _placeholder(pane) == ("#icon-message", "h1", words["empty"], words["empty_hint"])
+    assert doc.select(".retours-caption") == []
     assert _rows(doc) == []
     rig.add()
     doc, _ = rig.page("/console/feedback?frame=" + rig.fleet.b1, lang=lang)
@@ -321,6 +389,7 @@ def test_a_storage_failure_says_so(rig, monkeypatch):
     monkeypatch.setattr(feedback, "list_page", broken)
     doc, _ = rig.page("/console/feedback")
     assert doc.select_one(".retours-caption").text() == _WORDS["en"]["unavailable"]
+    assert doc.select("details.export-menu") == []
 
 
 # ---- navigation -------------------------------------------------------------

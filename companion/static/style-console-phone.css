@@ -1486,6 +1486,12 @@
     z-index: 2;
     background: var(--console-page);
   }
+
+  /* The Feedback day headings stick under the compact title bar the same way. */
+  .dashboard-shell--console .retours-day {
+    top: calc(48px + var(--safe-top));
+    z-index: 2;
+  }
 }
 
 @media screen and (max-width: 959.98px) and (prefers-reduced-motion: reduce) {
