@@ -18,6 +18,7 @@ MESSAGES = {
     "frame_data.group_wake": "Envoyé à chaque réveil",
     "frame_data.group_health":
         "Rapport de santé (cadres avec un logiciel récent)",
+    "frame_data.feedback_group": "Ce qui est envoyé avec votre message",
     "frame_data.group_never": "Jamais envoyé",
     "frame_data.group_seen": "Qui peut le voir",
     "frame_data.group_copies": "Copies et journaux",
@@ -52,7 +53,8 @@ MESSAGES = {
         "Conservation : %d jours, puis suppression automatique.",
     "frame_data.kept_update":
         "Conservation : dans le suivi des mises à jour du cadre, qui ne "
-        "garde que ses entrées les plus récentes.",
+        "garde que ses entrées les plus récentes, et %d jours dans "
+        "l’historique du cadre, puis suppression automatique.",
     "frame_data.not_kept":
         "Utilisé sur le moment ; non conservé dans l’historique du "
         "cadre.",
@@ -121,12 +123,33 @@ MESSAGES = {
     "frame_data.never_password": "Votre mot de passe Wi-Fi",
     "frame_data.never_address": "L’adresse de votre cadre sur votre réseau",
     "frame_data.never_location": "L’endroit où vous habitez",
-    "frame_data.never_text": "Tout texte libre",
+    "frame_data.never_text": "Du texte libre venant du cadre lui-même",
     "frame_data.never_guard_label": "Tout le reste est refusé",
     "frame_data.never_guard_detail":
         "Un rapport ne peut contenir que des nombres et de courts mots "
         "fixes. Le serveur rejette en entier un rapport qui contient autre "
         "chose.",
+
+    # --- What is sent with your message ------------------------------
+    "frame_data.feedback_message_label": "Votre message",
+    "frame_data.feedback_paragraph":
+        "Votre message est transmis à l’équipe SkyPane avec un court état de "
+        "votre cadre : niveau de batterie, dernier contact, version du "
+        "logiciel et problèmes récents. Le nom de votre Wi-Fi, les détails du "
+        "réseau et votre position ne sont jamais joints. Les messages sont "
+        "conservés %d mois. Seules les personnes qui gèrent SkyPane peuvent "
+        "les lire.",
+    "frame_data.feedback_battery": "Niveau de batterie",
+    "frame_data.feedback_contact": "Dernier contact",
+    "frame_data.feedback_software": "Version du logiciel",
+    "frame_data.feedback_problems": "Problèmes récents",
+    "frame_data.feedback_never_label": "Jamais joint",
+    "frame_data.feedback_never_detail":
+        "Le nom de votre Wi-Fi, les détails du réseau et votre position.",
+    "frame_data.feedback_delete_label": "Supprimé avec votre compte",
+    "frame_data.feedback_delete_detail":
+        "Supprimer votre compte supprime les messages que vous avez envoyés. "
+        "Les sauvegardes suivent au fil de leur renouvellement.",
 
     # --- Who can see it ---------------------------------------------
     "frame_data.seen_runner_label": "La personne qui gère SkyPane",
