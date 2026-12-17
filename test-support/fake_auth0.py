@@ -41,6 +41,8 @@ KNOBS = (
     "mgmt_delete_status",  # HTTP status for DELETE /api/v2/users/<id>
     "mgmt_delete_body",    # raw body for DELETE /api/v2/users/<id>
     "mgmt_patch_status",   # HTTP status for PATCH /api/v2/users/<id>
+    "mgmt_lookup_status",  # HTTP status for GET /api/v2/users-by-email
+    "mgmt_lookup_body",    # raw body for GET /api/v2/users-by-email
     "mgmt_delay_s",        # sleep before answering any Management call
 )
 
@@ -307,6 +309,8 @@ class _Management:
         self.requests = []
         self.token_forms = []
         self.patched = None
+        # Users of other connections, listed by users-by-email only.
+        self.other_users = []
 
     def _pause(self):
         delay = self.fake.knob("mgmt_delay_s", 0)
@@ -364,6 +368,25 @@ class _Management:
                 del self.users[email]
                 return 204, ""
         return 404, json.dumps({"error": "The user does not exist."})
+
+    def by_email(self, path, params, bearer):
+        """Return (status, body_text) for GET /api/v2/users-by-email: the
+        users with that address, each with its one identity's connection."""
+        self._pause()
+        self.requests.append((path, dict(params), bearer))
+        if bearer != "Bearer " + MGMT_TOKEN:
+            return 401, json.dumps({"error": "Unauthorized"})
+        if "read:users" not in self.scopes:
+            return 403, json.dumps({"error": "Forbidden"})
+        status = self.fake.knob("mgmt_lookup_status")
+        if status:
+            return status, self.fake.knob("mgmt_lookup_body", "{}")
+        email = params.get("email", "")
+        found = [{"user_id": known, "email": email,
+                  "identities": [{"connection": self.connection}]}
+                 for known_email, known in self.users.items() if known_email == email]
+        found += [doc for doc in self.other_users if doc.get("email") == email]
+        return 200, json.dumps(found)
 
     def patch(self, path, bearer, body):
         """Return (status, body_text) for PATCH /api/v2/users/<id> changing the
@@ -440,6 +463,14 @@ class _Management:
         return 201, json.dumps({"ticket": ticket})
 
 
+def _lookup(fake, handler, path, params):
+    """The answer to any other GET: users-by-email when management is on."""
+    if path != "/api/v2/users-by-email" or fake.mgmt is None:
+        return 404, "not found", {}
+    status, text = fake.mgmt.by_email(path, params, handler.headers.get("Authorization"))
+    return status, text, {"Content-Type": "application/json"}
+
+
 def _make_handler(fake):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -469,7 +500,7 @@ def _make_handler(fake):
             elif parts.path == "/v2/logout":
                 self._redirect_or_error(*fake.logout(params))
             else:
-                self._send(404, "not found")
+                self._send(*_lookup(fake, self, parts.path, params))
 
         def _read_body(self):
             length = int(self.headers.get("Content-Length") or 0)
