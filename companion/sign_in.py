@@ -18,7 +18,7 @@ import re
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from companion import access, account_address, account_delete, account_password, step_up, auth, battery, co_managers, device_scope, flash, i18n, layout, login_page, oidc, prefs
+from companion import access, account_address, account_delete, account_password, step_up, auth, battery, co_managers, device_scope, flash, i18n, layout, login_page, oidc, page_policy, prefs
 from companion.console import pairing as console_pairing
 from companion.ui import shell as ui_shell
 from companion.pages import account_address_page, account_delete_page, account_page, account_password_page, co_managers_card, frame_name_page
@@ -440,13 +440,28 @@ class SignInMixin:
             principal.email or _NO_EMAIL, principal.role, self._own_names(principal))
         prefs.set_request_prefs(lang=self._lang_from_request())
         theme = self._resolved_ui_theme()
+        password = account_password.offered(self, principal)
+        address = account_address.offered(self, principal)
         body = account_page.render(
             identity, ui_theme=theme, frames=self._own_frame_summaries(principal),
             deletion=account_delete.offer(self, principal),
-            password=account_password.offered(self, principal),
-            address=account_address.offered(self, principal))
+            password=password, address=address)
         page = layout.page_shell(
             title=i18n.t(account_page.ACCOUNT_TITLE), active=layout.nav_slug(ACCOUNT_ROUTE),
             body=body, ui_theme=theme, health_alert=None, flash=self._account_flash_html(),
             scripts=(layout.ACCOUNT_BUILD_SCRIPT_SRC,))
-        return self.send_html(200, page)
+        return self.send_html(200, page, policy=self._account_policy(password or address))
+
+    def _account_policy(self, signs_in_again):
+        """The Account page's policy. The password and address sheets post a
+        form whose answer redirects to the identity provider, so form-action
+        names it when either sheet is offered."""
+        if not signs_in_again:
+            return page_policy.DEFAULT_PAGE_POLICY
+        try:
+            cfg = self._auth0_config()
+        except oidc.Auth0ConfigError:
+            cfg = None
+        if cfg is None:
+            return page_policy.DEFAULT_PAGE_POLICY
+        return page_policy.with_form_target(page_policy.DEFAULT_PAGE_POLICY, cfg.base_url)

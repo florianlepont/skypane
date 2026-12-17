@@ -226,3 +226,19 @@ def test_a_person_who_may_not_open_the_reset_page_gets_the_default_policy(rig, w
     answered, headers, _body = rig.get(who, RESET_PATH)
     assert answered == status
     _assert_default_policy(headers)
+
+
+def test_a_form_target_adds_only_that_origin_to_form_action():
+    from companion import page_policy
+    widened = page_policy.with_form_target(page_policy.DEFAULT_PAGE_POLICY, "https://login.example.test")
+    assert widened.content_security_policy == DEFAULT_CSP.replace(
+        "form-action 'self'", "form-action 'self' https://login.example.test")
+    assert widened.permissions_policy == DEFAULT_PERMISSIONS
+
+
+@pytest.mark.parametrize("origin", ["", None, "login.example.test", "javascript://x",
+                                    "https://a b", "https://x;script-src *", "https://"])
+def test_a_malformed_form_target_keeps_the_default_policy(origin):
+    from companion import page_policy
+    assert page_policy.with_form_target(
+        page_policy.DEFAULT_PAGE_POLICY, origin) == page_policy.DEFAULT_PAGE_POLICY
