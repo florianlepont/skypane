@@ -32,8 +32,9 @@ typedef enum {
     FP_PORTAL_WIFI,     /* GET /wifi: the network list of a first setup */
     FP_PORTAL_JOIN,     /* GET /join?s=<ssid>: the trial join's page */
     FP_PORTAL_STATUS,   /* GET /status: the trial join's state, JSON */
-    FP_PORTAL_FIN,      /* GET /fin: the wizard is over, the frame lets go */
+    FP_PORTAL_FIN,      /* GET /fin: OK on the joined page, the frame lets go */
     FP_PORTAL_PLANE,    /* GET /a320.webp */
+    FP_PORTAL_PANEL,    /* GET /panel.webp */
     FP_PORTAL_REDIRECT, /* anything else, the phones' probe paths included:
                          * 302 to the page, which is what makes a phone
                          * show it as a sign-in page */

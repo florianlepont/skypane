@@ -117,6 +117,7 @@ fp_portal_route_t fp_portal_route(const char *method, const char *uri)
         {"/done", FP_PORTAL_DONE},       {"/wifi", FP_PORTAL_WIFI},
         {"/join", FP_PORTAL_JOIN},       {"/status", FP_PORTAL_STATUS},
         {"/fin", FP_PORTAL_FIN},         {"/a320.webp", FP_PORTAL_PLANE},
+        {"/panel.webp", FP_PORTAL_PANEL},
     };
     for (size_t i = 0; i < sizeof PAGES / sizeof PAGES[0]; i++) {
         if (path_is(uri, PAGES[i].path)) {

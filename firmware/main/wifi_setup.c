@@ -37,6 +37,7 @@
 #include "setup_portal.h"
 #include "setup_prefs.h"
 #include "setup_screen.h"
+#include "validate.h"
 #include "wake_deadline.h"
 #include "wake_guard.h"
 #include "wifi.h"
@@ -56,12 +57,13 @@ static const char *TAG = "fp_setup";
 #define SAVED_LINGER_US (5 * 1000000LL)
 #define LOOP_TICK_MS    250
 /* First setup: the longest a trial join may take. Once joined, the frame
- * shares its home network with the phone for the online wizard, for at
- * most ONLINE_KEEP_S, or until the wizard sends the phone to /fin (the
- * page then gets FIN_LINGER_US to load), or until no phone has been on
- * the access point for ALONE_US. */
+ * keeps its access point for Le cadre est connecté to be read, at most
+ * JOINED_KEEP_S, until OK sent the phone to /fin (the page then gets
+ * FIN_LINGER_US to load), or until no phone has been on the access point
+ * for ALONE_US. The phone then goes on in its browser, on its own
+ * network, from the code the panel shows next. */
 #define TRIAL_MAX_US    (30 * 1000000LL)
-#define ONLINE_KEEP_S   1200u
+#define JOINED_KEEP_S   180u
 #define FIN_LINGER_US   (3 * 1000000LL)
 #define ALONE_US        (60 * 1000000LL)
 /* Open connections the setup page serves at once. The web server keeps
@@ -70,7 +72,7 @@ static const char *TAG = "fp_setup";
  * connections gets the oldest one recycled instead of a refused accept. */
 #define HTTP_MAX_OPEN   8
 #define HTTP_OWN_SOCKS  3
-#define DNS_SOCKS       2     /* the wildcard answer, and the relay's own */
+#define DNS_SOCKS       1
 
 _Static_assert(HTTP_MAX_OPEN + HTTP_OWN_SOCKS + DNS_SOCKS < CONFIG_LWIP_MAX_SOCKETS,
                "the setup page's sockets must fit the lwIP socket table");
@@ -85,11 +87,10 @@ typedef struct {
     char body[BODY_CAP];
     volatile bool saved;
     volatile int64_t saved_at_us;
-    /* First setup (wizard_portal.h): the pages, the trial join and the
-     * Continuer link. trial_pass holds the typed password from the save
-     * until the main task hands it to the driver, then is zeroed. */
+    /* First setup (wizard_portal.h): the pages and the trial join.
+     * trial_pass holds the typed password from the save until the main
+     * task hands it to the driver, then is zeroed. */
     bool wizard;
-    char continue_url[FP_WIZARD_URL_CAP];
     char trial_ssid[33];
     char trial_pass[65];
     volatile bool trial_pending;
@@ -98,15 +99,14 @@ typedef struct {
     int64_t joined_at_us;
     volatile bool fin;
     volatile int64_t fin_at_us;
-    esp_netif_t *ap_netif;
-    dns_server_handle_t dns;
-    bool sharing;
     int64_t alone_since_us;
 } session_t;
 
 /* The pictures of the first-setup pages, embedded by CMakeLists.txt. */
 extern const uint8_t portal_a320_start[] asm("_binary_portal_a320_webp_start");
 extern const uint8_t portal_a320_end[] asm("_binary_portal_a320_webp_end");
+extern const uint8_t portal_panel_start[] asm("_binary_portal_panel_webp_start");
+extern const uint8_t portal_panel_end[] asm("_binary_portal_panel_webp_end");
 
 static void wipe(void *p, size_t n)
 {
@@ -369,8 +369,7 @@ static esp_err_t wizard_join_page(httpd_req_t *req, session_t *ses,
     if (join == FP_WIZARD_JOIN_NONE) {
         return send_redirect(req, "/wifi");
     }
-    fp_wizard_page_join(b, req_lang(req), ses->trial_ssid, join,
-                        ses->continue_url);
+    fp_wizard_page_join(b, req_lang(req), ses->trial_ssid, join, true);
     return send_page(req, b);
 }
 
@@ -407,11 +406,13 @@ static esp_err_t wizard_get(httpd_req_t *req, session_t *ses)
         return send_status(req, ses);
     case FP_PORTAL_PLANE:
         return send_picture(req, portal_a320_start, portal_a320_end);
+    case FP_PORTAL_PANEL:
+        return send_picture(req, portal_panel_start, portal_panel_end);
     case FP_PORTAL_FIN:
         if (ses->join != FP_WIZARD_JOIN_JOINED) {
             return send_redirect(req, "/");
         }
-        fp_wizard_page_fin(&b, lang);
+        fp_wizard_page_join(&b, lang, ses->trial_ssid, ses->join, false);
         if (!ses->fin) {
             ses->fin_at_us = esp_timer_get_time();
             ses->fin = true;
@@ -645,39 +646,6 @@ static void begin_trial(session_t *ses)
     }
 }
 
-/* The frame has joined the home network: the phone on its access point
- * now reaches the Internet through it (address translation, and DNS
- * passed to the home network's server), so Continuer opens the online
- * wizard in the same window. The wake budget restarts for that time. */
-static void start_sharing(session_t *ses)
-{
-    esp_netif_dns_info_t dns = { 0 };
-    esp_netif_t *sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
-    esp_err_t err = sta ? esp_netif_get_dns_info(sta, ESP_NETIF_DNS_MAIN, &dns)
-                        : ESP_ERR_INVALID_STATE;
-    if (err == ESP_OK && dns.ip.u_addr.ip4.addr != 0) {
-        err = esp_netif_napt_enable(ses->ap_netif);
-    } else if (err == ESP_OK) {
-        err = ESP_ERR_NOT_FOUND;
-    }
-    if (err == ESP_OK) {
-        dns_server_set_upstream(ses->dns, dns.ip.u_addr.ip4.addr);
-        ses->sharing = true;
-    }
-    ses->alone_since_us = 0;
-    fp_wake_guard_rearm(FP_WAKE_SETUP_BUDGET_S(0u, ONLINE_KEEP_S));
-    ESP_LOGI(TAG, "setup sharing err=%s", esp_err_to_name(err));
-}
-
-static void stop_sharing(session_t *ses)
-{
-    if (ses->sharing) {
-        dns_server_set_upstream(ses->dns, 0);
-        esp_netif_napt_disable(ses->ap_netif);
-        ses->sharing = false;
-    }
-}
-
 /* True once no phone has been on the access point for ALONE_US. */
 static bool phone_gone(session_t *ses, int64_t now)
 {
@@ -703,7 +671,8 @@ static void follow_trial(session_t *ses)
         ses->joined_at_us = esp_timer_get_time();
         ses->join = FP_WIZARD_JOIN_JOINED;
         ESP_LOGI(TAG, "setup trial join ok");
-        start_sharing(ses);
+        ses->alone_since_us = 0;
+        fp_wake_guard_rearm(FP_WAKE_SETUP_BUDGET_S(0u, JOINED_KEEP_S));
     } else if (st == FP_WIFI_TRIAL_FAILED || late) {
         fp_wifi_trial_abandon();
         int reason = fp_wifi_last_reason();
@@ -714,13 +683,13 @@ static void follow_trial(session_t *ses)
     }
 }
 
-/* True when a joined first setup is over: the wizard sent the phone to
- * /fin and that page had time to load, ONLINE_KEEP_S passed since the
- * join, or the phone left. */
+/* True when a joined first setup is over: OK sent the phone to /fin and
+ * that page had time to load, JOINED_KEEP_S passed since the join, or
+ * the phone left. */
 static bool wizard_over(session_t *ses, int64_t now)
 {
     return (ses->fin && now - ses->fin_at_us >= FIN_LINGER_US) ||
-           now - ses->joined_at_us >= (int64_t)ONLINE_KEEP_S * 1000000LL ||
+           now - ses->joined_at_us >= (int64_t)JOINED_KEEP_S * 1000000LL ||
            phone_gone(ses, now);
 }
 
@@ -739,13 +708,11 @@ static fp_setup_result_t serve_wizard(session_t *ses, uint32_t window_s)
         } else if (ses->join == FP_WIZARD_JOIN_TRYING) {
             follow_trial(ses);
         } else if (ses->join == FP_WIZARD_JOIN_JOINED && wizard_over(ses, now)) {
-            stop_sharing(ses);
             return FP_SETUP_SAVED;
         }
         vTaskDelay(pdMS_TO_TICKS(LOOP_TICK_MS));
         fp_wake_feed();
     }
-    stop_sharing(ses);
     wipe(ses->trial_pass, sizeof(ses->trial_pass));
     if (ses->join == FP_WIZARD_JOIN_JOINED) {
         return FP_SETUP_SAVED;
@@ -770,8 +737,6 @@ static fp_setup_result_t run_ap(session_t *ses, const char *suffix,
             .item = { { .name = "*", .if_key = "WIFI_AP_DEF" } },
         };
         dns = start_dns_server(&dcfg);
-        ses->ap_netif = ap_netif;
-        ses->dns = dns;
         http = dns ? start_http(ses) : NULL;
         if (http) {
             fp_wake_feed();
@@ -794,20 +759,17 @@ static fp_setup_result_t run_ap(session_t *ses, const char *suffix,
 
 /* A first setup: the frame was prepared for the wizard (a claim token
  * and the companion origin in the secret partition) and has no network
- * yet. Writes the Continuer link into url. A frame that already has a
- * network keeps the plain setup pages, as for a change of Wi-Fi. */
-static bool first_setup(char *url, size_t cap)
+ * yet. A frame that already has a network keeps the plain setup pages,
+ * as for a change of Wi-Fi. */
+static bool first_setup(void)
 {
     char token[FP_NVS_CLAIM_LEN + 1] = "";
     char origin[FP_NVS_COMPANION_MAX + 1] = "";
     bool ok = fp_claim_load(token, sizeof(token)) == ESP_OK &&
+              fp_claim_token_valid(token) &&
               fp_companion_load(origin, sizeof(origin)) == ESP_OK &&
-              fp_wifi_needs_setup() &&
-              fp_wizard_continue_url(url, cap, origin, token);
+              fp_companion_origin_valid(origin) && fp_wifi_needs_setup();
     wipe(token, sizeof(token));
-    if (!ok) {
-        wipe(url, cap);
-    }
     ESP_LOGI(TAG, "setup pages=%s", ok ? "first" : "plain");
     return ok;
 }
@@ -821,15 +783,13 @@ fp_setup_result_t fp_wifi_setup_run(uint32_t window_s)
     char pass[9] = "";
     fp_setup_result_t res = FP_SETUP_NOT_SHOWN;
     /* Known before the screen is drawn: a first setup is titled for it. */
-    char url[FP_WIZARD_URL_CAP] = "";
-    bool first = first_setup(url, sizeof(url));
+    bool first = first_setup();
     if (make_secrets(suffix, pass) && draw_screen(suffix, pass, first)) {
         session_t *ses = heap_caps_calloc(1, sizeof(*ses),
                                           MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
         res = FP_SETUP_FAILED;
         if (ses) {
             ses->wizard = first;
-            memcpy(ses->continue_url, url, sizeof(url));
             res = run_ap(ses, suffix, pass, window_s);
             wipe(ses, sizeof(*ses));
             heap_caps_free(ses);
@@ -839,7 +799,6 @@ fp_setup_result_t fp_wifi_setup_run(uint32_t window_s)
         }
     }
     wipe(pass, sizeof(pass));
-    wipe(url, sizeof(url));
     ESP_LOGI(TAG, "setup end result=%s", fp_setup_result_token(res));
     return res;
 }
