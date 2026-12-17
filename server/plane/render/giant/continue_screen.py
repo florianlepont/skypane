@@ -5,7 +5,7 @@ both under the getting-started step bar (`step_bar`).
 - Scan (`build_scan`): from the frame's first check-in on its new network
   until someone signs in from it, a large QR code to the wizard, the giant
   title SCANNEZ CE NOUVEAU CODE and, under it, the same address written
-  out for a phone that does not read the code (step 4 of 8).
+  out for a phone that does not read the code (step 4 of 9).
 - Continue (`build_continue`): from then until the owner reaches the last
   page, a phone glyph and the giant title POURSUIVEZ SUR VOTRE TÉLÉPHONE at
   the owner's current step, and a small QR code with "Page fermée ?

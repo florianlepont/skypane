@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The getting-started step bar the frame's wizard screens share: eight
+"""The getting-started step bar the frame's wizard screens share: nine
 segments across the top, the done ones in ink and the rest grey (a
 white-and-black checker on the black field), and
-"ÉTAPE n SUR 8" under it, centred on a portrait panel and flush left on a
+"ÉTAPE n SUR 9" under it, centred on a portrait panel and flush left on a
 landscape one. The same bar heads the phone's wizard pages."""
 from typing import Dict, NamedTuple, Optional, Tuple
 
@@ -13,7 +13,7 @@ from server.plane.render.giant import fonts
 
 Size = Tuple[int, int]
 
-STEP_COUNT = 8
+STEP_COUNT = 9
 LABELS: Dict[str, str] = {"fr": "ÉTAPE %d SUR %d", "en": "STEP %d OF %d"}
 
 

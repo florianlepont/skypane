@@ -35,7 +35,7 @@ def wizard_frame(root, principal):
     return None
 
 
-def _names(root, user_id):
+def names(root, user_id):
     conn = fleet_db.connect_readonly(root)
     try:
         return fleet_db.get_user_names(conn, user_id) or ("", "")
@@ -46,7 +46,7 @@ def _names(root, user_id):
 def state_for(root, principal, device):
     """The steps' state for `device` and its owner `principal`."""
     return steps.State(
-        _names(root, principal.user_id), wizard_state.chosen(device.state_dir),
+        names(root, principal.user_id), wizard_state.chosen(device.state_dir),
         wizard_state.first_image_shown(device.state_dir))
 
 
@@ -110,7 +110,7 @@ def handle_name_get(h, m):
     if device is None:
         return h.redirect(steps.START_ROUTE)
     try:
-        first, last = _names(h.args.state_dir, principal.user_id)
+        first, last = names(h.args.state_dir, principal.user_id)
     except STORE_ERRORS:
         first, last = "", ""
     return _name_page(h, 200, first, last)

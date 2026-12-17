@@ -150,6 +150,8 @@ _WIZARD_ROUTES = {
     ("GET", routes.Exact("/start/address")),
     ("GET", routes.Exact("/start/name")),
     ("POST", routes.Exact("/start/name")),
+    ("GET", routes.Exact("/start/frame-name")),
+    ("POST", routes.Exact("/start/frame-name")),
     ("GET", routes.Exact("/start/style")),
     ("POST", routes.Exact("/start/style")),
     ("GET", routes.Exact("/start/colour")),

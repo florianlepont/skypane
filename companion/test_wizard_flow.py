@@ -11,7 +11,7 @@ import urllib.parse
 import pytest
 
 from companion import welcome_email
-from companion.pages import wizard_name_page, wizard_place_page, wizard_shell
+from companion.pages import wizard_frame_name_page, wizard_name_page, wizard_shell
 from companion.test_welcome_helpers import (
     INVITED, OTHER, english_and_fresh_throttles, owned_by, seed_rig, sign_in_and_claim,
     welcome_cookie)
@@ -75,7 +75,7 @@ def test_the_welcome_claim_opens_the_wizard_on_the_name_step(rig):
     status, _h, body = _get(rig, wizard_name_page.NAME_ROUTE, session)
     page = parse_html(body.decode("utf-8"))
     assert status == 200 and page.select_one("h1").text() == "Your name"
-    assert page.select_one(".wizard-step-no").text() == "Step 5 of 8"
+    assert page.select_one(".wizard-step-no").text() == "Step 5 of 9"
     assert len(page.select(".wizard-steps span.is-done")) == 5
     assert page.select_one("a.wizard-back").attrs["href"] == steps.EMAIL_ROUTE
     assert not page.select("nav")
@@ -94,10 +94,10 @@ def test_back_shows_the_email_page_signed_in_with_the_address_read_only(rig):
 def test_the_name_step_saves_the_names_and_the_wizard_moves_on(rig):
     session, device = _claimed(rig)
     status, headers, _b = _post_name(rig, session, " Camille ", "Martin")
-    assert status == 303 and headers["Location"] == wizard_place_page.PLACE_ROUTE
+    assert status == 303 and headers["Location"] == wizard_frame_name_page.FRAME_NAME_ROUTE
     assert _names(rig) == ("Camille", "Martin")
     status, headers, _b = _get(rig, steps.START_ROUTE, session)
-    assert status == 303 and headers["Location"] == wizard_place_page.PLACE_ROUTE
+    assert status == 303 and headers["Location"] == wizard_frame_name_page.FRAME_NAME_ROUTE
     assert wizard_state.is_open(_state_dir(rig, device))
     actions = [row[0] for row in rig.rows("SELECT action FROM audit_log")]
     assert "user.names" in actions
@@ -143,7 +143,7 @@ def test_names_already_on_the_account_skip_the_name_step(rig):
         conn.close()
     session, device = _claimed(rig)
     status, headers, _b = _get(rig, steps.START_ROUTE, session)
-    assert status == 303 and headers["Location"] == wizard_place_page.PLACE_ROUTE
+    assert status == 303 and headers["Location"] == wizard_frame_name_page.FRAME_NAME_ROUTE
     assert wizard_state.is_open(_state_dir(rig, device))
 
 
@@ -191,7 +191,7 @@ def test_the_name_page_speaks_french(rig):
     page = parse_html(body.decode("utf-8"))
     assert page.select_one("h1").text() == "Votre nom"
     assert page.select_one("a.wizard-back").text().strip() == "Retour"
-    assert page.select_one(".wizard-step-no").text() == "Étape 5 sur 8"
+    assert page.select_one(".wizard-step-no").text() == "Étape 5 sur 9"
 
 
 def test_opening_a_step_page_records_its_number_for_the_frame_screen(rig):
@@ -200,7 +200,7 @@ def test_opening_a_step_page_records_its_number_for_the_frame_screen(rig):
     assert wizard_state.step(directory) is None
     _get(rig, wizard_name_page.NAME_ROUTE, session)
     assert wizard_state.step(directory) == 5
-    assert steps.for_path("/start/place/near").number == 6
+    assert steps.for_path("/start/place/near").number == 7
     assert steps.for_path("/start") is None and steps.for_path("/startx") is None
 
 

@@ -3,7 +3,8 @@
 """French strings for the getting-started wizard's pages. The source-side
 Messages are declared in companion/pages/wizard_shell.py and
 companion/pages/welcome_email_page.py and
-companion/pages/wizard_name_page.py, companion/pages/wizard_look_page.py,
+companion/pages/wizard_name_page.py, companion/pages/wizard_frame_name_page.py,
+companion/pages/wizard_look_page.py,
 companion/pages/wizard_place_page.py and companion/pages/wizard_ready_page.py."""
 
 MESSAGES = {
@@ -17,6 +18,13 @@ MESSAGES = {
     "wizard.name_missing": "Saisissez votre prénom et votre nom.",
     "wizard.name_invalid": "60 caractères au plus dans chaque champ.",
     "wizard.name_unavailable": "Ça n’a pas marché. Réessayez dans un instant.",
+    "wizard.frame_name_title": "Le nom du cadre",
+    "wizard.frame_name_subtitle": "Modifiable ensuite dans les réglages.",
+    "wizard.frame_name_label": "Nom",
+    "wizard.frame_name_continue": "Continuer",
+    "wizard.frame_name_default": "Cadre de %s",
+    "wizard.frame_name_invalid": "Saisissez un nom de 1 à 40 caractères.",
+    "wizard.frame_name_unavailable": "Ça n’a pas marché. Réessayez dans un instant.",
     "wizard.email_title": "Votre adresse mail",
     "wizard.email_subtitle": "Celle de votre invitation SkyPane.",
     "wizard.email_label": "Adresse mail",

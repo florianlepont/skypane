@@ -23,7 +23,7 @@
 #include "setup_portal.h"
 
 /* Parts of the wizard's step bar; the frame's pages are its first three. */
-#define FP_WIZARD_STEPS 8
+#define FP_WIZARD_STEPS 9
 
 typedef enum {
     FP_WIZARD_JOIN_NONE = 0,  /* no network chosen yet */

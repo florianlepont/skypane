@@ -84,6 +84,8 @@ ROUTE_POLICY = {
     ("GET", "/start/address"): SIGNED_IN,
     ("GET", "/start/name"): SIGNED_IN,
     ("POST", "/start/name"): SIGNED_IN,
+    ("GET", "/start/frame-name"): SIGNED_IN,
+    ("POST", "/start/frame-name"): SIGNED_IN,
     ("GET", "/start/style"): SIGNED_IN,
     ("POST", "/start/style"): SIGNED_IN,
     ("GET", "/start/colour"): SIGNED_IN,

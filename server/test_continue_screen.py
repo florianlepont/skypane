@@ -45,9 +45,9 @@ def test_the_scan_screen_is_deterministic_and_draws_its_code_and_link(size):
 @pytest.mark.parametrize("size", SIZES)
 def test_the_step_bar_follows_the_step_and_is_clamped(size):
     shots = {step: continue_screen.build_continue(size, None, step=step, flat=True).tobytes()
-             for step in (0, 1, 5, 8, 9)}
-    assert shots[0] == shots[1] and shots[9] == shots[8]
-    assert len({shots[1], shots[5], shots[8]}) == 3
+             for step in (0, 1, 5, 9, 10)}
+    assert shots[0] == shots[1] and shots[10] == shots[9]
+    assert len({shots[1], shots[5], shots[9]}) == 3
 
 
 def test_the_language_changes_the_title_and_an_unknown_one_falls_back_to_french():

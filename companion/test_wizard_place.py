@@ -46,8 +46,10 @@ def _claimed(rig):
         rig, INVITED, "auth0|camille", welcome_cookie(rig.server))
     assert status == 303 and headers["Location"] == steps.START_ROUTE
     (device,) = owned_by(rig, INVITED)
-    return session, device[0], os.path.join(
-        rig.state_dir, device_dirs.DEVICES_DIRNAME, device[0])
+    directory = os.path.join(rig.state_dir, device_dirs.DEVICES_DIRNAME, device[0])
+    # The frame name step has its own tests (test_wizard_frame_name.py).
+    wizard_state.mark_chosen(directory, "frame_name")
+    return session, device[0], directory
 
 
 def _get(rig, path, session):
@@ -84,8 +86,8 @@ def test_the_step_opens_on_the_choice_around_me_first(rig):
     assert status == 303 and headers["Location"] == place_page.PLACE_ROUTE
     status, _h, page = _get(rig, place_page.PLACE_ROUTE, session)
     assert status == 200 and page.select_one("h1").text() == "Which planes?"
-    assert page.select_one(".wizard-step-no").text() == "Step 6 of 8"
-    assert page.select_one("a.wizard-back").attrs["href"] == "/start/name"
+    assert page.select_one(".wizard-step-no").text() == "Step 7 of 9"
+    assert page.select_one("a.wizard-back").attrs["href"] == "/start/frame-name"
     cards = page.select("a.wizard-choice")
     assert [c.attrs["href"] for c in cards] == [place_page.NEAR_ROUTE, place_page.AIRPORT_ROUTE]
     assert cards[0].select_one("b").text() == "The ones around me"

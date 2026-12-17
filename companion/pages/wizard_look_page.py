@@ -14,8 +14,8 @@ from companion.pages import wizard_shell
 
 STYLE_ROUTE = "/start/style"
 COLOUR_ROUTE = "/start/colour"
-STYLE_STEP = 7
-COLOUR_STEP = 8
+STYLE_STEP = 8
+COLOUR_STEP = 9
 LAYOUT_FIELD = "layout"
 COLOUR_FIELD = "theme"
 

@@ -13,8 +13,8 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 from companion.pages import (
-    welcome_email_page, wizard_look_page, wizard_name_page, wizard_place_page,
-    wizard_ready_page)
+    welcome_email_page, wizard_frame_name_page, wizard_look_page, wizard_name_page,
+    wizard_place_page, wizard_ready_page)
 
 START_ROUTE = "/start"
 EMAIL_ROUTE = START_ROUTE + "/address"
@@ -32,7 +32,7 @@ class State(NamedTuple):
 class Step(NamedTuple):
     key: str
     route: str
-    number: int  # its part of the 8-part step bar
+    number: int  # its part of the 9-part step bar
     done: Callable[[State], bool]
 
 
@@ -46,6 +46,8 @@ STEPS: tuple[Step, ...] = (
     # claimed through the email page.
     Step("email", EMAIL_ROUTE, welcome_email_page.STEP, lambda state: True),
     Step("name", wizard_name_page.NAME_ROUTE, wizard_name_page.STEP, _named),
+    Step("frame_name", wizard_frame_name_page.FRAME_NAME_ROUTE, wizard_frame_name_page.STEP,
+         lambda state: "frame_name" in state.chosen),
     Step("place", wizard_place_page.PLACE_ROUTE, wizard_place_page.STEP,
          lambda state: "place" in state.chosen),
     Step("style", wizard_look_page.STYLE_ROUTE, wizard_look_page.STYLE_STEP,

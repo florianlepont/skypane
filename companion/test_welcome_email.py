@@ -43,7 +43,7 @@ def test_the_valid_link_opens_the_email_page_at_step_four(rig):
     assert status == 200 and headers["Referrer-Policy"] == "same-origin"
     page = parse_html(body.decode("utf-8"))
     assert page.select_one("h1").text() == "Your email"
-    assert page.select_one(".wizard-step-no").text() == "Step 4 of 8"
+    assert page.select_one(".wizard-step-no").text() == "Step 4 of 9"
     assert len(page.select(".wizard-steps span.is-done")) == 4
     form = page.select_one("form")
     assert form.attrs["action"] == "/welcome/address" and form.attrs["method"] == "post"
@@ -220,7 +220,7 @@ def test_the_email_page_speaks_french(rig):
     _s, _h, body = http_request(rig.server.url("/welcome/address"), cookie=cookie)
     page = parse_html(body.decode("utf-8"))
     assert page.select_one("h1").text() == "Votre adresse mail"
-    assert page.select_one(".wizard-step-no").text() == "Étape 4 sur 8"
+    assert page.select_one(".wizard-step-no").text() == "Étape 4 sur 9"
     _s, _h, body = _post_email(rig.server, cookie, "nobody@example.test")
     assert "Cette adresse n’a pas d’invitation" in body.decode("utf-8")
 

@@ -118,7 +118,7 @@ static void tail(fp_portal_buf_t *b, const char *script)
 
 /* The step bar, then the row under it: Back (none when back_path is
  * NULL) to the fixed back_path followed by back_ssid percent-encoded,
- * then "Étape N sur 8". */
+ * then "Étape N sur 9". */
 static void step_bar(fp_portal_buf_t *b, fp_portal_lang_t lang, int step,
                      const char *back_path, const char *back_ssid)
 {
