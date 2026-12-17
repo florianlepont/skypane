@@ -2111,3 +2111,24 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
   }
 }
+
+/* Under a coarse pointer the Feedback filter chip and the pager links keep a 44px hit area
+ * without changing how they are drawn. The message's header actions are their own stack, so the
+ * menu button's target (drawn under it) stays above the page. */
+@media screen and (min-width: 960px) and (any-pointer: coarse), screen and (min-width: 960px) and (pointer: coarse) {
+  .dashboard-shell--console .retours-head__actions {
+    isolation: isolate;
+  }
+
+  .dashboard-shell--console .retours-filter__chip,
+  .dashboard-shell--console .retours-pager .text-link {
+    position: relative;
+  }
+
+  .dashboard-shell--console .retours-filter__chip::after,
+  .dashboard-shell--console .retours-pager .text-link::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
+  }
+}

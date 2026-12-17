@@ -262,8 +262,11 @@ def test_done_unread_and_reopen(rig, lang):
     assert status == 303 and rig.status_of(feedback_id) == feedback.READ
     doc, _ = rig.page("/console/feedback/%d" % feedback_id, lang=lang)
     assert doc.select_one(".retours-done button").text().strip() == words["done_button"]
-    status, _h, _b = rig.post("/console/feedback/%d/unread" % feedback_id)
+    status, headers, _b = rig.post("/console/feedback/%d/unread" % feedback_id)
     assert status == 303 and rig.status_of(feedback_id) == feedback.UNREAD
+    assert headers["Location"] == "/console/feedback"
+    doc, _ = rig.page("/console/feedback", lang=lang)
+    assert _caption(_rows(doc)[0]).startswith(words["unread"])
 
 
 def test_a_state_change_needs_the_token(rig):

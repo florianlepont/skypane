@@ -155,9 +155,10 @@ def handle_detail(h, m):
         FEEDBACK_ROUTE, page.TITLE, lambda: page.render_detail(view), omit_title=True)
 
 
-def _change(h, m, move, flash_key=None):
+def _change(h, m, move, flash_key=None, to_list=False):
     """Apply `move` (a `feedback` status move) to the message in the path and
-    go back to it; an unknown id is the Console 404."""
+    go back to it, or to the list with `to_list`; an unknown id is the
+    Console 404."""
     feedback_id = _feedback_id(m.captured)
     if feedback_id is None:
         return h.send_html(404, h._not_found_page())
@@ -172,7 +173,8 @@ def _change(h, m, move, flash_key=None):
     if not found:
         return h.send_html(404, h._not_found_page())
     cookie = console_flash.queue_flash(flash_key) if flash_key else None
-    return h.redirect(page.detail_path(feedback_id), set_cookie=cookie)
+    target = FEEDBACK_ROUTE if to_list else page.detail_path(feedback_id)
+    return h.redirect(target, set_cookie=cookie)
 
 
 def handle_done(h, m):
@@ -180,7 +182,8 @@ def handle_done(h, m):
 
 
 def handle_unread(h, m):
-    return _change(h, m, feedback.mark_unread)
+    # Back to the list: opening the message again would mark it Read at once.
+    return _change(h, m, feedback.mark_unread, to_list=True)
 
 
 def handle_reopen(h, m):

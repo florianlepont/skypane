@@ -38,9 +38,9 @@ def test_console_bar_fills_the_bar_with_five_cells_at_360(
         assert page.locator(".section-subnav").count() == 0
         page.locator(".tab-bar__more > summary").click()
         sheet = page.locator(".tab-bar__more-panel a")
-        # Account, the audit log, the release policy and the switch back to the
-        # personal space.
-        assert sheet.count() == 4
+        # Account, Feedback, the audit log, the release policy and the switch back
+        # to the personal space.
+        assert sheet.count() == 5
         for index in range(sheet.count()):
             assert sheet.nth(index).bounding_box()["height"] >= MIN_TAP_PX
     finally:
@@ -123,7 +123,8 @@ _SIDEBAR_LINKS = (
     " return {text: c.textContent.trim(), h: e.getBoundingClientRect().height}; })")
 
 CONSOLE_SIDEBAR_LABELS = [
-    "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "My frames", "Account"]
+    "Fleet", "Users", "Feedback", "Editor", "Activity", "Release policy", "System", "My frames",
+    "Account"]
 PERSONAL_SIDEBAR_LABELS = [
     "Home", "Flights", "Airlines", "Style",
     "Location", "Console", "Account"]
