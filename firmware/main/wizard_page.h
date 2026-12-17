@@ -26,12 +26,11 @@
     ".hero .hint{margin-top:-14px}" \
     ".mini{width:210px;height:270px;border-radius:14px;background:#1F2430;padding:14px;" \
     "box-shadow:0 18px 40px rgba(31,36,48,.22)}" \
-    ".thumb{width:150px;height:200px;border-radius:12px;background:#1F2430;padding:9px;" \
+    ".thumb{width:210px;height:280px;border-radius:14px;background:#1F2430;padding:12px;" \
     "box-shadow:0 18px 40px rgba(31,36,48,.22)}" \
     ".thumb img{width:100%;height:100%;border-radius:4px;display:block}" \
     ".hero .scan{margin:0;font-size:17px}" \
-    ".hero+a.btn{margin-top:22px}" \
-    ".hero.tight{gap:16px;padding-top:0}.hero.tight .hint{margin-top:-10px}" \
+    ".hero+a.btn{margin-top:28px}" \
     ".scr{position:relative;height:100%;border-radius:4px;background:#fff;overflow:hidden;" \
     "color:#1F2430;text-align:left}" \
     ".scr .k{position:absolute;left:12px;top:12px;font-size:9px;font-weight:700;" \
