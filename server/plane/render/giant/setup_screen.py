@@ -26,7 +26,6 @@ from typing import Dict, Optional, Tuple
 from PIL import Image, ImageDraw, ImageFont
 
 from server import panel_format as pf
-from server.plane import dither
 from server.plane.render import style
 from server.plane.render.giant import fonts, status, step_bar
 
@@ -102,7 +101,7 @@ LANG_PARTS = ("fallback", "lines", "band", "retry", "hint", "first")
 SHARED_PARTS = ("icon", "title", "back", "back_ink", "keys", "mark", "head", "steps_ink")
 # The colour each part is stamped in; White when not listed.
 PART_INK: Dict[str, int] = {
-    "back_ink": pf.IDX_BLACK, "keys": pf.IDX_RED, "steps_ink": pf.IDX_BLACK}
+    "back_ink": pf.IDX_BLACK, "keys": pf.IDX_RED}
 
 ASSET_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "setup")
@@ -420,10 +419,8 @@ def _stamp_part(canvas: Image.Image, size: Size, part: str, lang: str,
 def _field(size: Size, flat: bool, failed: bool = False) -> Image.Image:
     if failed:
         return pf.new_canvas(pf.IDX_RED, size)
-    if flat:
-        return pf.new_canvas(style.DIMMED_FIELD_IDX, size)
-    field: Image.Image = dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
-    return field
+    # Plain black, flat or not: the setup screens read best white on black.
+    return pf.new_canvas(style.DIMMED_FIELD_IDX, size)
 
 
 def compose_fixed(canvas: Image.Image, size: Size, lang: str, failed: bool,

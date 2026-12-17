@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0 */
 /* The Wi-Fi setup screen, drawn entirely on the device: the frame shows it
  * exactly when it has no network to fetch anything with. The fixed parts
- * are committed ink masks (setup_masks.h) stamped on the shared dithered
+ * are committed ink masks (setup_masks.h) stamped on the plain black
  * field (hold_screen.h);
  * the parts that change each session are drawn on top: the join QR code
  * (WIFI:T:WPA;S:<ssid>;P:<passphrase>;;) and, as the fallback for a phone

@@ -9,7 +9,7 @@
 
 #include <stdint.h>
 
-#define FP_WELCOME_RING_MASK_X 600
+#define FP_WELCOME_RING_MASK_X 623
 #define FP_WELCOME_RING_MASK_Y 243
 #define FP_WELCOME_RING_MASK_W 39
 #define FP_WELCOME_RING_MASK_H 38

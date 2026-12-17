@@ -1,11 +1,11 @@
 /* SPDX-FileCopyrightText: 2026 Florian Lepont
  * SPDX-License-Identifier: Apache-2.0 */
 /* Host-side unit test for the Wi-Fi setup screen (setup_screen.c): input
- * validation, the join payload, and a render that leaves the dithered field
- * of the plain hold screen untouched outside the run-time parts. The
+ * validation, the join payload, and a render that leaves the plain black
+ * field untouched outside the run-time parts. The
  * byte-for-byte agreement of those parts with the server's renderer is
  * server/test_setup_screen_agreement.py, which runs this binary with
- * --dump <dir>: field.bin (the bare dithered field) and one render per
+ * --dump <dir>: field.bin (the bare black field) and one render per
  * language and variant, full panel, plus a French refused screen fitted
  * into the type's default window.
  *
@@ -118,12 +118,12 @@ static fp_setup_screen_t full(fp_setup_lang_t lang, bool failed)
     return screen;
 }
 
-/* The dithered field alone: the hold screen with an empty mask. */
+/* The black field alone: the solid hold screen with an empty mask. */
 static void render_field(uint8_t *buf)
 {
     static const uint8_t none[1] = {0};
     static const fp_hold_mask_t empty = {0, 0, 0, 0, 1, none};
-    fp_hold_screen_render(buf, &empty, NULL);
+    fp_hold_screen_render_solid(buf, &empty, FP_HOLD_FIELD_BLACK, NULL);
 }
 
 static void render_cases(uint8_t *field, uint8_t *setup)

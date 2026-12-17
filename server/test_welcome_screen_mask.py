@@ -29,7 +29,7 @@ TEST_C = os.path.join(REPO_ROOT, "firmware", "tests", "test_welcome_screen.c")
 
 PANELS = {"1200x1600": (1200, 1600), "800x480": (800, 480)}
 # Panel nibble of each part's ink, stamped in welcome_screen.STAMP_ORDER.
-PART_NIBBLES = {"back_ink": 0x0, "switch": 0x2, "ring": 0x3}
+PART_NIBBLES = {"back_ink": 0x0, "frame_ink": 0x0, "switch": 0x2, "ring": 0x3}
 
 
 def _load_gen():
@@ -51,7 +51,7 @@ def test_welcome_headers_match_generator_output(panel):
 
 
 @pytest.mark.parametrize("panel", sorted(PANELS))
-def test_the_firmware_moves_the_back_where_the_server_does(panel):
+def test_the_firmware_moves_and_frames_the_back_where_the_server_does(panel):
     size = PANELS[panel]
     with open(os.path.join(FW_MAIN, "welcome_screen.c"), encoding="utf-8") as f:
         source = f.read()
@@ -59,6 +59,10 @@ def test_the_firmware_moves_the_back_where_the_server_does(panel):
     block = source.split("#else")[0 if panel == "800x480" else 1]
     assert ("#define WELCOME_BACK_DX %s" % (dx if dx >= 0 else "(%d)" % dx)) in block
     assert "#define WELCOME_BACK_DY %d" % dy in block
+    (x0, y0, x1, y1), (mat, edge, frame) = welcome_screen.frame_spec(size)
+    for name, value in (("BODY_X0", x0), ("BODY_Y0", y0), ("BODY_X1", x1), ("BODY_Y1", y1),
+                        ("MAT", mat), ("EDGE", edge), ("FRAME", frame)):
+        assert "#define WELCOME_%s %d\n" % (name, value) in block, name
 
 
 @pytest.mark.parametrize("panel", sorted(PANELS))

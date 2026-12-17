@@ -49,6 +49,7 @@ void fp_hold_screen_render(uint8_t *buf, const fp_hold_mask_t *mask, fp_hold_scr
 /* Red, in the packed format above: the field of the screens that ask the
  * owner to act (server/plane/render/giant/status.py RED_KINDS). */
 #define FP_HOLD_FIELD_RED 0x3
+#define FP_HOLD_FIELD_BLACK 0x0
 
 /* Renders `mask` in White (0x1) onto a solid field of `field_nibble`, in the
  * same packed format and with the same guarantees as

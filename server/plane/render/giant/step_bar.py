@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The getting-started step bar the frame's wizard screens share: eight
-segments across the top, the done ones in ink and the rest black, and
+segments across the top, the done ones in ink and the rest grey (a
+white-and-black checker on the black field), and
 "ÉTAPE n SUR 8" under it, centred on a portrait panel and flush left on a
 landscape one. The same bar heads the phone's wizard pages."""
 from typing import Dict, NamedTuple, Optional, Tuple
@@ -57,14 +58,16 @@ def draw_done(draw: ImageDraw.ImageDraw, size: Size, step: int, lang: str, ink: 
 
 
 def draw_todo(draw: ImageDraw.ImageDraw, size: Size, step: int, ink: int) -> None:
-    """The segments after `step`, in `ink` (black on the screens)."""
-    for i, box in _segments(geometry(size)):
+    """The segments after `step` as grey on the black field: `ink` on every
+    other pixel, in a checker, so the panel's two inks read as a mid tone."""
+    for i, (x0, y0, x1, y1) in _segments(geometry(size)):
         if i >= step:
-            draw.rectangle(box, fill=ink)
+            for y in range(y0, y1 + 1):
+                draw.point([(x, y) for x in range(x0 + (x0 + y) % 2, x1 + 1, 2)], fill=ink)
 
 
 def draw(draw_: ImageDraw.ImageDraw, size: Size, step: int, lang: str, ink: int,
-         todo_ink: Optional[int] = pf.IDX_BLACK) -> None:
+         todo_ink: Optional[int] = pf.IDX_WHITE) -> None:
     """The whole bar and its label."""
     draw_done(draw_, size, step, lang, ink)
     if todo_ink is not None:
