@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The getting-started step bar the frame's wizard screens share: eight
+"""The getting-started step bar the frame's wizard screens share: nine
 segments across the top, the done ones in ink and the rest grey (a
 white-and-black checker on the black field), and
 "ÉTAPE n SUR 9" under it, centred on a portrait panel and flush left on a
