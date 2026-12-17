@@ -173,6 +173,7 @@ def _setup_screen(part, lang):
         "regen_suffix": " --screen %s" % (key,),
         "default_preview_path": os.path.join(
             tempfile.gettempdir(), "skypane-%s-preview.png" % (key,)),
+        "solid_field": pf.IDX_BLACK,
     }
 
 
@@ -200,6 +201,7 @@ def _welcome_screen(part):
         "regen_suffix": " --screen %s" % (key,),
         "default_preview_path": os.path.join(
             tempfile.gettempdir(), "skypane-%s-preview.png" % (key,)),
+        "solid_field": pf.IDX_BLACK,
     }
 
 

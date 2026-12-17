@@ -65,7 +65,7 @@ static void stamp_back(uint8_t *buf, fp_setup_part_t part, uint8_t nibble)
 void fp_welcome_screen_render(uint8_t *buf, const fp_setup_window_t *window,
                               fp_hold_screen_tick_fn tick)
 {
-    fp_hold_screen_render(buf, &k_icon, tick);
+    fp_hold_screen_render_solid(buf, &k_icon, FP_HOLD_FIELD_BLACK, tick);
     fp_setup_mask_stamp(buf, &k_title, 0);
     fp_setup_mask_stamp(buf, &k_line, 0);
     stamp_back(buf, FP_SETUP_PART_BACK, 0x1u);

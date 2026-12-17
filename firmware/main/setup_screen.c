@@ -214,14 +214,11 @@ static void draw_fixed(uint8_t *buf, fp_setup_lang_t lang, bool failed,
                        bool first, fp_hold_screen_tick_fn tick)
 {
     /* A refused password asks the owner to act: white ink on solid red,
-     * titled REFUSÉ; otherwise the dithered dark field titled WI-FI, or,
+     * titled REFUSÉ; otherwise the plain black field titled WI-FI, or,
      * on a first setup, the getting-started step bar and CONNEXION WI-FI. */
     const fp_hold_mask_t *mark = fp_setup_mask(FP_SETUP_PART_MARK, lang);
-    if (failed) {
-        fp_hold_screen_render_solid(buf, mark, FP_HOLD_FIELD_RED, tick);
-    } else {
-        fp_hold_screen_render(buf, mark, tick);
-    }
+    fp_hold_screen_render_solid(buf, mark, failed ? FP_HOLD_FIELD_RED : FP_HOLD_FIELD_BLACK,
+                                tick);
     fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_FALLBACK, lang), 0);
     if (failed) {
         fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_BAND, lang), 0);
@@ -230,7 +227,8 @@ static void draw_fixed(uint8_t *buf, fp_setup_lang_t lang, bool failed,
     }
     if (first) {
         fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_FIRST, lang), 0);
-        fp_setup_mask_stamp_ink(buf, fp_setup_mask(FP_SETUP_PART_STEPS_INK, lang), 0, 0x0);
+        /* The steps still to come: a white checker, grey on the black field. */
+        fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_STEPS_INK, lang), 0);
     } else {
         fp_setup_mask_stamp(buf, fp_setup_mask(FP_SETUP_PART_HEAD, lang), 0);
     }

@@ -4,7 +4,7 @@ itself at the end of its preparation, before it is switched off and given.
 
 The frame has no network yet, so like the Wi-Fi setup screen
 (`setup_screen.py`) the firmware stamps ink masks cut from flat canvases
-(`part_canvas`) onto its own dithered field. The composition of the status
+(`part_canvas`) onto its own plain black field. The composition of the status
 screens: a plane mark, the giant title BIENVENUE, the frame's back seen
 straight on with its power switch in yellow inside a red ring, and one line
 asking to flip that switch. No QR code: switching the frame on opens its
@@ -20,7 +20,6 @@ from typing import Dict, Tuple
 from PIL import Image, ImageDraw
 
 from server import panel_format as pf
-from server.plane import dither
 from server.plane.render import style
 from server.plane.render.giant import fonts, setup_screen, status
 
@@ -182,13 +181,10 @@ def _ink(part: str) -> int:
 
 def build_welcome(size: Size, *, flat: bool = False) -> Image.Image:
     """"P"-mode welcome screen of `size`, every part stamped on the field in
-    `STAMP_ORDER` as the firmware stamps its masks. `flat` gives the
-    undithered field."""
+    `STAMP_ORDER` as the firmware stamps its masks. The field is plain black,
+    so `flat` changes nothing."""
     size = (int(size[0]), int(size[1]))
-    if flat:
-        canvas = pf.new_canvas(style.DIMMED_FIELD_IDX, size)
-    else:
-        canvas = dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
+    canvas = pf.new_canvas(style.DIMMED_FIELD_IDX, size)  # plain black, flat or not
     lut = [0] * 256
     lut[style.DIMMED_INK] = 255
     for part in STAMP_ORDER:

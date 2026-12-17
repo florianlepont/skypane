@@ -5,7 +5,7 @@
  * window has its own passphrase), so this one only shows the Wi-Fi mark
  * and says to hold A, B or C (setup_key.h), in the frame's companion
  * language, fitted into its visible window. Fixed text, committed ink
- * masks (setup_masks.h) stamped on the shared dithered field
+ * masks (setup_masks.h) stamped on the plain black field
  * (hold_screen.h), the same screen as the server's
  * server/plane/render/giant/setup_screen.py build_setup_hint(). Pure C11. */
 #pragma once

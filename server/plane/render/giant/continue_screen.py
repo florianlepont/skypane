@@ -20,7 +20,6 @@ from typing import Dict, Optional, Tuple
 from PIL import Image, ImageDraw
 
 from server import label_qr, panel_format as pf
-from server.plane import dither
 from server.plane.render import style
 from server.plane.render.giant import fonts, status, step_bar
 
@@ -45,14 +44,13 @@ QR_LINES: Dict[str, Tuple[str, ...]] = {
     "fr": ("Page fermée ?", "Scannez ce code."),
     "en": ("Page closed?", "Scan this code."),
 }
-# White modules around the code, so a camera finds it on the dithered field.
+# White modules around the code, so a camera finds it on the black field.
 QR_QUIET_MODULES = 2
 
 
 def _field(size: Size, flat: bool) -> Image.Image:
-    if flat:
-        return pf.new_canvas(style.DIMMED_FIELD_IDX, size)
-    return dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
+    """The plain black field: the wizard screens read best white on black."""
+    return pf.new_canvas(style.DIMMED_FIELD_IDX, size)
 
 
 def _paint_qr(canvas: Image.Image, text: str, x: int, y: int, side: int) -> int:
@@ -117,8 +115,8 @@ def build_scan(size: Size, qr_text: Optional[str], address: Optional[str] = None
                lang: str = DEFAULT_LANG, flat: bool = False) -> Image.Image:
     """"P"-mode canvas of `size`: the step bar at step 4, the QR code of
     `qr_text`, the giant title and `address` written out under it (both
-    left out when `qr_text` is None). `flat` draws the field as one colour
-    instead of dithered."""
+    left out when `qr_text` is None). The field is plain black, so `flat`
+    changes nothing."""
     size = (int(size[0]), int(size[1]))
     lang = lang if lang in LANGS else DEFAULT_LANG
     canvas = _field(size, flat)
@@ -156,8 +154,8 @@ def build_continue(size: Size, qr_text: Optional[str] = None, *, step: int = 5,
                    lang: str = DEFAULT_LANG, flat: bool = False) -> Image.Image:
     """"P"-mode canvas of `size`: the step bar at `step`, the phone glyph
     (portrait) and the giant title, plus the QR code of `qr_text` and its
-    two lines when `qr_text` is given. `flat` draws the field as one colour
-    instead of dithered."""
+    two lines when `qr_text` is given. The field is plain black, so `flat`
+    changes nothing."""
     size = (int(size[0]), int(size[1]))
     lang = lang if lang in LANGS else DEFAULT_LANG
     step = min(max(int(step), 1), step_bar.STEP_COUNT)

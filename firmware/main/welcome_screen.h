@@ -6,7 +6,7 @@
  * switch in yellow inside a red ring, and "Basculez l'interrupteur au dos."
  * No QR code: switching the frame on opens its Wi-Fi setup screen. French
  * only, fitted into the frame's visible window. Committed ink masks
- * stamped on the shared dithered field (hold_screen.h); the back is the
+ * stamped on the plain black field (hold_screen.h); the back is the
  * setup hint's (setup_masks.h), moved. The same screen as the server's
  * server/plane/render/giant/welcome_screen.py build_welcome(). Pure C11. */
 #pragma once
