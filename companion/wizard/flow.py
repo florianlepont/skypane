@@ -2,9 +2,10 @@
 """The wizard's signed-in pages under /start, and the Home detour into them.
 
 Security invariants:
-- Only a signed-in person with the user role sees the wizard, and only for a
-  frame they own whose wizard is open (`server.wizard_state`). A co-manager
-  and an administrator never do: for them /start is their normal landing.
+- Only a frame's owner sees its wizard, and only while it is open
+  (`server.wizard_state`); an administrator who claimed the frame owns it
+  like anyone else. A co-manager, and an administrator who does not own the
+  frame, never do: for them /start is their normal landing.
 - Every write goes to the caller's own account row (the user id comes from
   the session, never from the form) and needs the anti-forgery token.
 - The typed names go into no address, log or audit row; a refused save
@@ -18,12 +19,14 @@ from companion.wizard import steps
 from server import fleet_db, wizard_state
 
 STORE_ERRORS = (sqlite3.Error, fleet_db.FleetDbError, OSError)
+# The roles whose frame owner is shown the wizard.
+OWNER_ROLES = (access.USER, access.ADMIN)
 
 
 def wizard_frame(root, principal):
     """The frame whose wizard `principal` should see, or None: the first
-    frame they own with an open wizard, for a plain user only."""
-    if principal is None or principal.role != access.USER or principal.user_id is None:
+    frame they own with an open wizard."""
+    if principal is None or principal.role not in OWNER_ROLES or principal.user_id is None:
         return None
     for device in device_scope.personal_frames_for(root, principal):
         if device.owner_user_id == principal.user_id and wizard_state.is_open(device.state_dir):
@@ -125,7 +128,7 @@ def unless_open(h, device, render):
     """The frame's Home for everyone, except its owner while the frame's
     wizard is open: they are sent to the wizard's first unfinished step."""
     principal = h._safe_principal()
-    if (device is not None and principal is not None and principal.role == access.USER
+    if (device is not None and principal is not None and principal.role in OWNER_ROLES
             and device.owner_user_id == principal.user_id
             and wizard_state.is_open(device.state_dir)):
         return h.redirect(steps.START_ROUTE)

@@ -157,6 +157,18 @@ def test_a_frame_claimed_another_way_never_shows_the_wizard(rig):
     assert status == 200
 
 
+def test_an_administrator_who_claims_the_frame_sees_its_wizard(rig):
+    rig.invite("admin@example.test", "admin")
+    status, headers, session = sign_in_and_claim(
+        rig, "admin@example.test", "auth0|admin", welcome_cookie(rig.server))
+    assert status == 303 and headers["Location"] == steps.START_ROUTE
+    (device,) = owned_by(rig, "admin@example.test")
+    status, headers, _b = _get(rig, steps.START_ROUTE, session)
+    assert status == 303 and headers["Location"] == wizard_name_page.NAME_ROUTE
+    status, headers, _b = _get(rig, "/devices/%s/" % device[0], session)
+    assert status == 303 and headers["Location"] == steps.START_ROUTE
+
+
 def test_another_person_and_an_administrator_never_see_the_wizard(rig):
     _session, device = _claimed(rig)
     rig.invite("admin@example.test", "admin")
