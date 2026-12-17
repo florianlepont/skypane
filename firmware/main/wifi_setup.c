@@ -58,7 +58,7 @@ static const char *TAG = "fp_setup";
 #define LOOP_TICK_MS    250
 /* First setup: the longest a trial join may take. Once joined, the frame
  * keeps its access point for Le cadre est connecté to be read, at most
- * JOINED_KEEP_S, until OK sent the phone to /fin (the page then gets
+ * JOINED_KEEP_S, until the page sent the phone to /fin (it then gets
  * FIN_LINGER_US to load), or until no phone has been on the access point
  * for ALONE_US. The phone then goes on in its browser, on its own
  * network, from the code the panel shows next. */
@@ -683,7 +683,7 @@ static void follow_trial(session_t *ses)
     }
 }
 
-/* True when a joined first setup is over: OK sent the phone to /fin and
+/* True when a joined first setup is over: the page went to /fin and
  * that page had time to load, JOINED_KEEP_S passed since the join, or
  * the phone left. */
 static bool wizard_over(session_t *ses, int64_t now)

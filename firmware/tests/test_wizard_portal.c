@@ -153,18 +153,19 @@ static void join_cases(void)
     assert(strstr(page, "<h1>Le cadre est connecté</h1>"));
     assert(strstr(page, "Sur le réseau « Box &lt;&amp;&gt; &quot;x&quot; »."));
     assert(strstr(page, "<img src=\"/panel.webp\""));
-    assert(strstr(page, "Cette page va se fermer. Scannez ensuite<br>le code du cadre avec l’appareil photo."));
-    assert(strstr(page, "<a class=\"btn\" href=\"/fin\">OK</a>"));
+    assert(strstr(page, "Le cadre affiche le code à scanner.<br>Cette page se fermera toute seule."));
+    assert(strstr(page, "<strong>Veuillez patienter…</strong>") && strstr(page, "class=\"spin\""));
+    assert(!strstr(page, "href=\"/fin\"")); /* no button: the page moves on by itself */
     assert(!strstr(page, "https://") && !strstr(page, "<script>"));
     assert(!strstr(page, "class=\"back\"")); /* no way back once joined */
-    /* it goes to /fin by itself, as OK does */
+    /* it goes to /fin by itself */
     assert(strstr(page, "<meta http-equiv=\"refresh\" content=\"10;url=/fin\">"));
 
-    /* /fin: the same page without its button, while the frame lets go. */
+    /* /fin: the same page without the spinner, while the frame lets go. */
     fp_portal_buf_init(&b, page, sizeof page);
     fp_wizard_page_join(&b, FP_PORTAL_EN, ssid, FP_WIZARD_JOIN_JOINED, false);
     assert(!b.overflow && strstr(page, "<h1>The frame is connected</h1>"));
-    assert(strstr(page, "This page will close. Then scan") && !strstr(page, "href=\"/fin\""));
+    assert(strstr(page, "This page will close by itself.") && !strstr(page, "Please wait"));
     assert(!strstr(page, "http-equiv")); /* /fin does not reload itself */
 
     fp_portal_buf_init(&b, page, sizeof page);
