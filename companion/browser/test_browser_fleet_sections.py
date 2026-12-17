@@ -28,9 +28,9 @@ PHONE = {"width": 390, "height": 844}
 HEADINGS = {
     "en": ["Identity", "State", "Settings", "Access", "Tools", "Diagnostics"],
     "fr": ["Identité", "État", "Réglages", "Accès", "Outils", "Diagnostic"]}
-# Every width reads the state and settings first and the frame's identity last; a Diagnostics block
-# with nothing reported is not shown.
-PHONE_HEADINGS = {lang: names[1:5] + names[:1] for lang, names in HEADINGS.items()}
+# Every width reads the state and settings first, then the frame's identity and its Diagnostics: the
+# frame checked in, so its period counts are shown even though it reports no diagnostics.
+PHONE_HEADINGS = {lang: names[1:5] + names[:1] + names[5:] for lang, names in HEADINGS.items()}
 # The anchors of a phone name every section but the Identity and Frame ones.
 ANCHORS = {lang: [h for h in names if h not in ("Identity", "Identité", "Tools", "Outils")]
            for lang, names in HEADINGS.items()}

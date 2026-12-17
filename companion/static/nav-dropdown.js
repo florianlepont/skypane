@@ -22,6 +22,17 @@
     });
   }
 
+  // A "Frame / All frames ›" row inside a GET form: a choice submits the form, so its
+  // submit button is only needed without a script.
+  var submits = document.querySelectorAll("select[data-pick-submit]");
+  for (var si = 0; si < submits.length; si++) {
+    submits[si].addEventListener("change", function (evt) {
+      if (evt.target.form) {
+        evt.target.form.submit();
+      }
+    });
+  }
+
   // The Console on a phone: once the page's title has scrolled away, a compact bar at the top
   // of the screen repeats it (with a frame's state dot) beside the way back. It copies what the
   // page already holds, so it stays out of the accessibility tree and the tab order; the

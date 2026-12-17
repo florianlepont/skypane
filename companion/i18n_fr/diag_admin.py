@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: AGPL-3.0-only
 """French strings of the Diagnostics block on a frame's page in the Fleet
-console. The source-side Message for each id is declared in
+console, its period choice and counts included. The source-side Message for each id is declared in
 companion/console/fleet_view.py and companion/pages/diag_card.py; this module
 only carries the French.
 """
@@ -38,4 +38,28 @@ MESSAGES = {
     "diag_admin.unknown": "Non communiqué",
     "diag_admin.code_only": "code\u00a0%d",
     "diag_admin.name_code": "%s (code\u00a0%d)",
+    "diag_admin.period_label": "Période",
+    "diag_admin.period_24h": "24 dernières heures",
+    "diag_admin.period_7d": "7 derniers jours",
+    "diag_admin.period_all": "Depuis la livraison",
+    "diag_admin.period_submit": "Appliquer",
+    "diag_admin.since_day": "Depuis le %s",
+    "diag_admin.since_capped": "Depuis la livraison \u00b7 90 derniers jours",
+    "diag_admin.count_checkins": "Contacts reçus",
+    "diag_admin.count_crashes": "Plantages",
+    "diag_admin.count_failed_wakes": "Réveils échoués",
+    "diag_admin.count_wifi_failures": "Échecs Wi-Fi",
+    "diag_admin.count_updates": "Mises à jour",
+    "diag_admin.count_redraws": "Redessins",
+    "diag_admin.checkins_value": "%s sur %s",
+    "diag_admin.percent": "%d\u202f%%",
+    "diag_admin.quiet_excluded": "hors heures calmes",
+    "diag_admin.last_crash": "dernier\u00a0: étape %s",
+    "diag_admin.updates_ok_one": "%s réussie",
+    "diag_admin.updates_ok_many": "%s réussies",
+    "diag_admin.updates_failed_one": "%s échouée",
+    "diag_admin.updates_failed_many": "%s échouées",
+    "diag_admin.updates_none": "Aucune",
+    "diag_admin.last_failed_version": "dernier échec\u00a0: %s",
+    "diag_admin.no_contact": "Pas encore de contact",
 }

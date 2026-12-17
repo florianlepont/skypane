@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 
 import fleet_console_support as fx
 import pytest
-from skypane_default_frame import OWNER_EMAIL
 
 from companion.browser.test_browser_console_helpers import (
     CONTROL_PX, SUBHEADING_PX, assert_touch_target, console_page, console_rig, drawn_rects,
@@ -26,6 +25,7 @@ LANGS = ("en", "fr")
 SYSTEM = "/fleet?view=system"
 ONLINE_WORD = {"en": "Online", "fr": "En ligne"}
 NO_CONTACT_WORD = {"en": "No contact", "fr": "Sans contact"}
+MISSED_WORDS = {"en": "missed check-ins", "fr": "contacts manqués"}
 
 
 def _make_live_frame_online(state_dir):
@@ -125,10 +125,11 @@ _LIST_RULES = """() => [...document.querySelectorAll('.fleet-split__list *')]
 def test_the_fleet_list_separates_its_groups_by_room_and_no_rule(new_context, rig):
     with console_page(new_context, rig.server, "/fleet", WIDE) as page:
         groups = page.locator(".fleet-list-group")
-        assert groups.count() == 3
+        # The fixture's own frame, long silent, leads in Needs attention.
+        assert groups.count() == 4
         tops = groups.evaluate_all(
             "els => els.map(e => parseFloat(getComputedStyle(e).borderTopWidth))")
-        assert tops == [0.0, 0.0, 0.0], tops
+        assert tops == [0.0, 0.0, 0.0, 0.0], tops
         rows = page.locator(".fleet-frame-row").evaluate_all(
             "els => els.map(e => parseFloat(getComputedStyle(e).borderTopWidth)"
             " + parseFloat(getComputedStyle(e).borderBottomWidth))")
@@ -212,11 +213,12 @@ def test_an_online_row_does_not_show_the_word_online_but_keeps_it_for_assistive_
 @pytest.mark.parametrize("lang", LANGS)
 def test_a_row_that_is_not_online_keeps_its_status_words(new_context, rig, lang):
     with console_page(new_context, rig.server, "/fleet", WIDE, lang=lang) as page:
-        # The fixture's own frame was last seen long ago.
+        # The fixture's own frame was last seen long ago: its dot says No contact and its
+        # visible caption is its reason in the Needs attention group.
         quiet = page.locator(".fleet-frame-row a.row__main", has_text=NO_CONTACT_WORD[lang]).first
         frame_id = quiet.get_attribute("href").split("frame=", 1)[1]
         found = page.evaluate(_ROW_STATE, frame_id)
-        assert found["present"] and found["text"].startswith(NO_CONTACT_WORD[lang]), found
+        assert found["present"] and found["text"].endswith(MISSED_WORDS[lang]), found
         assert found["width"] > 20 and found["height"] > 8, found
         for label in (fx.MAC_PENDING, fx.MAC_RETIRED):
             row = page.locator(".fleet-frame-row", has_text=label)
@@ -233,7 +235,7 @@ _ROW_LINES = """() => [...document.querySelectorAll('.fleet-frame-row')].map(row
   const detail = row.querySelector('.row__detail');
   return {label: row.querySelector('.row__label').textContent.trim(), name: box('.row__label'),
           detail: box('.row__detail'), value: box('.row__value'),
-          owner: detail ? detail.textContent.split('·').pop().trim() : '',
+          attention: row.classList.contains('fleet-frame-row--attention'),
           clipped: detail ? detail.scrollWidth - detail.clientWidth : 0,
           height: row.getBoundingClientRect().height};
 })"""
@@ -245,15 +247,17 @@ def test_a_fleet_row_keeps_its_name_detail_and_last_seen_on_one_line_without_an_
     with console_page(new_context, rig.server, _frame(rig), WIDE, lang=lang) as page:
         rows = page.evaluate(_ROW_LINES)
         # The fixture's default frame (a throwaway owner's long address) is not one of the seeded
-        # four and is left out.
-        rows = [row for row in rows if row["owner"] != OWNER_EMAIL]
-        assert len(rows) == 4
+        # four: long silent, it sits in Needs attention, where a row shows its reason and no
+        # owner, so it is checked too.
+        assert len([row for row in rows if not row["attention"]]) == 4
         for row in rows:
             parts = [row[k] for k in ("name", "detail", "value") if row[k] and row[k]["bottom"] > row[k]["top"]]
             first = parts[0]
             for part in parts[1:]:
                 assert abs(part["top"] - first["top"]) <= 6 and part["top"] < first["bottom"], row
-            assert row["clipped"] <= 0, row
+            # A reason line may end in an ellipsis in the narrow list column; its full text is
+            # the caption's title.
+            assert row["clipped"] <= 0 or row["attention"], row
             assert row["height"] < 44, row
 
 

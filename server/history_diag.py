@@ -9,22 +9,36 @@ it never names the new columns or the new table.
 Every SQL identifier below comes from a fixed tuple (`DIAG_COLUMNS`), never
 from input; every value reaches the database as a bound parameter.
 
-Leaf module: stdlib plus `server.sqlite_migrations` and
-`server.diag_report`; it must not import `server.history_db`, which imports
-this module.
+Leaf module: stdlib plus `server.sqlite_migrations`, `server.diag_report`
+and `server.update_result`; it must not import `server.history_db`, which
+imports this module.
 """
 import sqlite3
 from typing import Optional
 
-from server import sqlite_migrations
+from server import sqlite_migrations, update_result
 from server.diag_report import DIAG_COLUMN_TYPES, DIAG_COLUMNS, DiagReport
 
 # Diagnostic columns and events are kept this many days.
 DIAG_RETENTION_DAYS = 90
 
-# The two kinds of row in `device_events`.
+# The four kinds of row in `device_events`: a crash and a failed wake come
+# from X-Diag, an installed or failed update from X-Ota-Result.
 EVENT_CRASH = "crash"
 EVENT_FAILED_WAKE = "failed_wake"
+EVENT_UPDATE_OK = "update_ok"
+EVENT_UPDATE_FAILED = "update_failed"
+
+# The kinds X-Diag stores, the only ones `recent_events` returns: its
+# readers list failed wakes and crashes and must not lose them to update
+# events under the cap.
+DIAG_EVENT_KINDS = (EVENT_CRASH, EVENT_FAILED_WAKE)
+
+# The event kind of each `update_result.kind_for` answer.
+_UPDATE_EVENT_KINDS = {
+    update_result.DONE: EVENT_UPDATE_OK,
+    update_result.FAILED: EVENT_UPDATE_FAILED,
+}
 
 # Default size of the event list the readers return.
 EVENTS_LIMIT = 20
@@ -130,17 +144,77 @@ def store_events(conn: sqlite3.Connection, ts: str, report: DiagReport) -> None:
         )
 
 
-def recent_events(
-    conn: sqlite3.Connection, since: str, limit: int = EVENTS_LIMIT
-) -> list[dict[str, object]]:
-    """The events at or after `since` (the stored `ts` spelling), newest
-    first, at most `limit`, as dicts of `ts`, `kind`, `code`, `value` and
-    `extra`. Empty on a file that has no `device_events` table yet."""
+def store_update_event(
+    conn: sqlite3.Connection, ts: str, token: str, version: str
+) -> None:
+    """Store what one X-Ota-Result reports, stamped `ts`: an `update_ok`
+    row for an installed release, an `update_failed` row for a rollback or
+    any counted failure, nothing for a trial boot or a deferral. `code` is
+    the version, `value` and `extra` 0, so the unique key makes the same
+    result for the same version re-sent within one UTC day a no-op. The
+    caller passes only a header that passed the device server's grammar
+    and commits."""
+    kind = _UPDATE_EVENT_KINDS.get(update_result.kind_for(token) or "")
+    if kind is None:
+        return
+    conn.execute(
+        "INSERT OR IGNORE INTO device_events "
+        "(ts, day, kind, code, value, extra) VALUES (?, ?, ?, ?, 0, 0)",
+        (ts, ts[:10], kind, version),
+    )
+
+
+def count_events(
+    conn: sqlite3.Connection, kind: str, since: str, until: str
+) -> int:
+    """How many events of `kind` have `since <= ts < until` (both in the
+    stored `ts` spelling); 0 on a file that has no `device_events` table
+    yet. Not capped, unlike `recent_events`."""
+    try:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM device_events "
+            "WHERE kind = ? AND ts >= ? AND ts < ?",
+            (kind, since, until),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return 0
+    return int(row[0])
+
+
+def events_in(
+    conn: sqlite3.Connection, kinds: tuple[str, ...], since: str, until: str
+) -> list[tuple[str, str, str, int, int]]:
+    """The events of the given `kinds` with `since <= ts < until`, oldest
+    first, as `(ts, kind, code, value, extra)` tuples; empty for no kinds or
+    a file that has no `device_events` table yet."""
+    if not kinds:
+        return []
+    marks = ", ".join("?" * len(kinds))
     try:
         rows = conn.execute(
             "SELECT ts, kind, code, value, extra FROM device_events "
-            "WHERE ts >= ? ORDER BY ts DESC, id DESC LIMIT ?",
-            (since, limit),
+            "WHERE kind IN (" + marks + ") AND ts >= ? AND ts < ? "
+            "ORDER BY ts, id",
+            tuple(kinds) + (since, until),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    return [(str(r[0]), str(r[1]), str(r[2]), int(r[3]), int(r[4])) for r in rows]
+
+
+def recent_events(
+    conn: sqlite3.Connection, since: str, limit: int = EVENTS_LIMIT
+) -> list[dict[str, object]]:
+    """The crash and failed-wake events at or after `since` (the stored
+    `ts` spelling), newest first, at most `limit`, as dicts of `ts`, `kind`,
+    `code`, `value` and `extra`. Empty on a file that has no
+    `device_events` table yet."""
+    try:
+        rows = conn.execute(
+            "SELECT ts, kind, code, value, extra FROM device_events "
+            "WHERE kind IN (?, ?) AND ts >= ? "
+            "ORDER BY ts DESC, id DESC LIMIT ?",
+            DIAG_EVENT_KINDS + (since, limit),
         ).fetchall()
     except sqlite3.OperationalError:
         return []

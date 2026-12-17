@@ -66,7 +66,9 @@ def _sign_in(context, page, server, who):
         "sameSite": "Strict"}])
 
 
-CONSOLE_PATHS = ("/fleet", "/users", "/audit", "/airlines/manage", "/update", "/console/versions")
+CONSOLE_PATHS = (
+    "/fleet", "/users", "/audit", "/airlines/manage", "/update", "/console/versions",
+    "/console/feedback")
 
 
 def _is_console(path):

@@ -272,9 +272,45 @@ def _migrate_v7(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migrate_v8(conn: sqlite3.Connection) -> None:
+    # Expand-only: two new tables and two indexes, no existing row touched.
+    # `feedback` holds the messages testers send about a frame; `device_id`
+    # has no foreign key because the message must outlive a retired or
+    # re-paired frame, so the frame name is copied in at send time. Status
+    # moves between 'unread', 'read' and 'done'. `feedback_prompts` records,
+    # once per person and frame, that the feedback invitation was dismissed
+    # or answered. Both tables reference users(id), so deleting a person
+    # must delete their rows first.
+    conn.execute(
+        "CREATE TABLE feedback ("
+        " id INTEGER PRIMARY KEY,"
+        " user_id INTEGER NOT NULL REFERENCES users(id),"
+        " device_id TEXT NOT NULL,"
+        " frame_name TEXT NOT NULL,"
+        " message TEXT NOT NULL,"
+        " state_json TEXT NOT NULL,"
+        " status TEXT NOT NULL DEFAULT 'unread'"
+        " CHECK (status IN ('unread', 'read', 'done')),"
+        " created_at INTEGER NOT NULL,"
+        " read_at INTEGER,"
+        " done_at INTEGER)"
+    )
+    conn.execute(
+        "CREATE INDEX feedback_created ON feedback (created_at DESC, id DESC)"
+    )
+    conn.execute("CREATE INDEX feedback_user ON feedback (user_id, created_at)")
+    conn.execute(
+        "CREATE TABLE feedback_prompts ("
+        " user_id INTEGER NOT NULL REFERENCES users(id),"
+        " device_id TEXT NOT NULL,"
+        " at INTEGER NOT NULL,"
+        " PRIMARY KEY (user_id, device_id))"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     _migrate_v1, _migrate_v2, _migrate_v3, _migrate_v4, _migrate_v5, _migrate_v6,
-    _migrate_v7)
+    _migrate_v7, _migrate_v8)
 SCHEMA_VERSION = len(MIGRATIONS)
 
 # Report text for each step above, in order: a name and what it changes
@@ -291,6 +327,7 @@ _STEP_DETAILS: tuple[tuple[str, str | Callable[[sqlite3.Connection], str]], ...]
     ("claim-token-and-names",
      "adds-columns:pending_devices.claim_sha256,users.first_name,users.last_name"),
     ("audit-redaction-of-deleted-users", "replaces-trigger:audit_log_no_update"),
+    ("feedback-and-prompts", "creates-tables:feedback,feedback_prompts,indexes:2"),
 )
 
 

@@ -52,8 +52,8 @@ def _dump(conn, tables):
 
 
 def test_fresh_database_is_at_schema_4_with_new_objects(conn):
-    assert fleet_db.SCHEMA_VERSION == len(fleet_db.MIGRATIONS) == 7
-    assert fleet_db.schema_version(conn) == 7
+    assert fleet_db.SCHEMA_VERSION == len(fleet_db.MIGRATIONS) == 8
+    assert fleet_db.schema_version(conn) == 8
     assert "device_co_managers" in _objects(conn, "table")
     assert "device_co_managers_user" in _objects(conn, "index")
     assert {"device_co_managers_not_owner", "devices_owner_not_co_manager"} <= _objects(
@@ -84,7 +84,7 @@ def test_older_databases_upgrade_without_touching_rows(state_dir, start):
     assert len(before) == len(tables)
     raw.close()
     conn = fleet_db.connect(state_dir)
-    assert fleet_db.schema_version(conn) == 7
+    assert fleet_db.schema_version(conn) == 8
     assert _dump(conn, tables) == before
     assert [tuple(r) for r in conn.execute(users_sql)] == users_before
     assert [tuple(r) for r in conn.execute("SELECT first_name, last_name FROM users")] == [
@@ -117,7 +117,7 @@ def test_migrating_again_is_a_noop_and_concurrent_upgraders_agree(state_dir):
     for t in threads:
         t.join()
     assert errors == []
-    assert versions == [7, 7, 7]
+    assert versions == [8, 8, 8]
     c = fleet_db.connect(state_dir)
     before = fleet_db.dump_logical(c)
     fleet_db.migrate_schema(c)

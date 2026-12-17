@@ -116,7 +116,9 @@ class FleetRow(NamedTuple):
     and its first contact (`contact` is waiting, enrolled or seen, with the
     firmware it reported once seen). A live frame's `calibration` is the state of
     its calibration screen (off, requested or showing; "" when unknown) and
-    `calibration_until` the epoch second it ends."""
+    `calibration_until` the epoch second it ends. `attention` holds a live
+    frame's `frame_attention.Reason`s, highest priority first; empty for a
+    frame that needs nothing and for every pending or retired frame."""
     kind: str
     frame_id: str
     name: str
@@ -140,6 +142,7 @@ class FleetRow(NamedTuple):
     fw_version: str = ""
     calibration: str = ""
     calibration_until: int | None = None
+    attention: tuple = ()
 
 
 class FleetView(NamedTuple):

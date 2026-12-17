@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The row of pills under Home's flight card: the Frame settings link, the
-Screen switch, the Quiet hours opener, the place link and the battery pill.
+Screen switch, the Quiet hours opener, the place link, the Feedback opener
+(pages/home_feedback.py) and the battery pill.
 
 Every pill is a 44px glass capsule with an icon on its left. The Screen pill
 holds the shared native-POST `role="switch"` form (it works with scripts
@@ -91,16 +92,20 @@ def settings_pill_html(href):
               layout.icon_html("icon-chevron-right", 16, "home-pill__chevron")))
 
 
-def pills_html(cfg, place, place_href, battery_html, screen_panel_id="", settings_href=None):
+def pills_html(cfg, place, place_href, battery_html, screen_panel_id="", settings_href=None,
+               feedback_html=""):
     """The pills section; `battery_html` is the battery pill or "" for a frame
     that never checked in; `screen_panel_id` the screen-off panel's id;
-    `settings_href` the Frame settings address, or None for no settings pill."""
+    `settings_href` the Frame settings address, or None for no settings pill;
+    `feedback_html` the Feedback pill (after the place, before the battery)
+    or "" for none."""
     return (
         '<section class="home-pills reveal" aria-labelledby="home-frame-controls">'
         '<h2 class="visually-hidden" id="home-frame-controls">%s</h2>'
-        '<div class="home-pills__row">%s%s%s%s%s</div></section>'
+        '<div class="home-pills__row">%s%s%s%s%s%s</div></section>'
     ) % (
         escape_html(i18n.t(SECTION_LABEL)),
         settings_pill_html(settings_href) if settings_href else "",
         screen_pill_html(cfg.get("display_enabled") is not False, screen_panel_id),
-        quiet_pill_html(cfg), place_pill_html(cfg, place, place_href), battery_html)
+        quiet_pill_html(cfg), place_pill_html(cfg, place, place_href), feedback_html,
+        battery_html)

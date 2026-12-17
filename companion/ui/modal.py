@@ -297,7 +297,7 @@ def dialog_html(
 
 def result_dialog_html(
         dialog_id, title, body_html, done_label, dismiss_href, retry_form_html="",
-        once=False):
+        once=False, hero_html=""):
     """A compact-top dialog, open, that reports the outcome of a submission:
     no form of its own, a Done link and optionally `retry_form_html` (an
     already-escaped form whose one submit button is the primary action and
@@ -307,7 +307,8 @@ def result_dialog_html(
     script removes the dialog from the page and puts `dismiss_href` in the
     address bar, so neither a reload nor the page itself holds the value
     afterwards. Without a retry form Done takes the initial focus so Enter never
-    repeats the action."""
+    repeats the action. `hero_html` (already safe markup) is an illustration
+    above the centred title."""
     slug = validated_slug(dialog_id)
     href = escape_html(dismiss_href)
     done_class = (
@@ -324,7 +325,7 @@ def result_dialog_html(
         '%(done)s</a></div></dialog>\n'
     ) % {
         "id": slug, "attrs": attrs, "body": body_html, "retry": retry_form_html,
-        "head": _head_html(slug, title, "", href, "", True),
+        "head": _head_html(slug, title, "", href, "", True, "", hero_html),
         "done_class": done_class, "done_focus": "" if retry_form_html else " autofocus",
         "href": href, "done": escape_html(done_label),
     }

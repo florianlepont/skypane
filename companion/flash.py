@@ -17,7 +17,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from companion import artwork_airline, device_scope, frame_state, i18n, layout, routes, wake
 from companion.pages import (
-    account_address_page, account_delete_page, account_password_page, airline_sheet, airlines_page, co_managers_card, config_page, detection_page, frame_name_page, pair_frame_page,
+    account_address_page, account_delete_page, account_password_page, airline_sheet, airlines_page, co_managers_card, config_page, detection_page, frame_name_page, home_feedback, pair_frame_page,
     update_page, update_settings_page, wifi_change_card)
 from server import device_config
 from server.plane import calendar_rules, colour_rules
@@ -89,6 +89,8 @@ FLASH_KEY_FRAME_REMOVED = co_managers_card.FLASH_FRAME_REMOVED
 FLASH_KEY_FRAME_REMOVE_REFUSED = co_managers_card.FLASH_FRAME_REMOVE_REFUSED
 FLASH_KEY_FRAME_PAIRED = pair_frame_page.FLASH_FRAME_PAIRED
 FLASH_KEY_FRAME_RENAMED = frame_name_page.FLASH_FRAME_RENAMED
+# Home shows the feedback thank-you dialog for it, never a toast.
+FLASH_KEY_FEEDBACK_SENT = home_feedback.FLASH_SENT
 FLASH_KEY_ACCOUNT_DELETE_FAILED = account_delete_page.FLASH_FAILED
 FLASH_KEY_PASSWORD_CHANGED = account_password_page.FLASH_CHANGED
 FLASH_KEY_PASSWORD_FAILED = account_password_page.FLASH_FAILED
@@ -379,6 +381,7 @@ FLASH_MESSAGES = {
     FLASH_KEY_FRAME_REMOVE_REFUSED: co_managers_card.FLASH_FRAME_REMOVE_REFUSED_TEXT,
     FLASH_KEY_FRAME_PAIRED: pair_frame_page.FLASH_FRAME_PAIRED_TEXT,
     FLASH_KEY_FRAME_RENAMED: frame_name_page.FLASH_FRAME_RENAMED_TEXT,
+    FLASH_KEY_FEEDBACK_SENT: home_feedback.THANKS_BODY,
     FLASH_KEY_ACCOUNT_DELETE_FAILED: account_delete_page.FLASH_FAILED_TEXT,
     FLASH_KEY_PASSWORD_CHANGED: account_password_page.FLASH_CHANGED_TEXT,
     FLASH_KEY_PASSWORD_FAILED: account_password_page.FLASH_FAILED_TEXT,
@@ -473,6 +476,7 @@ FLASH_TONES = {
     FLASH_KEY_FRAME_REMOVE_REFUSED: _INFO,
     FLASH_KEY_FRAME_PAIRED: _SUCCESS,
     FLASH_KEY_FRAME_RENAMED: _SUCCESS,
+    FLASH_KEY_FEEDBACK_SENT: _SUCCESS,
     FLASH_KEY_ACCOUNT_DELETE_FAILED: _ERROR,
     FLASH_KEY_PASSWORD_CHANGED: _SUCCESS,
     FLASH_KEY_PASSWORD_FAILED: _ERROR,

@@ -11,7 +11,7 @@ import pytest
 
 import server.fleet_db as fleet_db
 from server import account_deletion as deletion
-from server import device_dirs, fleet_ops, hardware, history_archive
+from server import device_dirs, feedback, fleet_ops, hardware, history_archive
 
 SECRET = "ab" * 32
 HW = hardware.LEGACY_KEY
@@ -205,3 +205,46 @@ def test_a_retired_emptied_frame_can_be_reactivated(conn, fleet):
     ).fetchone()["id"]
     fleet_ops.reactivate_frame(conn, fleet.root, pending, ADMIN_ACTOR)
     assert fleet_db.get_pending(conn, pending)["status"] == fleet_db.PENDING_STATUS_PENDING
+
+
+# ---- feedback goes with its author ------------------------------------------------
+
+
+def _send_feedback(conn, user_id, device_id, at):
+    return feedback.add(conn, user_id, device_id, "Bob's", "hello", "{}", at)
+
+
+def _feedback_authors(conn):
+    return sorted(r[0] for r in conn.execute("SELECT user_id FROM feedback"))
+
+
+def _prompt_people(conn):
+    return sorted(r[0] for r in conn.execute("SELECT user_id FROM feedback_prompts"))
+
+
+@pytest.mark.parametrize("via", [deletion.VIA_SELF, deletion.VIA_CONSOLE])
+def test_deleting_an_account_erases_its_feedback_and_keeps_others(conn, fleet, via):
+    _send_feedback(conn, fleet.camille, fleet.bobs, 1_800_000_000)
+    _send_feedback(conn, fleet.camille, fleet.kitchen, 1_800_000_010)
+    _send_feedback(conn, fleet.bob, fleet.bobs, 1_800_000_020)
+    feedback.dismiss_prompt(conn, fleet.camille, fleet.hall, 1_800_000_030)
+    actor = (fleet_db.AuditActor(fleet.camille, EMAIL.lower(), "198.51.100.9")
+             if via == deletion.VIA_SELF else ADMIN_ACTOR)
+
+    deletion.delete_account(conn, fleet.root, fleet.camille, actor, via)
+
+    assert _feedback_authors(conn) == [fleet.bob]
+    assert _prompt_people(conn) == [fleet.bob]
+
+
+def test_the_console_user_delete_erases_feedback_of_a_person_without_frames(conn, fleet):
+    carol = fleet_db.add_user(conn, "carol@example.test", "user")
+    _send_feedback(conn, carol, fleet.bobs, 1_800_000_000)
+    _send_feedback(conn, fleet.bob, fleet.bobs, 1_800_000_010)
+    feedback.dismiss_prompt(conn, carol, fleet.hall, 1_800_000_020)
+
+    assert fleet_db.delete_user_guarded(conn, fleet.admin, carol, ADMIN_ACTOR)
+
+    assert _feedback_authors(conn) == [fleet.bob]
+    assert _prompt_people(conn) == [fleet.bob]
+    assert conn.execute("PRAGMA foreign_key_check").fetchall() == []

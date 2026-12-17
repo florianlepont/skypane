@@ -766,6 +766,14 @@ ICON_IDS = ICON_IDS + (
     "icon-wireless",
 )
 
+# The tester feedback glyphs: a rounded speech bubble with three dots (the
+# Home Feedback pill, its invitation and the Console's feedback entry) and a
+# down arrow on a tray (the Console's CSV downloads).
+ICON_IDS = ICON_IDS + (
+    "icon-message",
+    "icon-download",
+)
+
 # The brand mark's geometry on a 32x32 box, shared by the `icon-logo` sprite
 # symbol and the login page's inline copy (login_shell() carries no sprite).
 # Ink is currentColor; the flick carries LOGO_ACCENT_CLASS, which
@@ -1141,6 +1149,19 @@ ICON_DEFS_HTML = (
     '<symbol id="icon-settings" viewBox="0 0 20 20" fill="none" '
     'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'
     '<path d="M8.2 4.3 L8.6 1.9 L11.4 1.9 L11.8 4.3 L12.8 4.7 L14.7 3.3 L16.7 5.3 L15.3 7.2 L15.7 8.2 L18.1 8.6 L18.1 11.4 L15.7 11.8 L15.3 12.8 L16.7 14.7 L14.7 16.7 L12.8 15.3 L11.8 15.7 L11.4 18.1 L8.6 18.1 L8.2 15.7 L7.2 15.3 L5.3 16.7 L3.3 14.7 L4.7 12.8 L4.3 11.8 L1.9 11.4 L1.9 8.6 L4.3 8.2 L4.7 7.2 L3.3 5.3 L5.3 3.3 L7.2 4.7Z"/><circle cx="10" cy="10" r="2.6"/>'
+    "</symbol>"
+    '<symbol id="icon-message" viewBox="0 0 20 20" fill="none" '
+    'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M10 3.2c4.3 0 7.3 2.6 7.3 6s-3 6-7.3 6c-.9 0-1.8-.1-2.6-.4L3.6 16.6l1-3.3'
+    'C3.4 12.2 2.7 10.8 2.7 9.2c0-3.4 3-6 7.3-6z"/>'
+    '<circle cx="6.9" cy="9.3" r=".55" fill="currentColor"/>'
+    '<circle cx="10" cy="9.3" r=".55" fill="currentColor"/>'
+    '<circle cx="13.1" cy="9.3" r=".55" fill="currentColor"/>'
+    "</symbol>"
+    '<symbol id="icon-download" viewBox="0 0 20 20" fill="none" '
+    'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M10 3v10"/><path d="M6 9l4 4 4-4"/>'
+    '<path d="M3.5 13v3a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-3"/>'
     "</symbol>"
     '<symbol id="icon-logo" viewBox="0 0 32 32">%s</symbol>'
     "</defs>"

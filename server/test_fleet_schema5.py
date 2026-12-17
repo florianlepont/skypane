@@ -319,12 +319,13 @@ def test_report_shows_step_5_pending_on_a_v4_file(tmp_path):
     lines, code = sqlite_migrations.report(str(tmp_path))
     assert code == sqlite_migrations.EXIT_PENDING
     assert lines[0] == (
-        "fleet.db pending current=4 target=7 pending=3 "
+        "fleet.db pending current=4 target=8 pending=4 "
         "step=5:sessions-user-principal-only:rebuilds-table:sessions,"
         "removes-legacy-admin-rows:2 "
         "step=6:claim-token-and-names:adds-columns:pending_devices.claim_sha256,"
         "users.first_name,users.last_name"
-        " step=7:audit-redaction-of-deleted-users:replaces-trigger:audit_log_no_update")
+        " step=7:audit-redaction-of-deleted-users:replaces-trigger:audit_log_no_update"
+        " step=8:feedback-and-prompts:creates-tables:feedback,feedback_prompts,indexes:2")
 
 
 def test_report_on_a_v4_file_without_legacy_rows_counts_zero(tmp_path):
@@ -350,6 +351,6 @@ def test_report_is_ok_on_a_v5_file_and_writes_nothing(tmp_path):
     names = sorted(os.listdir(tmp_path))
     lines, code = sqlite_migrations.report(str(tmp_path))
     assert code == sqlite_migrations.EXIT_CURRENT
-    assert lines[0] == "fleet.db ok current=7 target=7 pending=0"
+    assert lines[0] == "fleet.db ok current=8 target=8 pending=0"
     assert _bytes(path) == before
     assert sorted(os.listdir(tmp_path)) == names

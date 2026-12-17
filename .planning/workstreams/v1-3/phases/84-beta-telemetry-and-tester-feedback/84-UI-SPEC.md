@@ -1,7 +1,7 @@
 ---
 phase: 84
 slug: beta-telemetry-and-tester-feedback
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: 2026-12-17
@@ -104,20 +104,21 @@ Secondary ink 70% and the 4.5:1 floor hold for every line (phone sweep test cove
 
 **Focal point**: the flight card stays the dominant element; the Feedback pill is one capsule among the pills (secondary, same weight as the others) and the invitation toast is secondary, quiet info tone, no accent fill. Neither competes with the flight card.
 
-**Pill** (`pages/home_pills.py`, new `feedback_pill_html`): same capsule as the Quiet hours pill, `home-pill home-pill--link home-pill--feedback`, 44px, `icon-message` 20px left, text, `icon-chevron-right` 16px right. It is a `ui_modal.trigger_html` that opens the feedback sheet (no navigation). Order in `home-pills__row`: Settings, Screen, Quiet hours, Place, **Feedback**, Battery (discretion: after Place, before Battery, so Battery keeps its end position). Accessible name = the label. Shown to the owner and to co-managers (D-04); a frame with no check-in yet still shows it. On a phone the row wraps as it already does; the pill never shrinks below its text (no ellipsis).
+**Pill** (`pages/home_pills.py`, new `feedback_pill_html`): a compact capsule (owner asked "plus petite" on the mockup), `home-pill home-pill--link home-pill--feedback`, 44px hit area, `icon-message` 20px left (a rounded speech bubble with three dots, 20px viewBox, stroke 1.6 like the sprite; owner chose it among three) and the short text "Avis" / "Feedback", **no chevron**; `aria-label` "Donner mon avis" / "Give feedback". It is a `ui_modal.trigger_html` that opens the feedback sheet (no navigation). Order in `home-pills__row`: Settings, Screen, Quiet hours, Place, **Feedback**, Battery (discretion: after Place, before Battery, so Battery keeps its end position). Accessible name = the aria-label. Shown to the owner and to co-managers (D-04); a frame with no check-in yet still shows it. On a phone the row wraps as it already does; the pill never shrinks below its text (no ellipsis).
 
-**Invitation** (`pages/home_notice.py` style, new builder): a docked, dismissible information toast, `toast_html` (info tone, `role=""`, a script-free POST dismiss control in place of `dismiss_href`): info tone, `icon-toast-info` glyph, one line title, one text action, one dismiss control.
+**Invitation** (`pages/home_notice.py` style, new builder): a docked, dismissible information toast, `toast_html` (info tone, `role=""`, a script-free POST dismiss control in place of `dismiss_href`): info tone; its glyph is the feedback bubble (`icon-message`, 20px, ink) in a 40px round sky-tinted chip instead of the pale info "i" (owner's ask), one line title, one text action, one dismiss control.
 - Title: "Un avis sur votre cadre ?" / "How is your frame doing?" (no detail line, no tip line).
 - Action: link-style `toast_link_action_html`-like button "Donner mon avis" / "Give feedback": opens the same sheet (trigger, not navigation).
 - Dismiss: a 44px cross button, accessible name "Ignorer" / "Dismiss". It POSTs (CSRF) to remember the dismissal for this person and frame (a GET link must not change state); works with scripts blocked. Sending feedback also ends it (D-03). It never returns once dismissed or sent.
 - Appears when the frame's setup is 7 or more days old, the person has neither dismissed nor sent, and **no trouble notice** (`home_notice`) or diagnostic note (`home_diag_note`) is shown. Priority: trouble notice > diagnostic note > invitation. One toast at most on Home.
+- Layout (owner flagged the first mockup's margins): one flex row, all centred vertically: the 40px chip, a text column (title 16px regular, the action link right under it, left edges aligned, 4px gap), the 44px close cross at the far right; padding 14px 8px 14px 16px; on desktop the card is as wide as the flight card, not the full content column. Spacing: the card sits right under the state block with the same 24px visible gap above it and below it, measured to the flight card's visible edge (the flight block's own 24px top padding must not add to it; owner flagged the extra gap).
 - Position: where the notice sits, under the flight card and above the pills, `reveal` entrance as the notice, reduced-motion safe (no new motion).
 
 ### 2. Feedback sheet and thank-you (personal app, phone and desktop)
 
 Built with `ui_modal.dialog_html(variant="sheet")` (= `modal modal--compact modal--top modal--roomy`), one step, one field:
 
-- Title (head only, no close cross in the compact variants): "Donner mon avis" / "Give feedback".
+- Head: a small hero illustration above a centred title (`modal__head--hero`): the sky patch of the password page (`.password-hero`) carrying the same rounded speech bubble with three dots, filled (inline SVG, ink on sky, no emoji). Title "Donner mon avis" / "Give feedback", centred; no close cross in the compact variants.
 - Body, in order: one label "Votre message" / "Your message" (13px, `modal__field` gap 8px) over a `<textarea name="message" rows="5" maxlength="1000" required>` (discretion: 1000 characters, 5 visible rows on desktop, 4 on a 390px phone so the keyboard leaves the buttons visible; field is the personal-page text field: 14px radius, 16px text so iOS does not zoom). Placeholder: "Ce qui marche, ce qui ne marche pas, ce que vous aimeriez" / "What works, what doesn’t, what you would like". Focus goes to the textarea on open (a text field is wanted here, the keyboard is the point).
 - Caption line (13px muted, one line): "L’état de votre cadre est joint." / "Your frame's state is attached." followed by a text link "Voir ce qui est joint" / "See what is attached" to `/frame-data`. Never lists SSID or location.
 - Character counter: hidden until 900 characters, then "87 restants" / "87 left" at the right of the label row (13px muted); at 0 the text stays and the counter is `--color-status-error` text with the word, not colour alone. No script: the counter is absent and `maxlength` plus the server limit apply.
@@ -133,7 +134,7 @@ States:
 | Rate limited (discretion: 5 per person per day) | sheet stays open, text kept, one error line: "Trop de messages envoyés. Réessayez plus tard." Not a toast. |
 | Server error | text kept, "Message non envoyé. Réessayez." |
 | Sending | primary shows its busy state (existing `confirm-submit` double-submit guard), text read-only |
-| **Thank-you** | the sheet is replaced by `result_dialog_html`: title "Merci" / "Thank you", one sentence "Votre message est envoyé." / "Your message is sent.", a single primary **Fermer la fenêtre** / **Close window**. Hero: the existing success glyph, no illustration, no confetti, no emoji. `once=True` so a reload does not reopen it. The invitation and the pill stay (the pill may be used again, the invitation is gone). No list of past feedback, no status (D-05). |
+| **Thank-you** | the sheet is replaced by `result_dialog_html`: title "Merci" / "Thank you", one sentence "Votre message est envoyé." / "Your message is sent.", a single primary **Fermer la fenêtre** / **Close window**. Hero: the same sky-patch illustration as the sheet, the bubble now carrying a check mark with a small spark, centred head; no confetti, no emoji. `once=True` so a reload does not reopen it. The invitation and the pill stay (the pill may be used again, the invitation is gone). No list of past feedback, no status (D-05). |
 
 Phone (390px): sheet from the bottom as the other `sheet` dialogs, 24px sides, 40px top, 20px gaps, foot `32px + safe-bottom`. Desktop: centred, 28px padding, max width of the existing sheet (no wider), 20px gaps. Focus ring 2px; the textarea, buttons and text link meet 44px hit area.
 
@@ -141,10 +142,7 @@ Phone (390px): sheet from the bottom as the other `sheet` dialogs, 24px sides, 4
 
 Same section, same place (last support section, after Access/Tools/Identity), still administrator-only and left out when the frame reports nothing and has no check-in. It becomes two blocks inside the section, in this order: **period + counts**, then the existing "last report" rows (`diag_card.py`, unchanged: Last report, Last restart, Lowest free memory, Wi-Fi connection, Recent failed wakes, Screen). The battery is **not** repeated (stays on Battery page, D-08).
 
-**Period choice** (discretion on the control per width, both post nothing, both are GET `?period=` on the frame page so the choice is linkable and survives reload; default 7 days):
-
-- ≥ 960px: `segmented_links_html` strip (the Console's text-tab segmented track, 30px), three links "24 h", "7 jours", "Depuis la livraison" (EN "24 h", "7 days", "Since delivery"), `aria-label` "Période" / "Period", the current one `aria-current="page"`, placed under the section heading, left aligned. No status dot on the strip. The link keeps the page's anchor so the Diagnostic section stays in view.
-- < 960px: one settings row "Période / 7 jours ›": the name in full ink 15px semibold, the value right, a chevron, with a NATIVE `<select>` laid over the whole row (as the wake interval and the Editor filter), inside a GET form that submits on change; a visually-hidden "OK" button for no-script. 44px minimum, 52px row.
+**Period choice** (approved mockup: no segmented strip): a quiet NATIVE `<select>` on the DIAGNOSTIC section heading line, at its right end, on phone AND desktop: the current value as text "7 derniers jours ⌄" / "Last 7 days ⌄" (13px, muted, no border, no fill), options "24 dernières heures", "7 derniers jours", "Depuis la livraison" (EN "Last 24 hours", "Last 7 days", "Since delivery"), `aria-label` "Période" / "Period". It is a GET `?period=` form on the frame page that submits on change (linkable, survives reload; default 7 days; the URL keeps the section anchor), with a visually-hidden "OK" button for no-script. Hit area 44px.
 - A muted caption under the choice (13px, one line): "Depuis le 3 janv." / "Since 3 Jan" for since delivery; "Depuis la livraison · 90 derniers jours" when capped by retention (D-09). Nothing for 24 h and 7 days.
 
 **Counts** (one flat run of Console key-value rows, `ui_groups.row` with `console_only.row_icon_html`, zebra every second row, no rule; name 14px full ink, value 14px right-aligned or after the key column, detail 13px muted). Six rows, always these, in this order:
@@ -159,18 +157,18 @@ Same section, same place (last support section, after Access/Tools/Identity), st
 | Redessins / Redraws | count | none | `icon-device` |
 
 Rules:
-- A non-zero Crashes, Failed wakes, Wi-Fi failures or failed-update count adds the amber dot **before the value** (`--color-status-warn`; red `--color-status-error` for Crashes and failed updates), word stays the number; a zero count has no dot. Colour is never the only signal because the number is shown.
-- Check-ins received below 80 % of expected: amber dot (discretion; the attention thresholds of D-11 are about consecutive misses, this is a display hint only and not a threshold the Fleet list uses).
+- Status is carried by the **row icon**: a non-zero Crashes, Failed wakes, Wi-Fi failures or failed-update count colours the row icon AND its value amber (`--color-status-warn`; red `--color-status-error` for Crashes and failed updates). No dot before the value. A zero count keeps the muted icon. Colour is never the only signal because the number is shown.
+- Check-ins received below 80 % of expected: amber icon and value (discretion; the attention thresholds of D-11 are about consecutive misses, this is a display hint only and not a threshold the Fleet list uses).
 - A value the frame never reported for the whole period reads "Non communiqué" / "Not reported" (muted), never 0.
 - Before the first check-in (since delivery with no data): the counts block is replaced by one row "Pas encore de contact" / "No contact yet" (muted). With 24 h and 7 days and no data the same row.
-- Numbers use the language's thousands separator (narrow no-break space in French). Counts update with the period without a flash: the page reloads, the segmented control carries its selection (`data-tabs-carry` page transition).
+- Numbers use the language's thousands separator (narrow no-break space in French). Counts update with the period without a flash: the page reloads, the select shows the chosen period.
 - Phone: rows 52px, name over one muted line, value at the right; no table, no chart.
 
 ### 4. Fleet list: "À surveiller" group
 
 In `fleet_frames_list.list_panel_html`, one new group **first**, before Live: `_group(_GROUP_ATTENTION, …, "attention")` → label "À surveiller · 2" / "Needs attention · 2" (same `label · count` pattern, sub-heading voice, `data-filter-day-group`). Hidden when empty. A frame in it is **not** repeated under "En service" (D-10); pending and retired frames are never in it. Zebra runs on across groups (the group's `first` offset shifts Live by the attention count).
 
-Row: the same `fleet-frame-row` (status dot, name, value = last seen, chevron; whole row a link; 36px desktop, 44px phone, name and caption on one line as built). The caption slot (`.fleet-frame-state`) carries **one reason line** instead of the status word, in 13px muted, wrapping rather than ellipsis:
+Row: the same `fleet-frame-row` (status dot, name, value = last seen, chevron; whole row a link; 36px desktop). The caption slot (`.fleet-frame-state`) carries **one reason line** instead of the status word, in 13px muted. Desktop: name and reason on one line. Phone (< 960px): the reason sits on **its own line under the name** (row grows to 2 lines, never a wrap in the middle of the reason):
 
 | Reason (priority order, first shown) | FR | EN |
 |-----|----|----|
@@ -187,20 +185,19 @@ When a frame has several reasons the line shows the first by priority followed b
 
 **Sidebar entry** (`ui/nav.py`, new Console entry, discretion on position: after Users): `icon-message`, label "Retours" / "Feedback" (one simple name per page; fits 196px), route `/console/feedback`. With unread items it ends in the count: a plain numeral at the right edge of the item, 13px, `--color-text` at 70%, tabular, **no pill, no badge fill**; `aria-label` of the link gets ", 3 non lus" / ", 3 unread" (visually hidden text). Hidden at zero. Current item = tint + semibold as other items. Phone: the five bar cells are unchanged; "Retours" is a row of the **More** sheet (icon, name, count at the right, chevron) and the More cell shows the existing severity-dot position as the Unread dot (filled `--color-accent`, `aria-hidden`; the More cell’s accessible name gains ", 3 non lus" / ", 3 unread") while unread > 0 (discretion). Compact title bar on a phone: "Retours" has no back label; a feedback detail’s back label is "Retours".
 
-**List page** (`/console/feedback`, title "Retours"): **focal point** = the first unread row: unread rows carry the Unread dot and a semibold frame name, read rows are regular, so the eye lands on what needs reading; the filter and ⋮ menu are secondary.
+**List page** (`/console/feedback`, title "Retours"): **focal point** = the first unread row: unread rows carry the Unread dot and a semibold sender name, read rows are regular, so the eye lands on what needs reading; the filter and ⋮ menu are secondary.
 - Header: h1 "Retours", then the filter row, then a ⋮ row menu at the right (see 6).
 - Filter by frame (D-12 only asks for this): ≥ 960px a `filter-chip` "Tous les cadres" / "All frames" that opens the shared Console filter menu listing frames (chip takes the frame's name once chosen, 30px, strong edge); < 960px one "Cadre / Tous ›" row on the zebra tint with the NATIVE select laid over it (`.filter-pick`, same as the Editor). Choice is a GET `?frame=<id>`; no-script works through a hidden submit. Shown only when feedback exists for 2 or more frames (empty or single-frame blocks hidden).
-- Rows: `ui_groups.row` flat list under **day headings** (13px uppercase on a strong rule, as Activity), newest first, 2 lines + excerpt, 56px at least, every second row on `--console-zebra`, whole row a link, chevron at the right.
-  - Line 1: frame name, 14px, semibold if Unread else regular.
-  - Line 2 (caption 13px muted): state dot + word, " · " sender e-mail, " · " relative time ("il y a 2 h").
-  - Line 3: the first two lines of the message, 13px, full ink, clamped with an ellipsis (the one place an ellipsis is accepted: the full text is one tap away).
+- Rows: `ui_groups.row` flat list under **day headings** (13px uppercase on a strong rule, as Activity), newest first, 2 lines, **no message preview** (approved mockup), 56px at least, every second row on `--console-zebra`, whole row a link, chevron at the right.
+  - Line 1 (the row title, owner's ask): sender first and last name (e-mail when the account has no name), 14px, semibold if Unread else regular.
+  - Line 2 (caption 13px muted): state dot + word, " · " frame name, " · " relative time ("il y a 2 h").
 - States as colour dots + words: Unread = the Unread dot (filled `--color-accent`), "Non lu"; Read = hollow dot, "Lu"; Done = green dot, "Traité". Order is chronological, state does not reorder.
 - Pager: the shared Console pager at 50 rows.
 - Empty (no feedback at all): one muted caption line "Aucun retour pour l’instant." / "No feedback yet." No illustration, no button. Empty after a frame filter: "Aucun retour pour ce cadre." with a "Tous les cadres" text link.
 
 **Detail** (`/console/feedback/<id>`): from 1200px the list stays as a 360px column and the detail fills the rest (as Fleet); from 960 to 1199px and on a phone the detail is a screen of its own with the `.console-back` link "Retours" / "Feedback". Opening it sets Unread to Read automatically on the server (D-13); no button for that. Sections, one hairline above each heading, 56px apart:
 
-1. Header: h1 = frame name (19px) with its state dot before it on a phone's compact bar; one caption line under it "dot Non lu · sender@example.com · 17 déc. 2026, 14:32". The sender line links nothing (no profile page).
+1. Header: h1 = sender first and last name (19px; e-mail when no name) with its state dot before it on a phone's compact bar; one caption line under it "dot Non lu · Kitchen · 17 déc. 2026, 14:32" (state, frame name, date); in the detail rows "Envoyé par" shows the name with the e-mail as a muted line under it. The sender line links nothing (no profile page).
 2. **Message** (sub-heading): the full text, 14px, `white-space: pre-wrap`, `overflow-wrap: anywhere`, on a flat `--console-zebra` block, radius 6px, no border. Rendered escaped, never as markup; links are not made clickable (discretion, avoids phishing from a tester's text).
 3. **État du cadre à l’envoi** / **Frame state when sent** (sub-heading): key-value rows with the standard key column, zebra: Cadre (frame name, a link with chevron to the frame's Console page), Envoyé par, Batterie ("42 %"), Dernier contact ("il y a 12 min", with the absolute time in the title), Version du logiciel, Problèmes récents ("Aucun" / "1 plantage, 2 réveils échoués sur 24 h"). Rows for a value that was not known at sending are hidden (empty blocks hidden), never "—". No SSID, BSSID, IP or place row exists in any language (DIAG-02).
 4. **Action**: the one primary job is **Marquer comme traité** / **Mark as done**: a 30px secondary button with `icon-check` in the page header at the right (≥ 960px); on a phone a chevron-style row with a check icon at the end of the page (44px, name in full ink; the row's button laid over the row). POST + CSRF, redirects to the same detail with the state dot now green and word "Traité", plus a Console toast "Marqué comme traité" / "Marked as done" (flat, 6px radius). No confirmation dialog (reversible).
@@ -231,7 +228,7 @@ All strings are `i18n.msg` with a French entry in `companion/i18n_fr/`; none con
 
 | Element | English | French |
 |---------|---------|--------|
-| Home pill | Give feedback | Donner mon avis |
+| Home pill | Feedback (aria-label Give feedback) | Avis (aria-label Donner mon avis) |
 | Invitation title | How is your frame doing? | Un avis sur votre cadre ? |
 | Invitation action | Give feedback | Donner mon avis |
 | Invitation dismiss (aria) | Dismiss | Ignorer |
@@ -289,14 +286,14 @@ Voice: second person plural ("votre") for testers (matches Home), administrator 
 - Sheet: `dialog` with `aria-labelledby`, focus in the textarea, focus returns to the pill or invitation action on close, Escape closes, no scrim close, 44px targets, visible 2px focus ring. Error text is tied to the field and announced.
 - Console: all rows, selects, chips, the ⋮ trigger and menu items keep a 44px hit area at 390px; text 4.5:1 in Light and Dark; state is dot plus word everywhere; the Unread dot has an `aria-hidden` glyph and the word is in text.
 - Reduced motion: no new animation; pill, invitation, sheet and toasts use existing motion tokens.
-- Breakpoints: personal pages unchanged (699.98px sheet rule); Console 960px (flat sidebar, segmented strip), 1200px (list column beside detail). The retours sidebar label fits 196px in French ("Retours").
+- Breakpoints: personal pages unchanged (699.98px sheet rule); Console 960px (flat sidebar), 1200px (list column beside detail). The retours sidebar label fits 196px in French ("Retours").
 - Browser tests per the project rule assert the served HTML/CSS and behaviour at 390px and desktop, Light/Dark, EN/FR, never source text: pill present on Home and opening the sheet; invitation absent before day 7, shown after, gone after dismiss or send; thank-you state; period choice changes the counts; attention group order, reason line and no duplicate under "En service"; Retours count in sidebar, mark read on open, mark done; CSV links are admin-only.
 
 ---
 
 ## Claude's discretion (summary)
 
-Pill position after Place; invitation priority below trouble notices; 1000-character and 5-per-day limits and counter threshold; period control as segmented links on desktop and native select row on phone; red/amber split for attention dots and the "· +N" suffix; sidebar position after Users, phone access through More with a dot; two new sprite icons (`icon-message`, `icon-download`); detail master/detail from 1200px; no state filter on the list; menu-based downloads, file names and CSV columns; messages shown as plain text with no clickable links.
+Pill position after Place; invitation priority below trouble notices; 1000-character and 5-per-day limits and counter threshold; period control as a quiet native select on the Diagnostic heading line (phone and desktop); red/amber split for attention dots and the "· +N" suffix; sidebar position after Users, phone access through More with a dot; two new sprite icons (`icon-message`, `icon-download`); detail master/detail from 1200px; no state filter on the list; menu-based downloads, file names and CSV columns; messages shown as plain text with no clickable links.
 
 ---
 
@@ -318,4 +315,4 @@ Pill position after Place; invitation priority below trouble notices; 1000-chara
 - [ ] Dimension 5 Spacing: PASS
 - [ ] Dimension 6 Registry Safety: PASS
 
-**Approval:** pending (owner approval of the image mockups, D-17, before any UI code)
+**Approval:** approved 2026-12-17 (owner approved the image mockups, D-17; final renders in the project files folder phase-84-maquettes, latest v2 to v5)

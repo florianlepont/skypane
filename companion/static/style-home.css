@@ -201,6 +201,191 @@
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-text) 50%, transparent);
 }
 
+/* The feedback invitation: the bubble in a round sky chip, the title with
+ * its action right under it, and the 44px cross at the far right. */
+.toast--docked.home-invite {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-14) var(--space-sm) var(--space-14) var(--space-md);
+  font-size: var(--font-body-size);
+}
+
+.home-invite .toast__icon {
+  align-self: center;
+  margin-top: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--sky-top) 0%, var(--sky-mid) 60%, var(--sky-bottom) 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text) 8%, transparent);
+  color: var(--color-text);
+}
+
+.home-invite .toast__icon .toast__glyph {
+  width: 20px;
+  height: 20px;
+}
+
+.home-invite .toast__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: center;
+  gap: var(--space-xs);
+  padding: 0;
+}
+
+.home-invite .toast__title {
+  font-weight: var(--weight-regular);
+}
+
+/* A text link with a 44px hit area drawn around it, so the title and the
+ * link stay 4px apart. */
+.home-invite__action {
+  position: relative;
+  color: var(--color-accent);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-invite__action::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(-1 * var(--space-sm));
+  right: calc(-1 * var(--space-sm));
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.home-invite__dismiss-form {
+  display: flex;
+  align-self: center;
+  flex: none;
+  margin: 0 0 0 auto;
+}
+
+/* The invitation sits 24px under the title block like every Home block: the
+ * frame button's clearance only matters for a taller notification. */
+.site-header:has(.frame-menu) ~ .dashboard-main .home-facts:has(> .home-invite) {
+  margin-top: 0;
+}
+
+@media (min-width: 960px) {
+  .toast--docked.home-invite {
+    box-sizing: border-box;
+    width: min(100%, 36rem);
+  }
+}
+
+/* The Feedback pill is the compact one: a bubble and a short word. */
+.home-pill--feedback {
+  gap: var(--space-6);
+}
+
+/* The feedback sheet: the label row with its counter, the text field (the
+ * personal field look, 16px text so iOS does not zoom) and the one caption
+ * that says the frame's state is attached. */
+.feedback-field {
+  display: grid;
+  text-align: start;
+}
+
+.feedback-field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.feedback-field__head label {
+  margin: 0;
+}
+
+.feedback-field__counter {
+  flex: none;
+  font-size: var(--font-caption-size);
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.feedback-field__counter.is-exhausted {
+  color: var(--color-status-error);
+}
+
+.feedback-field textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-12) var(--space-md);
+  background: var(--color-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--font-body-size);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.feedback-field textarea:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.feedback-field textarea[aria-invalid="true"] {
+  border-color: var(--color-status-error);
+}
+
+.feedback-field__caption {
+  margin: 0;
+  font-size: var(--font-caption-size);
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.feedback-field__caption a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text);
+}
+
+@media (max-width: 699.98px) {
+  /* Four rows on a phone, so the keyboard leaves the buttons in view. */
+  .feedback-field textarea {
+    height: calc(6em + 2 * var(--space-12) + 2px);
+  }
+}
+
+/* The sheet's and the thank-you's illustration: a filled speech bubble on
+ * the password sheet's patch of sky, with three dots or a check mark. */
+.feedback-hero__bubble {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -24px 0 0 -24px;
+  overflow: visible;
+}
+
+.feedback-hero__check {
+  fill: none;
+  stroke: var(--sky-mid);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.feedback-hero__spark {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  fill: var(--color-status-warn);
+}
+
 /* The flight card: the picture beside its flight. */
 .home-flight {
   display: flex;

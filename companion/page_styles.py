@@ -27,6 +27,7 @@ _EXACT = {
     "/users": ("admin", "console", "console-lists", "console-phone"),
     "/audit": ("admin", "console", "console-lists", "console-phone"),
     "/console/versions": ("admin", "console", "console-lists", "console-phone"),
+    "/console/feedback": ("admin", "console", "console-lists", "console-phone"),
     "/update": ("admin", "console", "console-phone"),
     "/update-settings": ("admin",),
     "/frame-settings": ("admin",),
@@ -50,9 +51,18 @@ def _with_components(areas):
         if any(area in _COMPONENT_FAMILIES[name] for area in areas)) + areas
 
 
+# A page under one of these prefixes links the sheets of the page the prefix names.
+_FAMILY_PREFIXES = (("/console/feedback/", "/console/feedback"),)
+
+
 def route_of(path):
-    """`path` without its frame prefix (`/devices/<id>`): the route a page is registered under."""
-    return _DEVICE_PREFIX.sub("", path) or "/"
+    """`path` without its frame prefix (`/devices/<id>`): the route a page is registered under.
+    A feedback message is styled as the feedback list."""
+    route = _DEVICE_PREFIX.sub("", path) or "/"
+    for prefix, family in _FAMILY_PREFIXES:
+        if route.startswith(prefix):
+            return family
+    return route
 
 
 def is_known_route(path):

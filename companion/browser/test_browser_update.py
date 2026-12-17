@@ -428,7 +428,7 @@ _OVERFLOW_PROBE = (
 def test_more_sheet_fits_the_console_overflow_links_at_phone_widths(
         new_context, server, viewport, lang):
     """At 375px and 390px, in English and French: the Console tab bar's More
-    sheet on the Releases page holds exactly the Account row, the audit log, the release
+    sheet on the Releases page holds exactly the Account row, Feedback, the audit log, the release
     policy and the switch back to the personal space (every other Console page is in the bar), with a measured hit box
     at least 44px tall, no wrapping or truncated text, the "More" summary
     cell's own box unchanged from another tab-bar cell's, and the header
@@ -450,9 +450,9 @@ def test_more_sheet_fits_the_console_overflow_links_at_phone_widths(
 
         links = page.locator(_MORE_SHEET_LINK_SELECTOR)
         count = links.count()
-        assert count == 4, (
-            "expected exactly 4 links (Account, Activity, Release policy, the space switch) in "
-            "the More sheet at %dpx/%s, got %d" % (viewport["width"], lang, count))
+        assert count == 5, (
+            "expected exactly 5 links (Account, Feedback, Activity, Release policy, the space "
+            "switch) in the More sheet at %dpx/%s, got %d" % (viewport["width"], lang, count))
 
         heights = []
         for index in range(count):
@@ -836,8 +836,8 @@ def test_in_flight_states_fit_and_offer_only_what_the_server_would_accept(
 
 def test_desktop_sidebar_frame_tools_group_fits_with_no_overlap(new_context, server):
     """At 1280px, the Console sidebar has no Frame tools group (Health, Device and
-    Releases are in the Fleet view) and its eight links (Fleet, Users, Airline editor,
-    Audit log, Release policy, System, My frames, Account) stack with no overlap.
+    Releases are in the Fleet view) and its nine links (Fleet, Users, Feedback, Airline
+    editor, Audit log, Release policy, System, My frames, Account) stack with no overlap.
     """
     context = new_context(viewport=VIEWPORT_DESKTOP)
     try:
@@ -847,7 +847,7 @@ def test_desktop_sidebar_frame_tools_group_fits_with_no_overlap(new_context, ser
         assert page.locator(".nav-group--frame-tools").count() == 0
         links = page.locator(".sidebar-nav a.sidebar-link")
         count = links.count()
-        assert count == 8, "expected exactly 8 Console sidebar links, got %d" % (count,)
+        assert count == 9, "expected exactly 9 Console sidebar links, got %d" % (count,)
         boxes = [links.nth(i).bounding_box() for i in range(count)]
         for index in range(count - 1):
             upper, lower = boxes[index], boxes[index + 1]

@@ -137,6 +137,18 @@
     white-space: nowrap;
   }
 
+  /* A frame in the Needs attention group: its reason takes a line of its own under the name, so
+   * the row grows to two lines and the reason is never broken in the middle. */
+  .dashboard-shell--console .fleet-frame-row--attention .row__text {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame-row--attention .row__detail {
+    flex: none;
+  }
+
   /* The floating tab bar sits on the Console's flat page colour with the Console's hairline, not
    * on the personal pages' glass surface and darker edge. */
   html:has(.dashboard-shell.dashboard-shell--console) .tab-bar,
@@ -534,6 +546,16 @@
     max-width: none;
     padding-inline-start: calc(14px + var(--space-sm));
     text-align: start;
+  }
+
+  /* The period choice on the Diagnostics heading line keeps the 16px field text of a phone. */
+  .dashboard-shell.dashboard-shell--console .diag-period select {
+    font-size: var(--console-field-touch-size);
+  }
+
+  /* Its 44px box is pulled back to the heading's line height, so the line keeps its height. */
+  .dashboard-shell--console .fleet-frame #fleet-section-diagnostics > .diag-period {
+    margin-block: calc((1.3 * var(--console-subheading-size) - var(--console-hit)) / 2);
   }
 
   /* The list says which frame and when it was seen; the owner is the Access section's. */
@@ -1496,5 +1518,22 @@
     font-size: var(--console-text-size);
     font-weight: var(--weight-semibold);
     text-align: start;
+  }
+}
+
+/* Feedback on a phone: its More sheet row ends in the unread count before the chevron, and the
+ * More cell carries the Unread dot (the accent) in the severity dot's place while feedback is
+ * unread. */
+@media screen and (max-width: 959.98px) {
+  html:has(.dashboard-shell.dashboard-shell--console) .tab-bar__more-panel .tab-bar__count {
+    flex: none;
+    font-size: var(--console-caption-size);
+    font-weight: var(--weight-regular);
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  html:has(.dashboard-shell.dashboard-shell--console) .tab-bar .nav-notification--unread {
+    background: var(--color-accent);
   }
 }

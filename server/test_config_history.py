@@ -1451,10 +1451,15 @@ def test_record_wake_epoch_writes_only_when_the_interval_changes(tmp_path):
         pytest.fail("each epoch must carry the instant the new interval took effect, got %r" % ([dict(r) for r in rows],))
 
 
-def test_nothing_under_companion_reads_the_epoch_table():
-    """no file under companion/ so much as mentions wake_epochs - the table accrues data for a later phase and nothing here reads it"""
-    # If a drawing reads this table, the drawing goes back to being
-    # blank until the epochs accrue, so nothing may read it yet.
+# The frame-health read model is the one companion reader of wake_epochs: it
+# counts the check-ins a frame owed from the recorded wake cadence.
+_EPOCH_TABLE_READERS = frozenset({os.path.join("companion", "frame_health.py")})
+
+
+def test_nothing_under_companion_but_the_health_model_reads_the_epoch_table():
+    """only companion/frame_health.py mentions wake_epochs under companion/ - the health read model owns the cadence reading and every page goes through it"""
+    # A page that queried the table itself would duplicate the cadence rules
+    # (display off, battery hold, unknown interval) and drift from them.
     offenders = []
     companion_root = os.path.join(REPO_ROOT, "companion")
     for dirpath, dirnames, filenames in os.walk(companion_root):
@@ -1463,15 +1468,22 @@ def test_nothing_under_companion_reads_the_epoch_table():
             if not filename.endswith((".py", ".html", ".css", ".js")):
                 continue
             full = os.path.join(dirpath, filename)
+            rel = os.path.relpath(full, REPO_ROOT)
+            if rel in _EPOCH_TABLE_READERS:
+                continue
             try:
                 with open(full) as fh:
                     if "wake_epochs" in fh.read():
-                        offenders.append(os.path.relpath(full, REPO_ROOT))
+                        offenders.append(rel)
             except OSError:
                 continue
     if offenders:
-        pytest.fail("wake_epochs is read by %r - it accrues data for a FUTURE phase and nothing in this one "
-            "may draw from it" % (offenders,))
+        pytest.fail("wake_epochs is read by %r - only the frame-health read model (%s) may read it; "
+            "go through that module instead" % (offenders, sorted(_EPOCH_TABLE_READERS)))
+    for rel in _EPOCH_TABLE_READERS:
+        with open(os.path.join(REPO_ROOT, rel)) as fh:
+            if "wake_epochs" not in fh.read():
+                pytest.fail("%s no longer reads wake_epochs - drop it from the allowed readers" % rel)
 
 
 def test_all_sql_uses_placeholders_not_string_formatting():

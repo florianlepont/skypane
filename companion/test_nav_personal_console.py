@@ -29,9 +29,10 @@ CONSOLE_BAR_EN = ["Fleet", "Users", "Editor", "System"]
 CONSOLE_BAR_FR = ["Flotte", "Équipe", "Éditeur", "Système"]
 SWITCH_TO_PERSONAL = {"en": "My frames", "fr": "Mes cadres"}
 CONSOLE_SIDEBAR_EN = [
-    "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "My frames", "Account"]
+    "Fleet", "Users", "Feedback", "Editor", "Activity", "Release policy", "System", "My frames",
+    "Account"]
 CONSOLE_SIDEBAR_FR = [
-    "Flotte", "Utilisateurs", "Éditeur", "Activité", "Politique de version", "Système",
+    "Flotte", "Utilisateurs", "Retours", "Éditeur", "Activité", "Politique de version", "Système",
     "Mes cadres", "Compte"]
 
 
@@ -155,9 +156,10 @@ def test_the_console_navigation_lists_the_console_pages_for_the_frame_in_view(
     assert [href for href, _text in _unscoped(cells)] == [
         "/fleet", "/users", "/airlines/manage", "/fleet?view=system"]
     assert [href for href, _text in _unscoped(sheet)] == [
-        "/account", "/audit", "/console/versions", "/"]
+        "/account", "/console/feedback", "/audit", "/console/versions", "/"]
     assert [text for _href, text in sheet] == [
-        sidebar_labels[7], sidebar_labels[3], sidebar_labels[4], SWITCH_TO_PERSONAL[lang]]
+        sidebar_labels[8], sidebar_labels[2], sidebar_labels[4], sidebar_labels[5],
+        SWITCH_TO_PERSONAL[lang]]
 
     sidebar = _sidebar_anchors(page)
     assert [text for _href, text in sidebar] == sidebar_labels
