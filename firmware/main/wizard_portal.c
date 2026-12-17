@@ -37,7 +37,7 @@ static const fp_wizard_text_t TEXT[2] = {
         "Le mot de passe doit faire de 8 à 63 caractères.",
         "Connexion du cadre…", "Au réseau « ", " ». Quelques secondes.",
         "Le cadre est connecté", "Sur le réseau « ", " ».",
-        "Touchez OK, puis scannez le code<br>du cadre avec l’appareil photo.",
+        "Cette page va se fermer. Scannez ensuite<br>le code du cadre avec l’appareil photo.",
         "OK",
         "Mot de passe refusé", "Vérifiez-le et réessayez.",
         "Réseau introuvable", "Rapprochez le cadre de la box et réessayez.",
@@ -57,7 +57,7 @@ static const fp_wizard_text_t TEXT[2] = {
         "The password must be 8 to 63 characters long.",
         "Connecting the frame…", "To the network “", "”. A few seconds.",
         "The frame is connected", "On the network “", "”.",
-        "Tap OK, then scan the code<br>on the frame with the camera.",
+        "This page will close. Then scan<br>the code on the frame with the camera.",
         "OK",
         "Password refused", "Check it and try again.",
         "Network not found", "Move the frame closer to the router and try "
@@ -362,7 +362,11 @@ void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
                         : s == FP_WIZARD_JOIN_JOINED ? t->ok_title
                         : s == FP_WIZARD_JOIN_REFUSED ? t->refused_title
                                                       : t->lost_title;
-    head(b, lang, title, trying ? FP_WIZARD_JOIN_NOSCRIPT : NULL);
+    const char *extra = trying ? FP_WIZARD_JOIN_NOSCRIPT
+                        : s == FP_WIZARD_JOIN_JOINED && ok_button
+                            ? FP_WIZARD_JOINED_CLOSE
+                            : NULL;
+    head(b, lang, title, extra);
     /* Back leads to the password page, except once joined: the frame is
      * done with its own pages. */
     step_bar(b, lang, 3, s == FP_WIZARD_JOIN_JOINED ? NULL : "/net?s=",
