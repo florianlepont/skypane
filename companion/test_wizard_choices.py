@@ -218,3 +218,24 @@ def test_french_pages(rig):
     page = parse_html(body.decode("utf-8"))
     assert page.select_one("h1").text() == "C’est prêt"
     assert page.select_one("button").text() == "Voir mon cadre"
+
+
+def test_on_the_frame_s_network_finish_hands_the_phone_back_to_the_frame(rig, monkeypatch):
+    session, _device, directory = _claimed(rig)
+    _choose(rig, session)
+    # The frame cannot update while it shares its network: no "One moment".
+    monkeypatch.setattr(
+        firmware_frames, "frame_update_for",
+        lambda ctx, device: {"owner_state": "pending", "held": None})
+    on_frame = session + "; sp_frame_net=1"
+    status, _h, page = _get(rig, wizard_ready_page.READY_ROUTE, on_frame)
+    assert status == 200 and page.select_one("h1").text() == "It's ready"
+    assert page.select_one("form button").text() == "Finish"
+    status, headers, body = _post(rig, on_frame, wizard_ready_page.READY_ROUTE, {})
+    assert status == 200
+    page = parse_html(body.decode("utf-8"))
+    assert page.select_one('meta[http-equiv="refresh"]').attrs["content"] == (
+        "0;url=http://192.168.4.1/fin")
+    assert page.select_one("a.btn").attrs["href"] == "http://192.168.4.1/fin"
+    assert "sp_frame_net=;" in headers["Set-Cookie"] and "Max-Age=0" in headers["Set-Cookie"]
+    assert not wizard_state.is_open(directory)

@@ -35,10 +35,11 @@ static void route_cases(void)
     assert(fp_portal_route("GET", "/wifi") == FP_PORTAL_WIFI);
     assert(fp_portal_route("GET", "/join?s=home") == FP_PORTAL_JOIN);
     assert(fp_portal_route("GET", "/status") == FP_PORTAL_STATUS);
-    assert(fp_portal_route("POST", "/bye") == FP_PORTAL_BYE);
-    assert(fp_portal_route("GET", "/bye") == FP_PORTAL_REDIRECT);
+    assert(fp_portal_route("GET", "/fin") == FP_PORTAL_FIN);
+    assert(fp_portal_route("POST", "/fin") == FP_PORTAL_REDIRECT);
+    assert(fp_portal_route("POST", "/bye") == FP_PORTAL_REDIRECT);
     assert(fp_portal_route("GET", "/a320.webp") == FP_PORTAL_PLANE);
-    assert(fp_portal_route("GET", "/panel.webp") == FP_PORTAL_PANEL);
+    assert(fp_portal_route("GET", "/panel.webp") == FP_PORTAL_REDIRECT);
     assert(fp_portal_route("GET", "/wifi/x") == FP_PORTAL_REDIRECT);
     assert(fp_portal_route("GET", "/save") == FP_PORTAL_REDIRECT);
     assert(fp_portal_route("POST", "/") == FP_PORTAL_REDIRECT);

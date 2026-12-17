@@ -75,11 +75,12 @@ def page_head_html(title, subtitle):
 
 
 def document(title, body, step, ui_theme="auto", back_href=None, refresh_s=None,
-             scripts=(), styles=(), shell_class=""):
+             scripts=(), styles=(), shell_class="", refresh_url=None):
     """The whole wizard document for a page titled `title` (already
     translated) at step `step`, around `body` (already safe markup), with a
     Back link to `back_href` unless it is None; a page that waits on the
-    frame reloads itself every `refresh_s` seconds. `scripts` and `styles`
+    frame reloads itself every `refresh_s` seconds, or goes to the fixed
+    address `refresh_url` after them. `scripts` and `styles`
     are the page's own fixed static addresses, deferred scripts in order;
     `shell_class` is one fixed modifier class of the page's column."""
     theme = ui_theme if ui_theme in layout.UI_THEME_CHOICES else "auto"
@@ -88,7 +89,9 @@ def document(title, body, step, ui_theme="auto", back_href=None, refresh_s=None,
         "ui_theme": layout.escape_html(theme),
         "head_meta": ui_base.head_meta_html(theme),
         "refresh": "" if refresh_s is None else (
-            '<meta http-equiv="refresh" content="%d">\n' % int(refresh_s)),
+            '<meta http-equiv="refresh" content="%d%s">\n' % (
+                int(refresh_s),
+                "" if refresh_url is None else ";url=" + layout.escape_html(refresh_url))),
         "title": layout.escape_html(title),
         "site_title": layout.escape_html(ui_base.SITE_TITLE),
         "favicon_link": ui_base.FAVICON_LINK_HTML,

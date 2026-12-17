@@ -28,6 +28,10 @@
 #define DNS_MAX_LEN (384)
 
 #define RX_LEN (300)
+/* The largest answer relayed: an Ethernet-sized datagram. */
+#define RELAY_LEN (1500)
+/* How long the relay waits for the upstream server's answer. */
+#define RELAY_WAIT_MS (1500)
 
 static const char *TAG = "fp_dns";
 
@@ -35,6 +39,11 @@ static const char *TAG = "fp_dns";
 struct dns_server_handle {
     bool started;
     TaskHandle_t task;
+    /* Once set (network byte order), every query is passed to this
+     * server and its answer handed back, instead of the wildcard answer. */
+    volatile uint32_t upstream;
+    int up_sock;
+    uint8_t relay_buf[RELAY_LEN];
     int num_of_entries;
     dns_entry_pair_t entry[];
 };
@@ -67,6 +76,47 @@ static void note_question(const char *name, uint16_t qtype, void *ctx)
 {
     (void)ctx;
     ESP_LOGI(TAG, "dns q %.64s t=%u", name, (unsigned)qtype);
+}
+
+
+/* Passes one query to the upstream server and waits for the answer that
+ * carries the same id. Returns its length in h->relay_buf, or -1. */
+static int relay_query(dns_server_handle_t h, const char *query, int len)
+{
+    if (len < 2) {
+        return -1;
+    }
+    if (h->up_sock < 0) {
+        h->up_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
+        if (h->up_sock < 0) {
+            return -1;
+        }
+        struct timeval tv = { .tv_sec = RELAY_WAIT_MS / 1000,
+                               .tv_usec = (RELAY_WAIT_MS % 1000) * 1000 };
+        setsockopt(h->up_sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    }
+    struct sockaddr_in up = { .sin_family = AF_INET, .sin_port = htons(DNS_PORT) };
+    up.sin_addr.s_addr = h->upstream;
+    if (sendto(h->up_sock, query, len, 0, (struct sockaddr *)&up, sizeof(up)) < 0) {
+        return -1;
+    }
+    for (;;) {
+        int n = recvfrom(h->up_sock, h->relay_buf, sizeof(h->relay_buf), 0, NULL, NULL);
+        if (n < 0) {
+            return -1; /* timed out: the phone asks again */
+        }
+        if (n >= 2 && h->relay_buf[0] == (uint8_t)query[0] &&
+            h->relay_buf[1] == (uint8_t)query[1]) {
+            return n;
+        }
+    }
+}
+
+void dns_server_set_upstream(dns_server_handle_t h, uint32_t addr)
+{
+    if (h) {
+        h->upstream = addr;
+    }
 }
 
 /*
@@ -128,9 +178,16 @@ void dns_server_task(void *pvParameters)
                 // Null-terminate whatever we received and treat like a string...
                 rx_buffer[len] = 0;
 
-                uint8_t reply[DNS_MAX_LEN];
-                int reply_len = fp_dns_reply((const uint8_t *)rx_buffer, (size_t)len, reply,
-                                             sizeof(reply), lookup_rule, note_question, handle);
+                uint8_t reply_buf[DNS_MAX_LEN];
+                const uint8_t *reply = reply_buf;
+                int reply_len;
+                if (handle->upstream) {
+                    reply_len = relay_query(handle, rx_buffer, len);
+                    reply = handle->relay_buf;
+                } else {
+                    reply_len = fp_dns_reply((const uint8_t *)rx_buffer, (size_t)len, reply_buf,
+                                             sizeof(reply_buf), lookup_rule, note_question, handle);
+                }
 
                 ESP_LOGD(TAG, "Received %d bytes from %s | DNS reply with len: %d", len, addr_str, reply_len);
                 if (reply_len <= 0) {
@@ -160,6 +217,7 @@ dns_server_handle_t start_dns_server(dns_server_config_t *config)
     ESP_RETURN_ON_FALSE(handle, NULL, TAG, "Failed to allocate dns server handle");
 
     handle->started = true;
+    handle->up_sock = -1;
     handle->num_of_entries = config->num_of_entries;
     memcpy(handle->entry, config->item, config->num_of_entries * sizeof(dns_entry_pair_t));
 
@@ -172,6 +230,9 @@ void stop_dns_server(dns_server_handle_t handle)
     if (handle) {
         handle->started = false;
         vTaskDelete(handle->task);
+        if (handle->up_sock >= 0) {
+            close(handle->up_sock);
+        }
         free(handle);
     }
 }

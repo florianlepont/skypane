@@ -20,6 +20,7 @@ typedef struct {
     const char *ok_title, *ok_pre, *ok_post, *go;
     const char *refused_title, *refused_hint, *lost_title, *lost_hint, *retry;
     const char *sig_strong, *sig_good, *sig_weak, *open;
+    const char *fin_title, *fin_line;
 } fp_wizard_text_t;
 
 static const fp_wizard_text_t TEXT[2] = {
@@ -41,6 +42,7 @@ static const fp_wizard_text_t TEXT[2] = {
         "Réseau introuvable", "Rapprochez le cadre de la box et réessayez.",
         "Réessayer",
         "Signal fort", "Signal moyen", "Signal faible", "ouvert",
+        "C’est terminé", "Votre première image arrive sur le cadre.",
     },
     {
         "DEPARTURE", "NEW<br>YORK", "Welcome",
@@ -60,6 +62,7 @@ static const fp_wizard_text_t TEXT[2] = {
         "again.",
         "Try again",
         "Strong signal", "Fair signal", "Weak signal", "open",
+        "All done", "Your first picture is on its way to the frame.",
     },
 };
 
@@ -106,7 +109,7 @@ bool fp_wizard_continue_url(char *out, size_t cap, const char *origin,
         !fp_claim_token_valid(token)) {
         return false;
     }
-    int n = snprintf(out, cap, "%s/welcome?t=%s", origin, token);
+    int n = snprintf(out, cap, "%s/welcome?t=%s&w=1", origin, token);
     if (n < 0 || (size_t)n >= cap) {
         memset(out, 0, cap);
         return false;
@@ -342,8 +345,6 @@ static void join_ok(fp_portal_buf_t *b, const fp_wizard_text_t *t,
 {
     put(b, FP_WIZARD_MARK_OK);
     title_block(b, t->ok_title, t->ok_pre, ssid, t->ok_post);
-    put(b, "<div class=\"thumb\" aria-hidden=\"true\"><img src=\"/panel.webp\" "
-           "alt=\"\"></div>");
     if (continue_url && continue_url[0]) {
         put(b, "<a class=\"btn\" id=\"go\" href=\"");
         put_esc(b, continue_url);
@@ -389,11 +390,21 @@ void fp_wizard_page_join(fp_portal_buf_t *b, fp_portal_lang_t lang,
         tail(b, FP_WIZARD_JOIN_JS);
     } else if (s == FP_WIZARD_JOIN_JOINED) {
         join_ok(b, t, name, continue_url);
-        tail(b, continue_url && continue_url[0] ? FP_WIZARD_GO_JS : NULL);
+        tail(b, NULL);
     } else {
         join_failed(b, t, name, s == FP_WIZARD_JOIN_REFUSED);
         tail(b, NULL);
     }
+}
+
+void fp_wizard_page_fin(fp_portal_buf_t *b, fp_portal_lang_t lang)
+{
+    const fp_wizard_text_t *t = text(lang);
+    head(b, lang, t->fin_title, NULL);
+    put(b, "<div class=\"hero\">" FP_WIZARD_MARK_OK);
+    title_block(b, t->fin_title, t->fin_line, NULL, NULL);
+    put(b, "</div>");
+    tail(b, NULL);
 }
 
 void fp_wizard_status_json(fp_portal_buf_t *b, fp_wizard_join_t s)

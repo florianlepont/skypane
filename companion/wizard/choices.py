@@ -10,7 +10,7 @@ Security invariants:
 """
 import time
 
-from companion import device_scope, firmware_frames, layout, route_types, theme_preview
+from companion import device_scope, firmware_frames, layout, route_types, theme_preview, welcome
 from companion.pages import wizard_look_page as look_page, wizard_ready_page as ready_page
 from companion.wizard import flow, steps
 from server import device_config, screen_layouts, wizard_state
@@ -124,18 +124,28 @@ def handle_ready_get(h, m):
         wizard_state.mark_choices_done(device.state_dir)
     except OSError:
         pass
+    # On the frame's own network the frame cannot install an update until
+    # the wizard lets it go, so "One moment" would never end there.
+    finish = welcome.on_frame_network(h)
     return h.send_html(200, ready_page.render(
         h._resolved_ui_theme(), steps.previous_route(steps.READY_KEY), _picture_src(device),
-        updating=_updating(h, device, int(time.time()))))
+        updating=not finish and _updating(h, device, int(time.time())), finish=finish))
 
 
 def handle_ready_post(h, m):
     """POST /start/ready ("See my frame"): the wizard closes for good and the
-    person lands on the frame's Home."""
+    person lands on the frame's Home. On the frame's own network ("Finish")
+    the page sends the phone to the frame's last page instead, which ends
+    the frame's sharing; a page rather than a redirect, as the form's
+    Content-Security-Policy keeps redirects on this site."""
     _principal, device = flow.open_wizard(h)
     if device is None:
         return h.redirect(steps.START_ROUTE)
     wizard_state.finish(device.state_dir)
+    if welcome.on_frame_network(h):
+        return h.send_html(
+            200, ready_page.handoff(h._resolved_ui_theme(), welcome.FRAME_FIN_URL),
+            set_cookies=(welcome.frame_net_cookie_header(False),))
     return h.redirect(device_scope.target_path(layout.HOME_ROUTE, device))
 
 

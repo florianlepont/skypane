@@ -72,6 +72,13 @@ dns_server_handle_t start_dns_server(dns_server_config_t *config);
  */
 void stop_dns_server(dns_server_handle_t handle);
 
+/**
+ * @brief Relays every later query to the DNS server at addr (IPv4, network
+ * byte order) and hands its answer back; 0 goes back to the wildcard
+ * answer. Used once the frame shares its own network with the phone.
+ */
+void dns_server_set_upstream(dns_server_handle_t handle, uint32_t addr);
+
 
 #ifdef __cplusplus
 }
