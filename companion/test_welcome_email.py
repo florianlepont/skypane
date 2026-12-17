@@ -82,13 +82,20 @@ def test_a_disabled_account_counts_as_no_invitation(rig):
 
 def test_a_known_address_goes_to_the_sign_in_with_the_address_prefilled(rig):
     cookie = welcome_cookie(rig.server)
-    status, headers, _b = _post_email(rig.server, cookie, "  Camille@Example.test ")
-    assert status == 303
-    target = urllib.parse.urlsplit(headers["Location"])
+    status, _h, body = _post_email(rig.server, cookie, "  Camille@Example.test ")
+    # A page that hops to the sign-in, never a redirect: the form's
+    # `form-action 'self'` would also stop the redirect to the provider.
+    assert status == 200
+    page = parse_html(body.decode("utf-8"))
+    refresh = page.select_one('meta[http-equiv="refresh"]').attrs["content"]
+    assert refresh.startswith("0;url=")
+    location = refresh[len("0;url="):]
+    assert page.select_one("a.login-card__link").attrs["href"] == location
+    target = urllib.parse.urlsplit(location)
     query = urllib.parse.parse_qs(target.query)
     assert target.path == "/login/auth0"
     assert query == {"next": ["/welcome/claim"], "login_hint": [INVITED]}
-    _s, start_headers, _b = http_request(rig.server.url(headers["Location"]))
+    _s, start_headers, _b = http_request(rig.server.url(location))
     authorize = urllib.parse.parse_qs(urllib.parse.urlsplit(start_headers["Location"]).query)
     assert authorize["login_hint"] == [INVITED]
 
