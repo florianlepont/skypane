@@ -611,7 +611,8 @@ def delete_user_guarded(
     frame. Otherwise, in the caller's transaction: the user's sessions go,
     each co-manager row of theirs goes (one audit row per frame, under
     `actor`), locations they created become unowned (administrators only see
-    them) and the row is deleted. Audit rows keep their actor label and id.
+    them), their feedback messages and invitation dismissals go, and the row
+    is deleted. Audit rows keep their actor label and id.
     """
     with _atomic(conn):
         if actor_user_id is not None and actor_user_id == target_user_id:
@@ -637,6 +638,8 @@ def delete_user_guarded(
             "UPDATE locations SET owner_user_id = NULL WHERE owner_user_id = ?",
             (target_user_id,),
         )
+        conn.execute("DELETE FROM feedback WHERE user_id = ?", (target_user_id,))
+        conn.execute("DELETE FROM feedback_prompts WHERE user_id = ?", (target_user_id,))
         return conn.execute(
             "DELETE FROM users WHERE id = ?", (target_user_id,)).rowcount > 0
 
