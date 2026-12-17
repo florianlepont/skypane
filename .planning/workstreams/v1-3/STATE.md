@@ -6,13 +6,13 @@ current_phase_name: Getting-Started Wizard and Gift Frames
 current_plan: N/A
 status: executing
 stopped_at: Phase 76 complete, Phase 77 in progress (bench and fw-v1.2.9 remain)
-last_updated: "2026-12-16T17:30:00.000Z"
-last_activity: 2026-12-16
-last_activity_desc: Phase 74.1 verification report added (owner go on 2026-12-16); Phase 76 complete
+last_updated: "2026-12-17T10:00:00.000Z"
+last_activity: 2026-12-17
+last_activity_desc: Phase 86 (Account and Data) verified live and closed
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 17
-  completed_phases: 13
+  completed_phases: 14
   total_plans: 125
   completed_plans: 115
   percent: 71

@@ -64,7 +64,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged. (completed 2026-12-15)
 - [x] **Phase 83: Faster Frame Check-Ins** - A frame reacts within seconds while someone is looking at it (15 s for 10 minutes after a visit or an action), says plainly when it is slow on purpose (display off, quiet hours, battery), and stops waiting hours after a network failure (backoff capped at 1 hour). (completed 2026-12-16; the backoff cap reaches frames with fw-v1.2.9)
 - [ ] **Phase 84: Beta Telemetry and Tester Feedback** - Once the beta frames are in their homes, the owner reads in one place how each frame is doing (check-ins, battery, crashes, Wi-Fi, updates, display) and what each tester says, sent from the personal app in a few taps, in English and French, inside the privacy record. (added 2026-12-16 at the owner's request)
-- [ ] **Phase 86: Account and Data** - A person changes their password and e-mail address and deletes their account and personal data from the personal app in two taps, and the administrator does the same from the Console even when the person owns a frame: the frames go to Retired emptied, places and the sign-in identity are erased, and the audit log keeps the trace without the address. (added 2026-12-16 at the owner's request, before the beta; password and address change added the same evening)
+- [x] **Phase 86: Account and Data** - A person changes their password and e-mail address and deletes their account and personal data from the personal app in two taps, and the administrator does the same from the Console even when the person owns a frame: the frames go to Retired emptied, places and the sign-in identity are erased, and the audit log keeps the trace without the address. (added 2026-12-16 at the owner's request, before the beta; password and address change added the same evening; completed 2026-12-17)
 - [ ] **Phase 85: Global Audit Before Delivery** - The whole product is audited one last time (UX, UI, security, code quality and tidiness, docs and tests) before or just after the frames are delivered, and every finding is fixed or recorded with the owner's decision. (added 2026-12-16 at the owner's request; the last phase of v1.3)
 
 ## Phase Details
@@ -562,7 +562,7 @@ Plans:
 
 **Decisions**: `86-CONTEXT.md` (owner, 2026-12-16); mockups in project files `suppression-compte/` and `compte-auth0/maquettes-v1/` (approved 2026-12-16).
 **Not in this phase**: journald and Caddy log retention, a data export, the lawyer's reading.
-**Plans:** 7/8 plans complete (4 waves)
+**Plans:** 8/8 plans complete (4 waves)
 
 Plans:
 - [x] 86-01-PLAN.md — Audit-log redaction: schema v7 and the redaction helper (wave 1)
@@ -572,7 +572,7 @@ Plans:
 - [x] 86-05-PLAN.md — Console: delete a person who owns a frame, table-form confirmation (wave 3)
 - [x] 86-07-PLAN.md — Account: change my password after a fresh sign-in (wave 3)
 - [x] 86-08-PLAN.md — Account: change my e-mail address after a fresh sign-in (wave 3)
-- [ ] 86-06-PLAN.md — Privacy text, docs, deploy and verification (wave 4, owner steps)
+- [x] 86-06-PLAN.md — Privacy text, docs, deploy and verification (wave 4, owner steps)
 
 ## Progress
 

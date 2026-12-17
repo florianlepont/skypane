@@ -767,8 +767,8 @@ reviewed by a lawyer.
 - [x] Decided: the hourly summary has no end date.
 - [x] The page wording is confirmed and the footer sentence is kept.
 - [x] The contact address for household requests is shown on `/frame-data`.
-- [ ] A person deletes their account and its data from Account, and an administrator from the
-      Console (ticked after the live check on a test account).
+- [x] A person deletes their account and its data from Account, and an administrator from the
+      Console (checked live on test accounts, 2026-12-17).
 - [x] The setup flow and the frame's label link to `/frame-data`, which opens without an account.
 - [x] The Caddy filter has been deployed (2026-12-02). `X-Wake-Stats` no longer appears in the
       lines written since; the `X-Diag` filter is the same rule and is proven once a frame sends
