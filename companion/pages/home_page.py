@@ -4,7 +4,7 @@ busy the runway has been and what it showed recently.
 
 Top to bottom, one column: the title block (the frame's name, its state and
 the next update), the notification while the frame needs help, the flight card (the picture on the frame beside its flight), the
-pills (Screen switch, Quiet hours, place, battery), the statistics card (today
+pills (Screen switch, Quiet hours, place, feedback, battery), the statistics card (today
 by hour or the week by day) and the strip of recent flights. Home links to no
 Health page (Health is an administrator's Console page), and neither a user
 nor an administrator sees the attention bar here. The flight card, the
@@ -24,8 +24,8 @@ import companion.page_context as page_context
 import companion.ui.modal as ui_modal
 import companion.user_view as user_view
 from companion.pages import (
-    home_battery_row, home_diag_note, home_flight_card, home_info_panels, home_notice, home_pills,
-    home_recent_strip, home_state, home_stats)
+    home_battery_row, home_diag_note, home_feedback, home_flight_card, home_info_panels, home_notice,
+    home_pills, home_recent_strip, home_state, home_stats)
 from companion.settings import quiet_hours, wake_interval
 from server import history_db
 from server.plane import name_overrides
@@ -217,11 +217,39 @@ def quiet_hours_dialog_html(ctx, errors=None, submitted=None):
         focus_title=True)
 
 
-def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
+def _facts_html(ctx, notice, feedback):
+    """The one docked toast under the title block, by priority: the frame's
+    notification (or an administrator's attention row), the diagnostic
+    note, then the feedback invitation."""
+    first = (notice or ("" if user_view.is_personal_view() else _action_needed_html(ctx))
+             or home_diag_note.note_html(ctx))
+    if first or not feedback.show_invitation:
+        return first
+    return home_feedback.invitation_html(
+        home_feedback.DIALOG_ID, device_scope.scoped(home_feedback.DISMISS_ROUTE, "POST"))
+
+
+def feedback_dialogs_html(feedback):
+    """The feedback sheet (for a person who may send) and the thank-you
+    after a send. Siblings of the swapped regions, like the Quiet hours
+    dialog, so a background refresh never discards typed text."""
+    if not feedback.show_pill:
+        return ""
+    home = device_scope.scoped(layout.HOME_ROUTE)
+    return home_feedback.feedback_dialog_html(
+        device_scope.scoped(home_feedback.SEND_ROUTE, "POST"), home,
+        feedback.error, feedback.text) + (
+        home_feedback.thank_you_html(home) if feedback.sent else "")
+
+
+def render(ctx, quiet_errors=None, quiet_submitted=None, place=None, feedback=None):
     """Render Home. `quiet_errors`/`quiet_submitted` re-render the Quiet
     hours dialog open after a refused save. `place` is the frame's own
-    position row (or None), which the place pill names in position mode."""
+    position row (or None), which the place pill names in position mode.
+    `feedback` (a home_feedback.HomeFeedback, None for nothing) decides the
+    Feedback pill, the invitation, the sheet and the thank-you."""
     ctx = page_context.coerce(ctx)
+    feedback = feedback or home_feedback.HomeFeedback()
     history = _read_history(ctx, name_overrides.names_by_prefix(ctx.name_overrides))
     rows = history.rows if history else []
     cfg = ctx.device_config or {}
@@ -244,10 +272,7 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
             " home--offline" if status.key == frame_status.KEY_NO_CONTACT else "")
         + home_state.section_html(
             ctx, next_triple, base_interval_s, status, line_in_card=in_card)
-        + '<div class="home-facts">'
-        + (notice or ("" if user_view.is_personal_view() else _action_needed_html(ctx))
-           or home_diag_note.note_html(ctx))
-        + "</div>"
+        + '<div class="home-facts">' + _facts_html(ctx, notice, feedback) + "</div>"
         + home_flight_card.card_html(
             ctx, rows[0] if rows else None,
             ring=home_flight_card.ring_html(next_triple, ctx.now)
@@ -260,12 +285,14 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
                 percent is not None and _charging_likely(ctx),
                 home_info_panels.BATTERY_DIALOG_ID),
             screen_panel_id=home_info_panels.SCREEN_OFF_DIALOG_ID,
-            settings_href=device_scope.scoped(FRAME_SETTINGS_PATH))
+            settings_href=device_scope.scoped(FRAME_SETTINGS_PATH),
+            feedback_html=home_feedback.feedback_pill_html() if feedback.show_pill else "")
         + _stats_html(history, ctx.now, cfg)
         + home_recent_strip.recent_strip_html(
             rows, ctx.now, ctx.state_dir, ctx.gallery_entries or [], landscape=profile.width > profile.height)
         + "</div>"
         + quiet_hours_dialog_html(ctx, quiet_errors, quiet_submitted)
+        + feedback_dialogs_html(feedback)
         + _info_panels_html(ctx, percent, base_interval_s)
     )
 

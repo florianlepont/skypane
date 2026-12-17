@@ -50,6 +50,7 @@ from companion.pages import (  # noqa: E402
     airlines_page,  # noqa: F401
     config_page,
     detection_page,
+    home_feedback,
     home_info_panels,
     place_page,
     update_page,
@@ -687,8 +688,11 @@ class Handler(
         renders it onto `<body>` only when given.
         """
         if flash_html is None:
-            # Home says these outcomes with an info panel instead of a toast.
-            replaced = route == HOME_ROUTE and home_info_panels.replaces_toast(ctx.flash_key)
+            # Home says these outcomes with an info panel or the feedback
+            # thank-you instead of a toast.
+            replaced = route == HOME_ROUTE and (
+                home_info_panels.replaces_toast(ctx.flash_key)
+                or ctx.flash_key == home_feedback.FLASH_SENT)
             flash_html = "" if replaced else flash.flash_toast_html(
                 ctx.flash_key, ctx.flash, self.path)
         return layout.page_shell(
