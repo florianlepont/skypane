@@ -52,8 +52,8 @@ def _row(conn, row_id):
     return conn.execute("SELECT * FROM audit_log WHERE id = ?", (row_id,)).fetchone()
 
 
-def test_fresh_database_is_at_schema_7_with_the_update_guard(conn):
-    assert fleet_db.SCHEMA_VERSION == 7
+def test_fresh_database_has_the_update_guard(conn):
+    assert fleet_db.SCHEMA_VERSION >= 7
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
     assert {"audit_log_no_update", "audit_log_no_delete"} <= names
 
@@ -68,7 +68,7 @@ def test_v6_file_upgrades_without_touching_a_row(tmp_path):
     raw.close()
     conn = fleet_db.connect(str(tmp_path))
     try:
-        assert fleet_db.schema_version(conn) == 7
+        assert fleet_db.schema_version(conn) == fleet_db.SCHEMA_VERSION
         assert _rows(conn) == before
     finally:
         conn.close()

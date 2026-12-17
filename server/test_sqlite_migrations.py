@@ -31,7 +31,7 @@ import server.sqlite_migrations as sqlite_migrations  # noqa: E402
 
 FLEET_TABLES = {
     "users", "locations", "devices", "meta", "sessions", "pending_devices",
-    "audit_log", "device_co_managers",
+    "audit_log", "device_co_managers", "feedback", "feedback_prompts",
 }
 HISTORY_TABLES = {
     "runway_events", "device_health", "meta", "wake_epochs", "poll_cycles",
@@ -96,15 +96,15 @@ def _fleet_at(state_dir, upto):
 # --- fleet.db ---------------------------------------------------------------
 
 
-def test_fleet_target_version_is_seven():
-    assert fleet_db.SCHEMA_VERSION == 7
-    assert len(fleet_db.MIGRATIONS) == 7
+def test_fleet_target_version_is_eight():
+    assert fleet_db.SCHEMA_VERSION == 8
+    assert len(fleet_db.MIGRATIONS) == 8
 
 
 def test_fleet_fresh_file_ends_at_current_with_all_tables(tmp_path):
     conn = fleet_db.connect(str(tmp_path))
     try:
-        assert _version(conn) == 7
+        assert _version(conn) == 8
         assert _tables(conn) == FLEET_TABLES
         assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
@@ -123,7 +123,7 @@ def test_fleet_older_versions_end_at_current(tmp_path, start):
     _fleet_at(str(tmp_path), start)
     conn = fleet_db.connect(str(tmp_path))
     try:
-        assert _version(conn) == 7
+        assert _version(conn) == 8
         assert _tables(conn) == FLEET_TABLES
     finally:
         conn.close()
@@ -166,7 +166,7 @@ def test_fleet_current_file_reopen_changes_no_byte(tmp_path):
     path = fleet_db.fleet_db_path(str(tmp_path))
     first = _digest(path)
     again = fleet_db.connect(str(tmp_path))
-    assert _version(again) == 7
+    assert _version(again) == 8
     again.close()
     assert _digest(path) == first
 
@@ -175,7 +175,7 @@ def test_fleet_newer_file_is_refused_before_any_write(tmp_path):
     path = fleet_db.fleet_db_path(str(tmp_path))
     raw = sqlite3.connect(path)
     raw.execute("CREATE TABLE marker (x INTEGER)")
-    raw.execute("PRAGMA user_version = 8")
+    raw.execute("PRAGMA user_version = 9")
     raw.commit()
     raw.close()
     before = _digest(path)
@@ -183,14 +183,14 @@ def test_fleet_newer_file_is_refused_before_any_write(tmp_path):
 
     with pytest.raises(fleet_db.FleetDbTooNew) as excinfo:
         fleet_db.connect(str(tmp_path))
-    assert str(excinfo.value) == "fleet.db schema 8 is newer than supported 7"
+    assert str(excinfo.value) == "fleet.db schema 9 is newer than supported 8"
 
     assert _digest(path) == before
     assert os.stat(path).st_mode == mode_before
     assert not os.path.exists(path + "-wal")
     check = sqlite3.connect(path)
     assert check.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
-    assert _version(check) == 8
+    assert _version(check) == 9
     assert _tables(check) == {"marker"}
     check.close()
 
@@ -200,7 +200,7 @@ def test_fleet_migrate_schema_refuses_newer_with_same_error(tmp_path):
     conn.execute("PRAGMA user_version = 9")
     with pytest.raises(fleet_db.FleetDbTooNew) as excinfo:
         fleet_db.migrate_schema(conn)
-    assert str(excinfo.value) == "fleet.db schema 9 is newer than supported 7"
+    assert str(excinfo.value) == "fleet.db schema 9 is newer than supported 8"
     assert _version(conn) == 9
     assert _tables(conn) == set()
     conn.close()
@@ -305,7 +305,7 @@ def test_fleet_two_threads_migrating_one_fresh_file_both_succeed(tmp_path):
     for t in threads:
         t.join()
     assert errors == []
-    assert versions == [7, 7]
+    assert versions == [8, 8]
     check = sqlite3.connect(path)
     assert _tables(check) == FLEET_TABLES
     check.close()
@@ -882,7 +882,7 @@ def test_report_current_files_exit_zero_and_one_line_each(tmp_path, capsys):
 
     assert code == 0
     assert lines == [
-        "fleet.db ok current=7 target=7 pending=0",
+        "fleet.db ok current=8 target=8 pending=0",
         "history.db " + HISTORY_OK,
         "devices/%s/history.db " % DEVICE_ID + HISTORY_OK,
     ]
@@ -899,12 +899,13 @@ def test_report_older_fleet_lists_pending_steps_and_exits_three(tmp_path, capsys
     assert code == 3
     assert len(lines) == 2  # fleet.db, plus the absent root history.db
     fields = lines[0].split(" ")
-    assert fields[:5] == ["fleet.db", "pending", "current=2", "target=7", "pending=5"]
+    assert fields[:5] == ["fleet.db", "pending", "current=2", "target=8", "pending=6"]
     assert fields[5].startswith("step=3:") and fields[6].startswith("step=4:")
     assert fields[7].startswith("step=5:")
     assert fields[8].startswith("step=6:")
     assert fields[9].startswith("step=7:")
-    assert len(fields) == 10
+    assert fields[10].startswith("step=8:")
+    assert len(fields) == 11
     assert lines[1] == "history.db absent"
     assert _tree_state(tmp_path) == before
 
@@ -940,7 +941,7 @@ def test_report_never_prints_row_contents(tmp_path, capsys):
 def test_report_newer_fleet_is_flagged_not_pending(tmp_path, capsys):
     path = fleet_db.fleet_db_path(str(tmp_path))
     raw = sqlite3.connect(path)
-    raw.execute("PRAGMA user_version = 8")
+    raw.execute("PRAGMA user_version = 9")
     raw.commit()
     raw.close()
     before = _tree_state(tmp_path)
@@ -948,7 +949,7 @@ def test_report_newer_fleet_is_flagged_not_pending(tmp_path, capsys):
     code, lines = _report(tmp_path, capsys)
 
     assert code == 0
-    assert lines[0] == "fleet.db newer current=8 target=7 pending=0"
+    assert lines[0] == "fleet.db newer current=9 target=8 pending=0"
     assert _tree_state(tmp_path) == before
 
 
@@ -1003,7 +1004,7 @@ def test_report_command_runs_as_a_module_and_writes_nothing(tmp_path):
         cwd=REPO_ROOT, capture_output=True, text=True, timeout=60)
     assert proc.returncode == 3, proc.stderr
     assert proc.stdout.splitlines()[0].startswith(
-        "fleet.db pending current=3 target=7 pending=4 step=4:device-co-managers:")
+        "fleet.db pending current=3 target=8 pending=5 step=4:device-co-managers:")
     assert _tree_state(tmp_path) == before
 
 
@@ -1013,7 +1014,7 @@ def test_pending_steps_lists_only_steps_above_the_stamp(tmp_path):
     names = [s.name for s in sqlite_migrations.pending_steps(conn, fleet_db.FLEET_STEPS)]
     assert names == ["pending-devices-and-owned-locations", "device-co-managers",
                      "sessions-user-principal-only", "claim-token-and-names",
-                     "audit-redaction-of-deleted-users"]
+                     "audit-redaction-of-deleted-users", "feedback-and-prompts"]
     assert _version(conn) == 2
     conn.close()
 

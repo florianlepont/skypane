@@ -1715,6 +1715,22 @@ but locked out of `fleet.db`. The deploy log then says so on stderr
 (`fleet.db is newer than releases/<sha>`), and the same condition shows in
 Health as a fleet fault. Restore as described above.
 
+### Schema v8 and rollback
+
+The tester feedback release migrates `fleet.db` to schema 8: two new tables
+(`feedback` for the messages testers send, `feedback_prompts` for the
+invitations they dismissed or answered) and two indexes. No existing table
+or row is touched. The `activate.sh` dry-run prints `upgrade fleet.db schema
+7 -> 8`, and `python3 -m server.sqlite_migrations report` on a schema 7 file
+lists `step=8:feedback-and-prompts`.
+
+This step is **not rollback-safe** either: the previous release (schema 7
+code) refuses a schema 8 file as newer than supported (`FleetDbTooNew`), so
+`activate.sh`'s automatic swap-back cannot bring the old release back on
+this state. The way back is the backup the deploy takes just before the
+migration: restore that archive (a schema 7 file) with the previous release,
+accepting the loss of any feedback sent since.
+
 ### Schema v4 and rollback
 
 The device co-management release adds schema 4: one table
