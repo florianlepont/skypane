@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the frame-data disclosure page: opened by a plain signed-in person at
-320, 390 and 1440 px in English and French and both explicit themes, its five groups are visible,
+320, 390 and 1440 px in English and French and both explicit themes, its six groups are visible,
 nothing overflows the page, no row's text is cut off or leaves the viewport, and the page has
 exactly one h1."""
 import pytest
@@ -19,10 +19,11 @@ VIEWPORTS = (
     ("1440", {"width": 1440, "height": 900}),
 )
 GROUPS = {
-    "en": ["Sent at every wake", "Health report (frames with newer software)", "Never sent",
+    "en": ["Sent at every wake", "Health report (frames with newer software)",
+           "What is sent with your message", "Never sent",
            "Who can see it", "Copies and logs"],
     "fr": ["Envoyé à chaque réveil", "Rapport de santé (cadres avec un logiciel récent)",
-           "Jamais envoyé", "Qui peut le voir", "Copies et journaux"],
+           "Ce qui est envoyé avec votre message", "Jamais envoyé", "Qui peut le voir", "Copies et journaux"],
 }
 USER_EMAIL = "plain-user@example.test"
 
@@ -105,7 +106,7 @@ def test_the_page_fits_and_shows_every_group(new_context, server, viewport, lang
         assert page.evaluate(_CUT_OFF) == [], where
         assert page.evaluate(_ICON_FACTS) == [], where
         assert page.locator("main .row__chip svg").count() == rows.count()
-        assert page.locator("main h2.section-label--icon svg").count() == 5
+        assert page.locator("main h2.section-label--icon svg").count() == 6
     finally:
         context.close()
 

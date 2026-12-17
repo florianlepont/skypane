@@ -25,7 +25,7 @@ LANGS = ("en", "fr")
 SYSTEM = "/fleet?view=system"
 ONLINE_WORD = {"en": "Online", "fr": "En ligne"}
 NO_CONTACT_WORD = {"en": "No contact", "fr": "Sans contact"}
-MISSED_WORDS = {"en": "missed check-ins", "fr": "contacts manqués"}
+NO_CONTACT_REASON = {"en": r"No contact for \d+ days?$", "fr": r"Aucun contact depuis \d+ jours?$"}
 
 
 def _make_live_frame_online(state_dir):
@@ -218,7 +218,7 @@ def test_a_row_that_is_not_online_keeps_its_status_words(new_context, rig, lang)
         quiet = page.locator(".fleet-frame-row a.row__main", has_text=NO_CONTACT_WORD[lang]).first
         frame_id = quiet.get_attribute("href").split("frame=", 1)[1]
         found = page.evaluate(_ROW_STATE, frame_id)
-        assert found["present"] and found["text"].endswith(MISSED_WORDS[lang]), found
+        assert found["present"] and re.search(NO_CONTACT_REASON[lang], found["text"]), found
         assert found["width"] > 20 and found["height"] > 8, found
         for label in (fx.MAC_PENDING, fx.MAC_RETIRED):
             row = page.locator(".fleet-frame-row", has_text=label)

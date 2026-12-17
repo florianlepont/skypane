@@ -434,9 +434,9 @@ def test_the_components_table_matches_the_served_page(reference_text, served_pag
     assert _sample_problems(reference_text, served_page) == []
 
 
-def test_the_page_has_the_ten_families_the_table_must_cover(served_page):
+def test_the_page_has_the_fifteen_families_the_table_must_cover(served_page):
     ids = [family.attrs["id"] for family in served_page.select("section.console-family")]
-    assert len(ids) == 10 and len(set(ids)) == 10
+    assert len(ids) == 15 and len(set(ids)) == 15
 
 
 def test_an_unknown_class_and_an_unknown_sample_id_are_reported(reference_text, served_page):

@@ -13,12 +13,13 @@ import pytest
 
 import backup_constants
 from companion import i18n
+from companion import feedback_snapshot, frame_health
 from companion.pages import frame_data_page
 from companion_app_server import InProcessAppServer, http_request, session_cookie_for_state_dir
 from provisioned_fleet import (
     ADMIN_EMAIL, FRAMELESS_EMAIL, USER_A_EMAIL, USER_B_EMAIL, provision_fleet)
 from skypane_test_support import REPO_ROOT
-from server import diag_report, fleet_db, history_db, history_diag
+from server import diag_report, feedback, fleet_db, history_db, history_diag
 
 PAGE = "/frame-data"
 _LANGS = ("en", "fr")
@@ -168,6 +169,8 @@ def test_every_item_declares_an_icon_from_the_shared_set():
         assert item.icon in base.ICON_IDS, item.key
     for icon, _label in frame_data_page.NEVER_SENT:
         assert icon in base.ICON_IDS, icon
+    for feedback_item in frame_data_page.FEEDBACK_ITEMS:
+        assert feedback_item.icon in base.ICON_IDS, feedback_item.keys
 
 
 @pytest.mark.parametrize("lang", _LANGS)
@@ -177,11 +180,11 @@ def test_every_row_has_a_hidden_icon_chip_and_every_group_a_hidden_heading_icon(
     assert rows >= 25
     assert main.count('class="row__chip" aria-hidden="true"') == rows
     headings = re.findall(r'<h2 class="section-label section-label--icon"[^>]*>(.*?)</h2>', main)
-    assert len(headings) == 5
+    assert len(headings) == 6
     for heading in headings:
         assert heading.startswith("<svg") and 'aria-hidden="true"' in heading
     svgs = re.findall(r"<svg[^>]*>", main)
-    assert len(svgs) == rows + 5 + 1  # row chips, group headings, the back chevron
+    assert len(svgs) == rows + 6 + 1  # row chips, group headings, the back chevron
     for tag in svgs:
         assert 'aria-hidden="true"' in tag and "aria-label" not in tag and "role=" not in tag
 
@@ -206,7 +209,8 @@ def test_every_stored_column_is_disclosed():
 
 
 def test_every_event_kind_and_the_refused_counter_is_disclosed():
-    assert {history_diag.EVENT_CRASH, history_diag.EVENT_FAILED_WAKE} <= _declared("events")
+    assert {history_diag.EVENT_CRASH, history_diag.EVENT_FAILED_WAKE,
+            history_diag.EVENT_UPDATE_OK, history_diag.EVENT_UPDATE_FAILED} <= _declared("events")
     assert history_diag.META_DIAG_DROPPED in _declared("counters")
 
 
@@ -252,15 +256,90 @@ def test_the_item_figures_equal_the_two_constants():
         assert item.days in (0, history_diag.DIAG_RETENTION_DAYS)
 
 
+def test_the_update_result_states_its_history_retention(rig):
+    text = " ".join(_visible(rig.text("owner", "en")).split())
+    assert ("and for %d days in the frame's history, then deleted automatically."
+            % history_diag.DIAG_RETENTION_DAYS) in text
+
+
+# --- what is sent with a feedback message -------------------------------------
+
+_FEEDBACK_EN = (
+    "What is sent with your message",
+    "Your message goes to the SkyPane team with a short snapshot of your frame: "
+    "battery level, last contact, software version and recent problems. Your Wi-Fi "
+    "name, network details and location are never attached. Messages are kept for "
+    "%d months. Only the people who run SkyPane can read them.",
+    ("Battery level", "Last contact", "Software version", "Recent problems"),
+    "Never attached", "Your Wi-Fi name, network details and location.")
+_FEEDBACK_FR = (
+    "Ce qui est envoyé avec votre message",
+    "Votre message est transmis à l’équipe SkyPane avec un court état de votre "
+    "cadre : niveau de batterie, dernier contact, version du logiciel et problèmes "
+    "récents. Le nom de votre Wi-Fi, les détails du réseau et votre position ne "
+    "sont jamais joints. Les messages sont conservés %d mois. Seules les personnes "
+    "qui gèrent SkyPane peuvent les lire.",
+    ("Niveau de batterie", "Dernier contact", "Version du logiciel", "Problèmes récents"),
+    "Jamais joint", "Le nom de votre Wi-Fi, les détails du réseau et votre position.")
+
+
+def _months_kept():
+    """The feedback retention in whole months, from the store's own constant."""
+    return round(feedback.FEEDBACK_RETENTION_DAYS * 12 / 365)
+
+
+def _feedback_group_text(body):
+    match = re.search(
+        r'<section class="group-block[^"]*" aria-labelledby="frame-data-feedback">.*?</section>',
+        _main(body), re.S)
+    assert match, "the feedback group is missing"
+    return _flat(_visible(match.group(0)))
+
+
+@pytest.mark.parametrize("lang,copy", (("en", _FEEDBACK_EN), ("fr", _FEEDBACK_FR)))
+def test_the_feedback_group_says_what_goes_with_a_message(rig, lang, copy):
+    heading, paragraph, items, never_label, never_detail = copy
+    group = _feedback_group_text(rig.text("frameless", lang))
+    assert group.startswith(heading)
+    assert _flat(paragraph % _months_kept()) in group
+    for name in items + (never_label, never_detail):
+        assert _flat(name) in group, name
+
+
+def test_the_feedback_retention_reads_twelve_months_from_the_constant(rig):
+    assert feedback.FEEDBACK_RETENTION_DAYS == 365 and _months_kept() == 12
+    assert "Messages are kept for 12 months." in _flat(_visible(rig.text("owner", "en")))
+    assert "Les messages sont conservés 12 mois." in _flat(_visible(rig.text("owner", "fr")))
+
+
+def test_the_feedback_months_follow_a_changed_constant(rig, monkeypatch):
+    monkeypatch.setattr(frame_data_page, "FEEDBACK_RETENTION_MONTHS", 6)
+    assert "Messages are kept for 6 months." in _flat(_visible(rig.text("owner", "en")))
+
+
+def test_the_feedback_items_cover_exactly_the_snapshot_keys():
+    keys = [key for item in frame_data_page.FEEDBACK_ITEMS for key in item.keys]
+    assert sorted(keys) == sorted(feedback_snapshot.KEYS)
+    assert len(keys) == len(set(keys))
+
+
+def test_the_feedback_group_names_no_snapshot_key_or_route(rig):
+    group = _feedback_group_text(rig.text("owner", "en"))
+    for key in feedback_snapshot.KEYS:
+        assert key not in group, key
+    assert "/feedback" not in group
+
+
 # --- what is never sent, and who sees it --------------------------------------
 
 NEVER_EN = (
     "Your Wi-Fi network name", "Your router's identifier", "Your Wi-Fi password",
-    "The address of your frame on your network", "Where you live", "Any free text")
+    "The address of your frame on your network", "Where you live",
+    "Free text from the frame itself")
 NEVER_FR = (
     "Le nom de votre réseau Wi-Fi", "L’identifiant de votre box",
     "Votre mot de passe Wi-Fi", "L’adresse de votre cadre sur votre réseau",
-    "L’endroit où vous habitez", "Tout texte libre")
+    "L’endroit où vous habitez", "Du texte libre venant du cadre lui-même")
 
 
 @pytest.mark.parametrize("lang,names", (("en", NEVER_EN), ("fr", NEVER_FR)))
@@ -397,3 +476,57 @@ def test_the_compliance_section_names_no_host_address_or_hardware_address():
     assert not re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", section)
     assert ".nip.io" not in section
     assert ".ovh.net" not in section
+
+
+def _subsection(title):
+    section = _frame_telemetry_section()
+    match = re.search(r"^### %s\n.*?(?=^### |\Z)" % re.escape(title), section, re.S | re.M)
+    assert match, title
+    return match.group(0)
+
+
+def test_the_compliance_retention_table_has_the_feedback_row():
+    rows = [line for line in _subsection("Retention").splitlines()
+            if line.startswith("| Tester feedback")]
+    assert len(rows) == 1
+    row = rows[0]
+    assert "%d days" % feedback.FEEDBACK_RETENTION_DAYS in row
+    for words in ("fleet.db", "nightly prune", "backups", "FEEDBACK_RETENTION_DAYS"):
+        assert words in row, words
+
+
+def test_the_compliance_section_describes_tester_feedback():
+    text = " ".join(_subsection("Tester feedback").split())
+    assert "Deleting an account deletes its feedback" in text
+    assert "administrators only" in text.lower()
+    for route in ("/console/export/feedback.csv", "/fleet/export/health.csv",
+                  "/console/feedback", "/feedback/dismiss"):
+        assert route in text, route
+    assert "e-mail address" in text
+    assert "%d days" % feedback.FEEDBACK_RETENTION_DAYS in text
+
+
+def test_the_compliance_section_lists_the_update_events():
+    section = _frame_telemetry_section()
+    for kind in (history_diag.EVENT_UPDATE_OK, history_diag.EVENT_UPDATE_FAILED):
+        assert "`%s`" % kind in section, kind
+
+
+def test_the_compliance_left_out_list_matches_the_field_use_table():
+    listed = set(re.findall(r"`(\w+)`", "".join(
+        line.split(":", 1)[0] for line in _subsection("Telemetry fields left out by choice")
+        .splitlines() if line.startswith("- "))))
+    left_out = {name for name, use in frame_health.FIELD_USE.items()
+                if use.startswith(frame_health.LEFT_OUT)}
+    assert listed == left_out
+
+
+def test_the_owners_legal_reading_of_feedback_is_an_open_checklist_item():
+    checklist = _subsection("Before the first frame leaves home")
+    items = [item for item in re.split(r"^- ", checklist, flags=re.M)[1:]
+             if "CNIL/GDPR" in item]
+    assert len(items) == 1
+    item = " ".join(items[0].split())
+    assert item.startswith("[ ] ")
+    for words in ("tester feedback", "other households", "owner's decision"):
+        assert words in item, words
