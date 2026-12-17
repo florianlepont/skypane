@@ -10,8 +10,10 @@ Security invariants:
   nothing; a known one is sent to the normal sign-in with the address as a
   hint and the claim route as the next page. An account that has never
   signed in (no stored identity) first gets a short-lived Auth0
-  password-change ticket, so the person chooses a password here; Auth0 then
-  returns to that same sign-in. Only an invited, never-used account on a
+  password-change ticket, so the person chooses a password here; Auth0's
+  "Back to" button then opens GET /welcome/signin (the application's login
+  address at Auth0), which starts the same sign-in while the welcome cookie
+  lasts and is the plain sign-in page otherwise. Only an invited, never-used account on a
   frame whose token is still unclaimed gets one, and the link goes to the
   browser once, in the hop page, never into a log or an audit row.
 - Unknown addresses are throttled per frame token and per address; a
@@ -32,6 +34,9 @@ from companion.pages import account_password_page, welcome_email_page as page, w
 from server import fleet_db, fleet_ops
 
 SIGN_IN_ROUTE = "/login/auth0"
+# Where Auth0 sends the person back after choosing a password.
+RETURN_ROUTE = "/welcome/signin"
+PLAIN_SIGN_IN_ROUTE = "/login"
 CLAIM_ROUTE = "/welcome/claim"
 # The wizard's next step after the claim (the frame is now the person's).
 WIZARD_ROUTE = "/start"
@@ -82,9 +87,9 @@ def _hop(h, target, label):
         login_page.INTERSTITIAL_IN, target, label, h._resolved_ui_theme()))
 
 
-def _first_password_link(h, row, address, sign_in):
+def _first_password_link(h, row, address):
     """For an account that has never signed in, the link of a password-change
-    ticket that returns to `sign_in`; None otherwise or on any failure."""
+    ticket; None otherwise or on any failure."""
     if row["sub"]:
         return None
     try:
@@ -93,8 +98,7 @@ def _first_password_link(h, row, address, sign_in):
         return None
     if cfg is None:
         return None
-    result = auth0_management.first_password_ticket(
-        os.environ, address, cfg.public_url + sign_in)
+    result = auth0_management.first_password_ticket(os.environ, address, cfg.client_id)
     try:
         audit.record_standalone(
             h, ACTION_FIRST_PASSWORD, "user", str(row["id"]),
@@ -129,10 +133,20 @@ def handle_post(h, m):
         ADDRESS_THROTTLE.record_failure(keys[1])
         return _answer(h, 400, typed, page.NOT_INVITED)
     sign_in = "%s?%s" % (SIGN_IN_ROUTE, urlencode({"next": CLAIM_ROUTE, "login_hint": address}))
-    link = _first_password_link(h, row, address, sign_in)
+    link = _first_password_link(h, row, address)
     if link:
         return _hop(h, link, account_password_page.CONTINUE_TO)
     return _hop(h, sign_in, login_page.CONTINUE_TARGET_SIGN_IN)
+
+
+def handle_return(h, m):
+    """GET /welcome/signin, where Auth0 sends a person who has just chosen
+    a password: the sign-in that ends at the claim while the welcome cookie
+    lasts, the plain sign-in page otherwise. The address is not known here,
+    so the sign-in comes without a hint."""
+    if _start(h) is None:
+        return h.redirect(PLAIN_SIGN_IN_ROUTE)
+    return h.redirect("%s?%s" % (SIGN_IN_ROUTE, urlencode({"next": CLAIM_ROUTE})))
 
 
 def handle_claim(h, m):
@@ -170,6 +184,8 @@ ROUTES = (
         "GET", route_types.Exact(page.EMAIL_ROUTE), handle_get, route_types.PUBLIC),
     route_types.Route(
         "POST", route_types.Exact(page.EMAIL_ROUTE), handle_post, route_types.PUBLIC),
+    route_types.Route(
+        "GET", route_types.Exact(RETURN_ROUTE), handle_return, route_types.PUBLIC),
     route_types.Route(
         "GET", route_types.Exact(CLAIM_ROUTE), handle_claim, route_types.SIGNED_IN),
 )

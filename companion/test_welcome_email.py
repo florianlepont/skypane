@@ -135,15 +135,24 @@ def test_a_never_used_account_chooses_its_password_then_signs_in(rig):
     (ticket,) = _tickets(fake)
     assert ticket["email"] == INVITED and ticket["connection_id"] == MGMT_TEST_CONNECTION_ID
     assert ticket["ttl_sec"] == 600 and "user_id" not in ticket
-    back = urllib.parse.urlsplit(ticket["result_url"])
-    assert back.path == "/login/auth0" and rig.server.url("/").startswith(
-        "%s://%s" % (back.scheme, back.netloc))
-    assert urllib.parse.parse_qs(back.query) == {
-        "next": ["/welcome/claim"], "login_hint": [INVITED]}
+    # Auth0's New Universal Login ignores result_url and refuses it next to a
+    # client_id; the client_id gives its "Back to" button.
+    assert ticket["client_id"] == rig.fake.client_id and "result_url" not in ticket
     (row,) = rig.rows(
         "SELECT action, outcome, detail FROM audit_log WHERE action = 'user.first_password'")
     assert row[:2] == ("user.first_password", "ok") and INVITED not in str(row)
     assert "ticket" not in str(row)
+
+
+def test_back_from_the_password_page_starts_the_sign_in_that_claims(rig):
+    cookie = welcome_cookie(rig.server)
+    status, headers, _b = http_request(rig.server.url("/welcome/signin"), cookie=cookie)
+    assert status == 303
+    target = urllib.parse.urlsplit(headers["Location"])
+    assert target.path == "/login/auth0"
+    assert urllib.parse.parse_qs(target.query) == {"next": ["/welcome/claim"]}
+    status, headers, _b = http_request(rig.server.url("/welcome/signin"))
+    assert status == 303 and headers["Location"] == "/login"
 
 
 def test_an_account_that_signed_in_before_goes_straight_to_the_sign_in(rig):
