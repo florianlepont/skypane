@@ -2,10 +2,10 @@
  * SPDX-License-Identifier: Apache-2.0 */
 /* The fixed parts the first-setup pages add to the setup page's look
  * (setup_page.h): the step bar, the Bienvenue drawing with the plane
- * crossing it, the round result marks, the panel thumbnail, the link
- * button, and the two small scripts. Movement stops under
- * prefers-reduced-motion. No external resource: the phone has no Internet
- * while it is joined to the frame. Included by wizard_portal.c only. */
+ * crossing it, the round result marks, the link button, and the small
+ * script of the waiting page. Movement stops under prefers-reduced-motion.
+ * No external resource: the phone has no Internet while it is joined to
+ * the frame, until the frame shares its own network. Included by wizard_portal.c only. */
 #pragma once
 
 #define FP_WIZARD_PAGE_CSS \
@@ -48,9 +48,6 @@
     "100%{transform:scale(1)}}" \
     ".spin{animation:spin 1s linear infinite}" \
     "@keyframes spin{to{transform:rotate(360deg)}}" \
-    ".thumb{width:150px;height:196px;border-radius:10px;background:#1F2430;padding:10px;" \
-    "box-shadow:0 14px 30px rgba(31,36,48,.2)}" \
-    ".thumb img{width:100%;height:100%;object-fit:cover;display:block}" \
     ".card{display:flex;flex-direction:column;gap:12px;padding:16px;margin:0 0 24px;" \
     "background:var(--card);border-radius:22px;" \
     "box-shadow:0 1px 2px rgba(23,25,31,.06),0 8px 24px rgba(23,25,31,.06)}" \
@@ -101,16 +98,6 @@
     ".then(function(r){return r.json()}).then(function(j){" \
     "if(j.state==='trying'){setTimeout(p,1000)}else{location.replace(location.href)}}," \
     "function(){setTimeout(p,1000)})}setTimeout(p,1000)})();"
-
-/* Continuer: tells the frame to close its network, then opens the wizard
- * once the phone has had time to go back to its usual network, where the
- * link resolves on the Internet instead of on the frame. */
-#define FP_WIZARD_GO_JS \
-    "(function(){var g=document.getElementById('go');if(!g)return;" \
-    "g.onclick=function(e){e.preventDefault();var u=g.href;g.style.opacity='.6';" \
-    "function go(){location.href=u}" \
-    "fetch('/bye',{method:'POST'}).then(function(){setTimeout(go,4000)}," \
-    "function(){setTimeout(go,4000)})}})();"
 
 /* Without scripts the waiting page reloads itself instead. */
 #define FP_WIZARD_JOIN_NOSCRIPT \

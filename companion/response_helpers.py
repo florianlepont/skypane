@@ -131,8 +131,10 @@ class ResponseMixin:
         # Set-Cookie.
         self.send_response(303)
         self.send_header("Location", location)
-        if set_cookie:
-            self.send_header("Set-Cookie", set_cookie)
+        cookies = set_cookie if isinstance(set_cookie, (list, tuple)) else [set_cookie]
+        for cookie in cookies:
+            if cookie:
+                self.send_header("Set-Cookie", cookie)
         self.send_header("Content-Length", "0")
         self.send_header("Cache-Control", "no-store")
         self._send_hardening_headers()

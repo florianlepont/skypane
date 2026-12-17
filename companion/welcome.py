@@ -19,6 +19,10 @@ Security invariants:
   code; a locked caller is refused without a lookup's answer mattering.
 - A valid token is kept in a short-lived HttpOnly, SameSite=Lax cookie for
   the sign-in that claims the frame; it is the cookie's only content.
+- `w=1` next to a token says the person is on the frame's own network,
+  which the frame shares with the phone during the wizard; it is kept in a
+  second cookie holding only "1", so the wizard's last button leads back
+  to the frame's own page (FRAME_FIN_URL), which lets the frame go.
 - A code follows the same rules (query key `c`, deleted by the same log
   filters). It opens only a frame prepared for the wizard, is checked
   against the salted hash its screen stored, and expires with that screen.
@@ -38,6 +42,11 @@ TOKEN_QUERY = "t"
 CODE_QUERY = "c"
 COOKIE_NAME = "sp_welcome"
 COOKIE_MAX_AGE_S = 3600
+FRAME_NET_QUERY = "w"
+FRAME_NET_COOKIE = "sp_frame_net"
+# The page the frame serves at the end of the wizard, on its own access
+# point (its fixed address there); visiting it ends the frame's sharing.
+FRAME_FIN_URL = "http://192.168.4.1/fin"
 # Where a valid token goes next: the wizard's email page.
 NEXT_ROUTE = welcome_email_page.EMAIL_ROUTE
 REFUSED_STATUS = 404
@@ -125,6 +134,18 @@ def clear_cookie_header():
         COOKIE_NAME, auth.secure_cookie_flag())
 
 
+def on_frame_network(h):
+    """True when this browser came from the frame's own network (`w=1`)."""
+    return auth.parse_cookies(h.headers.get("Cookie")).get(FRAME_NET_COOKIE) == "1"
+
+
+def frame_net_cookie_header(on):
+    """The Set-Cookie value that keeps, or ends, the frame-network mark."""
+    return "%s=%s; HttpOnly%s; SameSite=Lax; Path=/; Max-Age=%d" % (
+        FRAME_NET_COOKIE, "1" if on else "", auth.secure_cookie_flag(),
+        COOKIE_MAX_AGE_S if on else 0)
+
+
 def cookie_header(token):
     """The Set-Cookie value that keeps a valid token for the sign-in."""
     return "%s=%s; HttpOnly%s; SameSite=Lax; Path=/; Max-Age=%d" % (
@@ -161,7 +182,10 @@ def handle_get(h, m):
         # it shows the page without counting as a guess.
         return _refuse(h, key, locked or not m.query)
     CALLER_THROTTLE.record_success(key)
-    return h.redirect(NEXT_ROUTE, set_cookie=cookie_header(value))
+    cookies = [cookie_header(value)]
+    if not is_resume_code(value) and _query_value(m.query, FRAME_NET_QUERY) == "1":
+        cookies.append(frame_net_cookie_header(True))
+    return h.redirect(NEXT_ROUTE, set_cookie=cookies)
 
 
 ROUTES = (

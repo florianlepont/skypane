@@ -9,7 +9,7 @@ import hashlib
 import pytest
 
 from companion import prefs, welcome
-from companion_app_server import http_request
+from companion_app_server import http_request, http_request_full, set_cookie_headers
 from companion_markup import parse_html
 from server import fleet_db, hardware
 
@@ -57,6 +57,18 @@ def test_a_valid_token_is_kept_in_a_short_lived_cookie_and_sent_on(server):
     for part in ("HttpOnly", "SameSite=Lax", "Path=/", "Max-Age=3600"):
         assert part in cookie
     assert headers["Referrer-Policy"] == "no-referrer"
+
+
+def test_a_token_from_the_frame_s_own_network_also_marks_that_network(server):
+    _seed_pending(server.state_dir)
+    status, headers, _body = http_request_full(server.url("/welcome?t=%s&w=1" % TOKEN))
+    assert status == 303
+    cookies = set_cookie_headers(headers)
+    assert any(c.startswith("sp_welcome=%s;" % TOKEN) for c in cookies)
+    (mark,) = [c for c in cookies if c.startswith("sp_frame_net=")]
+    assert mark.startswith("sp_frame_net=1;") and "HttpOnly" in mark and "Max-Age=3600" in mark
+    _status, headers, _body = http_request_full(server.url("/welcome?t=" + TOKEN))
+    assert not [c for c in set_cookie_headers(headers) if c.startswith("sp_frame_net=")]
 
 
 @pytest.mark.parametrize("query", [

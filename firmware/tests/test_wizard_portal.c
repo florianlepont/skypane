@@ -31,9 +31,9 @@ static void url_cases(void)
 {
     char url[FP_WIZARD_URL_CAP];
     assert(fp_wizard_continue_url(url, sizeof url, ORIGIN, TOKEN));
-    assert(strcmp(url, ORIGIN "/welcome?t=" TOKEN) == 0);
+    assert(strcmp(url, ORIGIN "/welcome?t=" TOKEN "&w=1") == 0);
     assert(fp_wizard_continue_url(url, sizeof url, "https://h.test:8443", TOKEN));
-    assert(strcmp(url, "https://h.test:8443/welcome?t=" TOKEN) == 0);
+    assert(strcmp(url, "https://h.test:8443/welcome?t=" TOKEN "&w=1") == 0);
 
     /* The longest origin the secret partition holds still fits. */
     char longest[FP_NVS_COMPANION_MAX + 1] = "https://";
@@ -191,15 +191,17 @@ static void join_cases(void)
     assert(!b.overflow);
     assert(strstr(page, "<h1>Le cadre est connecté</h1>"));
     assert(strstr(page, "Sur le réseau « Box &lt;&amp;&gt; &quot;x&quot; »."));
-    assert(strstr(page, "id=\"go\" href=\"" ORIGIN "/welcome?t=" TOKEN "\">Continuer</a>"));
+    assert(strstr(page, "id=\"go\" href=\"" ORIGIN "/welcome?t=" TOKEN "&amp;w=1\">Continuer</a>"));
     assert(count(page, TOKEN) == 1);
-    assert(strstr(page, "src=\"/panel.webp\"") && strstr(page, "fetch('/bye'"));
+    /* A plain link: the wizard opens in the same window, on the frame's
+     * shared network. */
+    assert(!strstr(page, "<script>") && !strstr(page, "<img"));
     assert(!strstr(page, "class=\"back\"")); /* no way back once joined */
     assert(!strstr(page, "http-equiv"));
 
     fp_portal_buf_init(&b, page, sizeof page);
     fp_wizard_page_join(&b, FP_PORTAL_FR, ssid, FP_WIZARD_JOIN_JOINED, NULL);
-    assert(!b.overflow && !strstr(page, "id=\"go\"") && !strstr(page, "fetch('/bye'"));
+    assert(!b.overflow && !strstr(page, "id=\"go\"") && !strstr(page, "<script>"));
 
     fp_portal_buf_init(&b, page, sizeof page);
     fp_wizard_page_join(&b, FP_PORTAL_FR, ssid, FP_WIZARD_JOIN_REFUSED, url);
@@ -217,6 +219,20 @@ static void join_cases(void)
     fp_portal_buf_init(&b, page, sizeof page);
     fp_wizard_page_join(&b, FP_PORTAL_EN, NULL, FP_WIZARD_JOIN_NONE, url);
     assert(!b.overflow && strstr(page, "Connecting the frame…") && !strstr(page, TOKEN));
+}
+
+static void fin_cases(void)
+{
+    fp_portal_buf_t b;
+    fp_portal_buf_init(&b, page, sizeof page);
+    fp_wizard_page_fin(&b, FP_PORTAL_FR);
+    assert(!b.overflow && strstr(page, "<h1>C’est terminé</h1>"));
+    assert(strstr(page, "Votre première image arrive sur le cadre."));
+    assert(!strstr(page, "class=\"steps\"") && !strstr(page, "<a class=\"btn\""));
+    assert(!strstr(page, "<script>"));
+    fp_portal_buf_init(&b, page, sizeof page);
+    fp_wizard_page_fin(&b, FP_PORTAL_EN);
+    assert(!b.overflow && strstr(page, "<h1>All done</h1>") && strstr(page, "lang=\"en\""));
 }
 
 /* The longest list a scan can give, twelve 32-character names that all
@@ -250,6 +266,7 @@ int main(void)
     welcome_cases();
     wifi_cases();
     longest_list_cases();
+    fin_cases();
     password_cases();
     join_cases();
     printf("test_wizard_portal: all cases passed\n");

@@ -96,9 +96,6 @@ fp_portal_route_t fp_portal_route(const char *method, const char *uri)
         return FP_PORTAL_REDIRECT;
     }
     if (strcmp(method, "POST") == 0) {
-        if (path_is(uri, "/bye")) {
-            return FP_PORTAL_BYE;
-        }
         return path_is(uri, "/save") ? FP_PORTAL_SAVE : FP_PORTAL_REDIRECT;
     }
     if (strcmp(method, "GET") != 0) {
@@ -119,7 +116,7 @@ fp_portal_route_t fp_portal_route(const char *method, const char *uri)
     } PAGES[] = {
         {"/done", FP_PORTAL_DONE},       {"/wifi", FP_PORTAL_WIFI},
         {"/join", FP_PORTAL_JOIN},       {"/status", FP_PORTAL_STATUS},
-        {"/a320.webp", FP_PORTAL_PLANE}, {"/panel.webp", FP_PORTAL_PANEL},
+        {"/fin", FP_PORTAL_FIN},         {"/a320.webp", FP_PORTAL_PLANE},
     };
     for (size_t i = 0; i < sizeof PAGES / sizeof PAGES[0]; i++) {
         if (path_is(uri, PAGES[i].path)) {
