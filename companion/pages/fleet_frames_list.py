@@ -57,7 +57,10 @@ _REASON_CRASHES = i18n.msg("admin_fleet.reason_crash_many", "%d crashes in 24 h"
 _REASON_FAILED_WAKE = i18n.msg("admin_fleet.reason_failed_wake_one", "1 failed wake in 24 h")
 _REASON_FAILED_WAKES = i18n.msg(
     "admin_fleet.reason_failed_wake_many", "%d failed wakes in 24 h")
-_REASON_MISSED = i18n.msg("admin_fleet.reason_missed", "%d missed check-ins")
+_REASON_MISSED = i18n.msg("admin_fleet.reason_missed", "%d missed check-ins in a row")
+_REASON_NO_CONTACT = i18n.msg("admin_fleet.reason_no_contact_one", "No contact for 1 day")
+_REASON_NO_CONTACTS = i18n.msg(
+    "admin_fleet.reason_no_contact_many", "No contact for %d days")
 _REASON_LOW_BATTERY = i18n.msg("admin_fleet.reason_low_battery", "Battery at %d%%")
 _REASON_BATTERY_DROP = i18n.msg(
     "admin_fleet.reason_battery_drop", "Battery: −%d points a day")
@@ -67,6 +70,7 @@ _REASON_MESSAGES = {
     frame_attention.UPDATE_FAILED: (_REASON_UPDATE_FAILED, _REASON_UPDATE_FAILED),
     frame_attention.CRASH: (_REASON_CRASH, _REASON_CRASHES),
     frame_attention.FAILED_WAKE: (_REASON_FAILED_WAKE, _REASON_FAILED_WAKES),
+    frame_attention.NO_CONTACT: (_REASON_NO_CONTACT, _REASON_NO_CONTACTS),
     frame_attention.MISSED: (_REASON_MISSED, _REASON_MISSED),
     frame_attention.LOW_BATTERY: (_REASON_LOW_BATTERY, _REASON_LOW_BATTERY),
     frame_attention.BATTERY_DROP: (_REASON_BATTERY_DROP, _REASON_BATTERY_DROP),
@@ -92,16 +96,17 @@ def attention_line(row):
 
 def _attention_dot_html(row):
     """The dot of a frame in the attention group: red when the frame itself
-    misbehaved (failed update, crash, failed wake), amber otherwise. Its
+    misbehaved (failed update, crash, failed wake) or its status is red
+    (no contact), amber otherwise. Its
     word stays the frame's status word, so a frame reads the same word on
     every page; the reason is the row's visible caption."""
     # Imported on use, page_context first, as frame_status.status_dot_html does.
     import companion.page_context  # noqa: F401
     from companion.ui.components import status_dot
     word = _status_word(row)
-    state = (frame_status.STATUS_ERROR
-             if row.attention[0].severity == frame_attention.SEVERITY_ERROR
-             else frame_status.STATUS_WARN)
+    red = (row.attention[0].severity == frame_attention.SEVERITY_ERROR
+           or frame_status.frame_status(row).dot_state == frame_status.STATUS_ERROR)
+    state = frame_status.STATUS_ERROR if red else frame_status.STATUS_WARN
     markup = status_dot(state, word, title=word, visually_hide_label=True)
     return markup.replace(
         '<span class="dot ', '<span role="img" aria-label="%s" class="dot ' % _esc(word), 1)
