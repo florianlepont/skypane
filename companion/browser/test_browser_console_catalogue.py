@@ -117,7 +117,9 @@ def test_the_page_draws_no_shadow_no_blur_and_no_radius_above_six(new_context, r
           const r = Math.max(...[s.borderTopLeftRadius, s.borderTopRightRadius,
             s.borderBottomLeftRadius, s.borderBottomRightRadius].map(parseFloat));
           const pill = r >= 100 || e.matches('.dot, .users-avatar, .switch__track, .switch__thumb');
-          return s.boxShadow !== 'none' || (r > 6 && !pill)
+          // A hollow dot draws its ring as an inset shadow: a stroke, not an elevation.
+          const ring = e.matches('.dot') && s.boxShadow.includes('inset');
+          return (s.boxShadow !== 'none' && !ring) || (r > 6 && !pill)
             || (s.backdropFilter && s.backdropFilter !== 'none');
         }).map(e => e.tagName.toLowerCase() + '.' + String(e.className).trim())""")
     assert offenders == []

@@ -6,10 +6,16 @@ as it is. The page is a Console page, so its shell carries the Console scope and
 is built from the real helpers under it; a sample holder (`sample`) adds spacing and nothing
 else. The samples are fixed strings with no user data.
 """
-from companion import i18n
-from companion.pages import airline_table, health_page, system_cards, system_list
-from companion.ui import components as ui_components, console_only, filter as ui_filter, groups as ui_groups
+from companion import frame_attention, frame_health, i18n
+from companion.console import routes as console_routes
+from companion.pages import (
+    airline_table, diag_card, fleet_frames_list, health_page, retours_page, system_cards,
+    system_list)
+from companion.ui import (
+    components as ui_components, console_only, entity_list, filter as ui_filter,
+    groups as ui_groups)
 from companion.ui.base import escape_html, icon_html
+from server import feedback
 
 COMPONENTS_CONSOLE_ROUTE = "/components/console"
 PAGE_ID = "components-console"
@@ -108,6 +114,44 @@ _FAMILY_TEXT_ACTIONS_DESC = i18n.msg(
 _FAMILY_TOAST = i18n.msg("components.console_family_toast", "Toast")
 _FAMILY_TOAST_DESC = i18n.msg(
     "components.console_family_toast_desc", "Flat: no shadow, a hairline edge, a small radius.")
+_FAMILY_ATTENTION = i18n.msg("components.console_family_attention", "Attention row")
+_FAMILY_ATTENTION_DESC = i18n.msg(
+    "components.console_family_attention_desc",
+    "A frame in the Needs attention group: a red or amber dot and its first reason, then "
+    "\u00b7 +N when it has more.")
+_FAMILY_COUNTS = i18n.msg("components.console_family_counts", "Diagnostic count rows")
+_FAMILY_COUNTS_DESC = i18n.msg(
+    "components.console_family_counts_desc",
+    "The counts over a period: amber for a warning, red for an error, muted for a value the "
+    "frame did not report. The number always shows.")
+_FAMILY_FEEDBACK_ROWS = i18n.msg("components.console_family_feedback_rows", "Feedback rows")
+_FAMILY_FEEDBACK_ROWS_DESC = i18n.msg(
+    "components.console_family_feedback_rows_desc",
+    "One message per row under its day: the sender, then the state (Unread, Read, Done), the "
+    "frame and the age. The text itself is never shown in the list.")
+_FAMILY_FEEDBACK_ENTRY = i18n.msg(
+    "components.console_family_feedback_entry", "Sidebar entry with a count")
+_FAMILY_FEEDBACK_ENTRY_DESC = i18n.msg(
+    "components.console_family_feedback_entry_desc",
+    "A plain numeral at the right edge while messages are unread; hidden text says it.")
+_FAMILY_DOWNLOAD = i18n.msg("components.console_family_download", "Download menu")
+_FAMILY_DOWNLOAD_DESC = i18n.msg(
+    "components.console_family_download_desc",
+    "The \u22ee menu of a list header; a download item carries the download icon.")
+_FRAME_HALL = i18n.msg("components.console_frame_hall", "Hall frame")
+_FRAME_STATE_ATTENTION = i18n.msg("components.console_frame_attention", "Needs attention")
+_GROUP_ATTENTION = i18n.msg("components.console_group_attention", "Needs attention · %d")
+_GROUP_COUNTS = i18n.msg("components.console_group_counts", "Last 7 days")
+_DAY_TODAY = i18n.msg("components.console_day_today", "Today")
+_SENDER_ONE = i18n.msg("components.console_sender_one", "Sample Person")
+_SENDER_TWO = i18n.msg("components.console_sender_two", "Another Person")
+_SENDER_THREE = i18n.msg("components.console_sender_three", "Third Person")
+_MORE_ACTIONS = i18n.msg("components.console_more_actions", "More actions")
+_DOWNLOAD_ITEM = i18n.msg("components.console_download_item", "Download feedback (CSV)")
+_UNREAD_SAMPLE = 3
+# A fixed moment for the samples' ages; the page shows no real time.
+_SAMPLE_NOW = 1_800_000_000
+
 
 def sample(html):
     """A plain holder that spaces one sample. It carries no scope and no rule beyond spacing:
@@ -253,6 +297,79 @@ def _toast_sample():
         i18n.t(_TOAST_TITLE), i18n.t(_TOAST_DETAIL), role="", docked=True))
 
 
+class _SampleFrame:
+    """The one field `fleet_frames_list.attention_line` reads."""
+
+    def __init__(self, attention):
+        self.attention = attention
+
+
+def _attention_sample():
+    reasons = [
+        frame_attention.Reason(frame_attention.CRASH, 2, frame_attention.SEVERITY_ERROR),
+        frame_attention.Reason(frame_attention.MISSED, 3, frame_attention.SEVERITY_WARN)]
+    line = escape_html(fleet_frames_list.attention_line(_SampleFrame(reasons)))
+    word = i18n.t(_FRAME_STATE_ATTENTION)
+    row = ui_groups.row(
+        i18n.t(_FRAME_HALL),
+        detail_html='<span class="fleet-frame-state" data-status="attention" title="%s">%s</span>'
+        % (line, line),
+        value_html=_t(_FRAME_SEEN), href="#" + _FAMILY_ID % "attention-row",
+        lead_html=ui_components.status_dot(
+            "error", word, title=word, visually_hide_label=True),
+        extra_class="fleet-frame-row fleet-frame-row--attention")
+    return sample(ui_groups.group(
+        row, label=i18n.t(_GROUP_ATTENTION) % 1, label_tag="h3", extra_class="fleet-list-group"))
+
+
+def _counts_sample():
+    summary = frame_health.PeriodSummary(
+        state=frame_health.OK, checkins_received=352, checkins_expected=480,
+        crashes=1, last_crash_stage="wifi", failed_wakes=2, wifi_failures=None,
+        updates_ok=2, updates_failed=1, last_failed_version="1.4.0", redraws=6)
+    return sample(ui_groups.group(
+        diag_card.counts_items_html(summary), label=i18n.t(_GROUP_COUNTS), label_tag="h3"))
+
+
+def _feedback_row(row_id, sender, status, zebra):
+    first, last = i18n.t(sender).split(" ", 1)
+    row = feedback.FeedbackRow(
+        row_id, 0, "", i18n.t(_FRAME_KITCHEN), "", "{}", status,
+        _SAMPLE_NOW - 600 * row_id, None, None, first, last, "")
+    return retours_page.row_html(row, _SAMPLE_NOW, zebra, False).replace(
+        retours_page.detail_path(row_id), "#" + _FAMILY_ID % "feedback-rows", 1)
+
+
+def _feedback_rows_sample():
+    rows = (
+        '<li class="retours-day">%s</li>' % _t(_DAY_TODAY)
+        + _feedback_row(1, _SENDER_ONE, feedback.UNREAD, True)
+        + _feedback_row(2, _SENDER_TWO, feedback.READ, False)
+        + _feedback_row(3, _SENDER_THREE, feedback.DONE, True))
+    return sample('<ul class="group retours-list" aria-label="%s">%s</ul>' % (
+        _t(console_routes.FEEDBACK_LABEL), rows))
+
+
+def _feedback_entry_sample():
+    """The Feedback sidebar entry with its unread numeral, as the sidebar draws it."""
+    hidden = escape_html(i18n.t(console_routes.FEEDBACK_UNREAD_HIDDEN) % _UNREAD_SAMPLE)
+    link = (
+        '<a class="sidebar-link" href="#%s">%s%s<span class="sidebar-link__count" '
+        'aria-hidden="true">%d</span><span class="visually-hidden">%s</span></a>') % (
+        _FAMILY_ID % "feedback-entry",
+        icon_html("icon-message", extra_class="sidebar-link__icon"),
+        _t(console_routes.FEEDBACK_LABEL), _UNREAD_SAMPLE, hidden)
+    return sample('<div class="console-sample__narrow">%s</div>' % link)
+
+
+def _download_sample():
+    menu = entity_list.row_menu_html(
+        i18n.t(_MORE_ACTIONS),
+        ((i18n.t(_DOWNLOAD_ITEM), "#" + _FAMILY_ID % "download-menu", False, "icon-download"),),
+        extra_class="export-menu")
+    return sample(menu)
+
+
 def _family(slug, title, description, body_html):
     label_id = (_FAMILY_ID % slug) + "-title"
     return (
@@ -276,6 +393,13 @@ def render():
         ("text-actions", _FAMILY_TEXT_ACTIONS, _FAMILY_TEXT_ACTIONS_DESC,
          _text_actions_sample()),
         ("toast", _FAMILY_TOAST, _FAMILY_TOAST_DESC, _toast_sample()),
+        ("attention-row", _FAMILY_ATTENTION, _FAMILY_ATTENTION_DESC, _attention_sample()),
+        ("diagnostic-counts", _FAMILY_COUNTS, _FAMILY_COUNTS_DESC, _counts_sample()),
+        ("feedback-rows", _FAMILY_FEEDBACK_ROWS, _FAMILY_FEEDBACK_ROWS_DESC,
+         _feedback_rows_sample()),
+        ("feedback-entry", _FAMILY_FEEDBACK_ENTRY, _FAMILY_FEEDBACK_ENTRY_DESC,
+         _feedback_entry_sample()),
+        ("download-menu", _FAMILY_DOWNLOAD, _FAMILY_DOWNLOAD_DESC, _download_sample()),
     )
     return '<div id="%s">%s</div>' % (
         PAGE_ID, "".join(_family(*family) for family in families))

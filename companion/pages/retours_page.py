@@ -171,7 +171,8 @@ def _date_text(epoch):
         moment.day, ui_time.month_abbr(moment.month), moment.year, moment.strftime("%H:%M"))
 
 
-def _row_html(row, now, zebra, current):
+def row_html(row, now, zebra, current):
+    """One message as a list row: the sender, then its state, frame and age."""
     unread = row.status == feedback.UNREAD
     caption = "%s%s%s%s%s" % (
         state_html(row.status), _SEP, _esc(frame_label(row)), _SEP,
@@ -195,7 +196,7 @@ def _rows_html(view):
         if row_day != day:
             day, index = row_day, 0
             parts.append('<li class="retours-day">%s</li>' % _esc(_day_label(day, today)))
-        parts.append(_row_html(row, view.now, index % 2 == 0, row.id == view.current_id))
+        parts.append(row_html(row, view.now, index % 2 == 0, row.id == view.current_id))
         index += 1
     return '<ul class="group retours-list" aria-label="%s">%s</ul>' % (
         _esc(i18n.t(_LIST_LABEL)), "".join(parts))

@@ -326,4 +326,35 @@ MESSAGES = {
     "components.console_family_toast": "Notification",
     "components.console_family_toast_desc":
         "À plat\u00a0: sans ombre, avec un filet fin et un petit arrondi.",
+    "components.console_family_attention": "Ligne à surveiller",
+    "components.console_family_attention_desc":
+        "Un cadre du groupe À surveiller : un point rouge ou orange et sa première "
+        "raison, puis \u00b7 +N quand il en a d’autres.",
+    "components.console_family_counts": "Lignes de comptes du diagnostic",
+    "components.console_family_counts_desc":
+        "Les comptes sur une période : orange pour un avertissement, rouge pour une "
+        "erreur, atténué pour une valeur que le cadre n’a pas communiquée. Le nombre "
+        "reste toujours affiché.",
+    "components.console_family_feedback_rows": "Lignes de retours",
+    "components.console_family_feedback_rows_desc":
+        "Un message par ligne sous son jour : l’expéditeur, puis l’état (Non lu, Lu, "
+        "Traité), le cadre et l’ancienneté. Le texte n’apparaît jamais dans la liste.",
+    "components.console_family_feedback_entry": "Entrée de barre latérale avec un compte",
+    "components.console_family_feedback_entry_desc":
+        "Un simple chiffre au bord droit tant que des messages sont non lus ; un "
+        "texte masqué le dit.",
+    "components.console_family_download": "Menu de téléchargement",
+    "components.console_family_download_desc":
+        "Le menu \u22ee d’un en-tête de liste ; un élément de téléchargement porte "
+        "l’icône de téléchargement.",
+    "components.console_frame_hall": "Cadre de l’entrée",
+    "components.console_frame_attention": "À surveiller",
+    "components.console_group_attention": "À surveiller · %d",
+    "components.console_group_counts": "7 derniers jours",
+    "components.console_day_today": "Aujourd’hui",
+    "components.console_sender_one": "Personne Exemple",
+    "components.console_sender_two": "Autre Personne",
+    "components.console_sender_three": "Troisième Personne",
+    "components.console_more_actions": "Plus d’actions",
+    "components.console_download_item": "Télécharger les retours (CSV)",
 }
