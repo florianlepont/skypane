@@ -18,8 +18,7 @@ ROW_LABEL = i18n.msg("account_password.row", "Password")
 ROW_VALUE = i18n.msg("account_password.change", "Change")
 TITLE = i18n.msg("account_password.title", "Change your password")
 LINE = i18n.msg(
-    "account_password.line",
-    "You type your current password again, then choose the new one.")
+    "account_password.line", "Confirm the current one, then choose the new one.")
 SUBMIT = i18n.msg("account_password.continue", "Continue")
 CANCEL = i18n.msg("account_password.cancel", "Cancel")
 CONTINUE_TO = i18n.msg("account_password.continue_to", "the password change")
@@ -39,9 +38,29 @@ def row_html():
         extra_class="account-password")
 
 
+# The sheet's illustration: a padlock on a patch of sky, its shackle lifting
+# open and snapping shut, a cloud drifting by and a spark when it locks.
+# Drawn in CSS (style.css "password-hero"); decorative, so hidden from
+# assistive technology.
+HERO_HTML = (
+    '<div class="password-hero" aria-hidden="true">'
+    '<span class="password-hero__cloud"></span>'
+    '<span class="password-hero__cloud password-hero__cloud--low"></span>'
+    '<svg class="password-hero__lock" viewBox="0 0 46 56" width="46" height="56" fill="none">'
+    '<path class="password-hero__shackle" d="M12 24V15a11 11 0 0 1 22 0v9" '
+    'stroke="currentColor" stroke-width="5" stroke-linecap="round"/>'
+    '<g class="password-hero__body">'
+    '<rect x="3" y="22" width="40" height="32" rx="9" fill="currentColor"/>'
+    '<circle class="password-hero__hole" cx="23" cy="36" r="4.2"/>'
+    '<rect class="password-hero__hole" x="21" y="37" width="4" height="8" rx="2"/></g></svg>'
+    '<svg class="password-hero__spark" viewBox="0 0 12 12" width="12" height="12">'
+    '<path d="M6 0l1.4 4.6L12 6l-4.6 1.4L6 12 4.6 7.4 0 6l4.6-1.4z"/></svg>'
+    '</div>')
+
+
 def dialog_html():
     body = '<p class="text-body">%s</p>' % escape_html(i18n.t(LINE))
     return ui_modal.dialog_html(
         DIALOG_ID, i18n.t(TITLE), PASSWORD_ROUTE, layout.csrf_field(), body,
         i18n.t(SUBMIT), i18n.t(CANCEL), ACCOUNT_ROUTE, return_on_close=True,
-        variant="sheet", scrim_close=True)
+        variant="sheet", scrim_close=True, hero_html=HERO_HTML)

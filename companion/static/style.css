@@ -207,6 +207,9 @@
   /* A loading placeholder's sweep, and the blur-up of the picture that
    * replaces it. */
   --motion-shimmer: 1.3s;
+  /* One loop of the Change password padlock, and its drifting cloud. */
+  --motion-hero: 3s;
+  --motion-hero-drift: 6s;
   --motion-reveal: 900ms;
   /* The thumbnail-to-picture transition runs a little longer than a page
    * change; a new airline card's flip is a short flourish of its own. */
@@ -1040,6 +1043,13 @@ a:hover {
    * go the same way, and a press no longer scales. !important because the
    * rules they override are declared further down the file. */
   .home-state__dot.home-state__dot--pulse::after {
+    animation: none;
+  }
+
+  .password-hero__cloud,
+  .password-hero__shackle,
+  .password-hero__body,
+  .password-hero__spark {
     animation: none;
   }
 
@@ -9241,6 +9251,104 @@ button.wizard-row {
 .modal__danger-icon svg {
   width: 26px;
   height: 26px;
+}
+
+/* A compact dialog with an illustration (ui_modal `hero_html`): the
+ * illustration, the title and the body line centred. */
+.modal__head.modal__head--hero {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-14);
+  text-align: center;
+}
+
+.modal__head--hero + .modal__body {
+  text-align: center;
+}
+
+/* The Change password sheet's padlock on a patch of sky: the shackle
+ * lifts, swings open and snaps shut, the lock bumps, a spark shows. */
+.password-hero {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--sky-top) 0%, var(--sky-mid) 60%, var(--sky-bottom) 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text) 8%, transparent);
+  color: var(--color-text);
+}
+
+.password-hero__cloud {
+  position: absolute;
+  top: 18px;
+  left: -40px;
+  width: 34px;
+  height: 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sky-mid) 35%, var(--color-on-accent));
+  animation: password-hero-cloud var(--motion-hero-drift) linear infinite;
+}
+
+.password-hero__cloud--low {
+  top: 66px;
+  width: 22px;
+  opacity: 0.7;
+  animation-delay: -3s;
+}
+
+.password-hero__lock {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -22px 0 0 -23px;
+  overflow: visible;
+}
+
+.password-hero__hole {
+  fill: var(--sky-mid);
+}
+
+.password-hero__shackle {
+  transform-origin: 31px 22px;
+  animation: password-hero-shackle var(--motion-hero) ease-in-out infinite;
+}
+
+.password-hero__body {
+  transform-origin: 23px 44px;
+  animation: password-hero-bump var(--motion-hero) ease-in-out infinite;
+}
+
+.password-hero__spark {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  fill: var(--color-status-warn);
+  opacity: 0;
+  animation: password-hero-spark var(--motion-hero) var(--ease-out) infinite;
+}
+
+@keyframes password-hero-cloud {
+  to { transform: translateX(150px); }
+}
+
+@keyframes password-hero-shackle {
+  0%, 18% { transform: translateY(-7px) rotate(0); }
+  30% { transform: translateY(-7px) rotate(-28deg); }
+  48% { transform: translateY(-7px) rotate(0); }
+  58%, 100% { transform: translateY(0) rotate(0); }
+}
+
+@keyframes password-hero-bump {
+  0%, 56% { transform: scale(1); }
+  61% { transform: scale(1.06); }
+  68%, 100% { transform: scale(1); }
+}
+
+@keyframes password-hero-spark {
+  0%, 58% { opacity: 0; transform: scale(0.3) rotate(0); }
+  66% { opacity: 1; transform: scale(1.1) rotate(20deg); }
+  85%, 100% { opacity: 0; transform: scale(0.6) rotate(40deg); }
 }
 
 .account-delete-final,

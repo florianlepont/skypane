@@ -97,12 +97,13 @@ OPENING_FLEET_LIST_SELECTORS = (".dashboard-main[data-page-open] .fleet-split__l
 _MOTION_TOKENS = ("--motion-fast", "--motion-slow", "--motion-enter", "--motion-stagger")
 # The motion layer's own tokens: the spring curve and its duration (press release, switch
 # thumb and ring, the sliding tab pill), the fast half of a press, and the placeholder sweep and
-# blur-up durations, and the number count-up's duration (read by motion.js, spent by no
-# stylesheet rule). The first three are spent by transitions as well as animations.
+# blur-up durations, the number count-up's duration (read by motion.js, spent by no
+# stylesheet rule), and the Change password padlock's loop and cloud drift. The first three
+# are spent by transitions as well as animations.
 _MOTION_LAYER_TOKENS = (
     "--motion-spring", "--motion-spring-duration", "--motion-view-transition", "--motion-press",
     "--motion-shimmer", "--motion-reveal", "--motion-count", "--motion-picture",
-    "--motion-unlock")
+    "--motion-unlock", "--motion-hero", "--motion-hero-drift")
 _MOTION_EXCEPTION_TOKENS = ("--motion-toast-dwell", "--motion-toast-dwell-long")
 # Read by motion.js (the pull-to-refresh spinner's turn), spent by no CSS rule.
 _SCRIPT_TOKENS = ("--motion-spin",)
