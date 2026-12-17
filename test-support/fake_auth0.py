@@ -404,6 +404,8 @@ class _Management:
             return status, "{}"
         prefix = "/api/v2/users/"
         user_id = urllib.parse.unquote(path[len(prefix):]) if path.startswith(prefix) else ""
+        if "email" not in body:
+            return self._patch_names(user_id, body)
         email = str(body.get("email", "")).lower()
         if not email or body.get("connection") != self.connection:
             return 400, json.dumps({"error": "bad payload"})
@@ -416,6 +418,16 @@ class _Management:
                 self.patched = dict(body)
                 return 200, json.dumps({"user_id": user_id, "email": email})
         return 404, json.dumps({"error": "The user does not exist."})
+
+    def _patch_names(self, user_id, body):
+        allowed = {"given_name", "family_name", "name"}
+        if not body or set(body) - allowed or not all(
+                isinstance(v, str) and v for v in body.values()):
+            return 400, json.dumps({"error": "bad payload"})
+        if user_id not in self.users.values():
+            return 404, json.dumps({"error": "The user does not exist."})
+        self.patched = dict(body)
+        return 200, json.dumps({"user_id": user_id})
 
     def _create_user(self, body):
         if "create:users" not in self.scopes:

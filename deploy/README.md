@@ -1598,7 +1598,9 @@ owner's, in the Auth0 dashboard:
    ever signed in (SkyPane learns the Auth0 id only at the first sign-in);
    without it that deletion leaves the Auth0 user behind and the audit row
    says `permission_denied`. `update:users` lets a
-   person change their e-mail address from Account; without it the change
+   person change their e-mail address from Account, and copies the first
+   and last name they save onto their Auth0 profile (a refused copy is
+   audited as `user.names_sync` and keeps the local name); without it the change
    fails with "Your address could not be changed" and the audit row says
    `permission_denied`. `create:user_tickets` also serves the Account
    password change. `delete:users` lets a

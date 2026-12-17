@@ -705,7 +705,8 @@ flash; it is never uploaded.
 
 On one rented virtual server (OVH VPS-1, Ubuntu; `deploy/README.md` names the Gravelines and
 Strasbourg datacenters as the choice, to be confirmed against the account). Sign-in is handled by
-Auth0 (an EU tenant), which receives people's sign-in e-mail addresses and no telemetry. The code
+Auth0 (an EU tenant), which receives people's sign-in e-mail addresses and the first and last
+name they enter in Account (copied so the Auth0 profile name stays current), and no telemetry. The code
 sits in a private GitHub repository and holds no telemetry.
 
 ### Questions for the reviewer
