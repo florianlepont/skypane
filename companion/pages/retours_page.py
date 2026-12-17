@@ -19,7 +19,7 @@ from typing import NamedTuple, Optional
 from urllib.parse import quote
 
 from companion import i18n
-from companion.ui import console_only, filter as ui_filter, groups as ui_groups, time as ui_time
+from companion.ui import console_only, entity_list, filter as ui_filter, groups as ui_groups, time as ui_time
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import icon_html
 from companion.ui.base import lazy_ui_components as _ui
@@ -34,6 +34,9 @@ FRAME_QUERY = "frame"
 PAGE_QUERY = "page"
 PAGE_SIZE = feedback.PAGE_SIZE
 FLEET_FRAME_HREF = "/fleet?frame=%s"
+# The feedback CSV download (companion/console/csv_export.py serves it).
+# Outside FEEDBACK_ROUTE + "/": every path there is a message page.
+FEEDBACK_CSV_ROUTE = "/console/export/feedback.csv"
 
 TITLE = i18n.msg("retours.title", "Feedback")
 UNREAD_HIDDEN = i18n.msg("retours.unread_hidden", ", %d unread")
@@ -85,6 +88,7 @@ _MORE_ACTIONS = i18n.msg("retours.more_actions", "More actions")
 _MARK_UNREAD = i18n.msg("retours.mark_unread", "Mark as unread")
 _REOPEN = i18n.msg("retours.reopen", "Reopen feedback")
 _OPEN_FRAME = i18n.msg("retours.open_frame", "Open the frame")
+_DOWNLOAD_FEEDBACK = i18n.msg("retours.download_csv", "Download feedback (CSV)")
 _SEP = " \u00b7 "
 
 
@@ -272,6 +276,15 @@ def list_body_html(view):
                 _esc(i18n.t(_EMPTY_FILTER)), _esc(FEEDBACK_ROUTE), _esc(i18n.t(_ALL_FRAMES))))
         return _caption_html(_esc(i18n.t(_EMPTY)))
     return _filter_html(view) + _rows_html(view) + _pager_html(view)
+
+
+def list_actions_html():
+    """The list header's ⋮ menu; its one item downloads every kept message
+    as CSV, whatever the frame filter."""
+    return entity_list.row_menu_html(
+        i18n.t(_MORE_ACTIONS),
+        ((i18n.t(_DOWNLOAD_FEEDBACK), FEEDBACK_CSV_ROUTE, False, "icon-download"),),
+        extra_class="export-menu")
 
 
 def render_list(view):

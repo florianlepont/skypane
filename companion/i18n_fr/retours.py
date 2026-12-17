@@ -42,4 +42,5 @@ MESSAGES = {
     "retours.mark_unread": "Marquer comme non lu",
     "retours.reopen": "Rouvrir le retour",
     "retours.open_frame": "Voir le cadre",
+    "retours.download_csv": "Télécharger les retours (CSV)",
 }

@@ -113,7 +113,8 @@ def handle_list(h, m):
     number = _page_number(_query_value(h, page.PAGE_QUERY))
     return h._console_page(
         FEEDBACK_ROUTE, page.TITLE,
-        lambda: page.render_list(build_list_view(h.args.state_dir, frame, number, _now())))
+        lambda: page.render_list(build_list_view(h.args.state_dir, frame, number, _now())),
+        action_html=page.list_actions_html)
 
 
 def _unavailable(h):

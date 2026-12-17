@@ -11,7 +11,7 @@ with "All frames". Every dynamic part is escaped.
 import datetime
 
 from companion import frame_attention, frame_status, i18n
-from companion.ui import console_only
+from companion.ui import console_only, entity_list
 from companion.ui import (
     filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time)
 from companion.pages import fleet_page, pair_console_page, prepare_page
@@ -24,8 +24,12 @@ LIST_HREF = "/fleet"
 SEARCH_FROM = 8
 CHIP_LIMIT = 8
 SEARCH_ID = "fleet-frame-search"
+# The health CSV download (companion/console/csv_export.py serves it).
+HEALTH_CSV_ROUTE = "/fleet/export/health.csv"
 
 _FRAMES = i18n.msg("nav.fleet", "Fleet")
+_MORE_ACTIONS = i18n.msg("admin_fleet.more_actions", "More actions")
+_DOWNLOAD_HEALTH = i18n.msg("admin_fleet.download_health_csv", "Download health (CSV)")
 _GROUP_ATTENTION = i18n.msg("admin_fleet.group_attention", "Needs attention")
 _GROUP_LIVE = i18n.msg("admin_fleet.group_live", "Live")
 _GROUP_PENDING = i18n.msg("admin_fleet.group_pending", "Waiting to be paired")
@@ -232,9 +236,17 @@ def _heading_html(landing):
         '<h2 class="fleet-list__heading fleet-list__heading--wide">%s</h2>' % (text, text))
 
 
+def _export_menu_html():
+    """The header's ⋮ menu; its one item downloads the health CSV."""
+    return entity_list.row_menu_html(
+        i18n.t(_MORE_ACTIONS),
+        ((i18n.t(_DOWNLOAD_HEALTH), HEALTH_CSV_ROUTE, False, "icon-download"),),
+        extra_class="export-menu")
+
+
 def list_panel_html(view, selected_id="", landing=False):
     """The list of frames: a header (title, the primary Prepare a frame button,
-    search from `SEARCH_FROM` frames), then the
+    the ⋮ menu with the health download, search from `SEARCH_FROM` frames), then the
     Needs attention, Live, Waiting and Retired groups. `landing` is the view with no frame
     chosen. The list is an administrator's page: another signed-in person gets
     no Fleet page, and finds Add a frame on their own pages."""
@@ -252,9 +264,10 @@ def list_panel_html(view, selected_id="", landing=False):
             i18n.t(_NO_MATCH), "", "", "data-filter-empty hidden")
     return (
         '<div class="fleet-list"><div class="fleet-list__head">'
-        '<div class="fleet-list__title">%s%s</div>%s'
+        '<div class="fleet-list__title">%s<div class="fleet-list__actions">%s%s</div></div>%s'
         '</div><div class="fleet-list__body">%s%s</div></div>') % (
-            _heading_html(landing), prepare, search, _groups_html(view, selected_id), empty)
+            _heading_html(landing), prepare, _export_menu_html(), search,
+            _groups_html(view, selected_id), empty)
 
 
 def _groups_html(view, selected_id):

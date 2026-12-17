@@ -2114,10 +2114,25 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
 /* Under a coarse pointer the Feedback filter chip and the pager links keep a 44px hit area
  * without changing how they are drawn. The message's header actions are their own stack, so the
- * menu button's target (drawn under it) stays above the page. */
+ * menu button's target (drawn under it) stays above the page. A page header holding a download
+ * menu is raised above the page for the same reason (its open panel then covers the list), and
+ * only its controls take a tap. */
 @media screen and (min-width: 960px) and (any-pointer: coarse), screen and (min-width: 960px) and (pointer: coarse) {
   .dashboard-shell--console .retours-head__actions {
     isolation: isolate;
+  }
+
+  .dashboard-shell--console .page-header:has(> .export-menu) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .dashboard-shell--console .page-header:has(> .export-menu) * {
+    pointer-events: none;
+  }
+
+  .dashboard-shell--console .page-header:has(> .export-menu) :is(a[href], button, summary) {
+    pointer-events: auto;
   }
 
   .dashboard-shell--console .retours-filter__chip,

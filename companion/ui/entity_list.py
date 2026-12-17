@@ -50,9 +50,10 @@ def entity_row_html(dot_html, title, subtitle, pills_html, action_html, href=Non
     ) % (css, dot_markup, title_markup, subtitle_markup, pills_markup, action_html or "")
 
 
-def _menu_item_html(label, target, destructive):
+def _menu_item_html(label, target, destructive, icon_id=None):
     """One 44px menu link. A lowercase-slug `target` is a dialog id and
-    becomes a modal trigger; anything else is a server-built path."""
+    becomes a modal trigger; anything else is a server-built path. `icon_id`
+    is an optional decorative sprite icon before the label."""
     css = "row-menu__item"
     if destructive:
         css += " row-menu__item--destructive"
@@ -62,15 +63,19 @@ def _menu_item_html(label, target, destructive):
     except ValueError:
         href = escape_html(target)
         opener = ""
-    return '<a class="%s" href="%s"%s>%s</a>' % (css, href, opener, escape_html(label))
+    icon = icon_html(icon_id) if icon_id else ""
+    return '<a class="%s" href="%s"%s>%s%s</a>' % (
+        css, href, opener, icon, escape_html(label))
 
 
-def row_menu_html(aria_label, items):
+def row_menu_html(aria_label, items, extra_class=""):
     """A `<details class="row-menu">` actions menu. `items` is a sequence of
-    (label, href-or-dialog-id, destructive). Works without script: details
-    toggles natively and dialog items are hash links."""
+    (label, href-or-dialog-id, destructive) or (label, target, destructive,
+    icon id). Works without script: details toggles natively and dialog items
+    are hash links. `extra_class` is added to the details element."""
     links = "".join(_menu_item_html(*item) for item in items)
+    css = "row-menu" + (" " + extra_class if extra_class else "")
     return (
-        '<details class="row-menu"><summary class="row-menu__toggle" '
+        '<details class="%s"><summary class="row-menu__toggle" '
         'aria-label="%s">%s</summary><div class="row-menu__panel">%s</div></details>'
-    ) % (escape_html(aria_label), icon_html("icon-more-vertical", size=20), links)
+    ) % (css, escape_html(aria_label), icon_html("icon-more-vertical", size=20), links)

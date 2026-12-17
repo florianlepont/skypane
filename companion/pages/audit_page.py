@@ -121,6 +121,10 @@ ACTION_LABELS = {
         "admin_lifecycle.action_device_history_archive", "History archived"),
     "device.history_export": i18n.msg(
         "admin_lifecycle.action_device_history_export", "Battery history downloaded"),
+    "device.health_export": i18n.msg(
+        "admin_lifecycle.action_device_health_export", "Health downloaded (CSV)"),
+    "device.feedback_export": i18n.msg(
+        "admin_lifecycle.action_device_feedback_export", "Feedback downloaded (CSV)"),
     "device.battery_clean_since": i18n.msg(
         "admin_lifecycle.action_device_battery_clean_since", "Clean battery date recorded"),
     "user.invite": i18n.msg("admin_lifecycle.action_user_invite", "User invited"),

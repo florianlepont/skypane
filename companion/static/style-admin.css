@@ -3936,6 +3936,13 @@ a.modal__dismiss--button {
   gap: var(--space-sm);
 }
 
+.fleet-list__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
 .fleet-list__heading,
 .fleet-empty__title,
 .fleet-head__title {

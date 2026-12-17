@@ -113,6 +113,8 @@ MESSAGES = {
         "Aucune information système n’est disponible pour l’instant.",
     "admin_fleet.unknown_frame": "Ce cadre est introuvable.",
     "admin_fleet.select_frame": "Sélectionnez un cadre",
+    "admin_fleet.more_actions": "Plus d’actions",
+    "admin_fleet.download_health_csv": "Télécharger la santé (CSV)",
     "admin_fleet.select_frame_hint":
         "Choisissez un cadre dans la liste pour voir son état et ses réglages.",
 }
