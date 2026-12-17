@@ -137,6 +137,18 @@
     white-space: nowrap;
   }
 
+  /* A frame in the Needs attention group: its reason takes a line of its own under the name, so
+   * the row grows to two lines and the reason is never broken in the middle. */
+  .dashboard-shell--console .fleet-frame-row--attention .row__text {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame-row--attention .row__detail {
+    flex: none;
+  }
+
   /* The floating tab bar sits on the Console's flat page colour with the Console's hairline, not
    * on the personal pages' glass surface and darker edge. */
   html:has(.dashboard-shell.dashboard-shell--console) .tab-bar,

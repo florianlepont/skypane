@@ -146,13 +146,33 @@ def test_the_list_screen_alone_shows_row_height_rows_and_strong_group_labels(new
         # The server's default frame, the administrator's, the owned and the retired one.
         assert len(facts["rows"]) == 5
         assert all(abs(row["height"] - ROW_PX) <= 1 for row in facts["rows"]), facts["rows"]
-        assert len(facts["labels"]) == 3 and len(facts["groups"]) == 3
+        # The administrator's frame reported a crash, so Needs attention leads Live, Waiting
+        # and Retired.
+        assert len(facts["labels"]) == 4 and len(facts["groups"]) == 4
         for label in facts["labels"]:
             assert (label["size"], label["weight"], label["transform"]) == (px(SUBHEADING_PX), "700", "uppercase")
             assert label["tracking"] > 0
             assert label["colour"] == facts["text"], label
         for group in facts["groups"]:
             assert group["width"] == "0px", group  # a group has no rule above its label
+
+
+_REASON_BOXES = """() => {
+  const row = document.querySelector('.fleet-frame-row--attention');
+  const box = s => { const r = row.querySelector(s).getBoundingClientRect();
+    return {top: r.top, bottom: r.bottom}; };
+  return {name: box('.row__label'), reason: box('.fleet-frame-state')};
+}"""
+
+
+def test_an_attention_reason_sits_under_the_name_on_a_phone_and_beside_it_on_a_desktop(
+        new_context, rig):
+    with console_page(new_context, rig.server, "/fleet", PHONE) as page:
+        boxes = page.evaluate(_REASON_BOXES)
+        assert boxes["reason"]["top"] >= boxes["name"]["bottom"] - 1, boxes
+    with console_page(new_context, rig.server, "/fleet", MID) as page:
+        boxes = page.evaluate(_REASON_BOXES)
+        assert boxes["reason"]["top"] < boxes["name"]["bottom"], boxes
 
 
 @pytest.mark.parametrize("theme", THEMES)

@@ -18,6 +18,7 @@ import datetime
 import hashlib
 import re
 import sqlite3
+from typing import NamedTuple
 
 from companion import audit, co_managers, device_scope, frame_state, i18n, route_types, throttle, wake
 from companion.console import fleet_view as console_fleet_view, flash as console_flash
@@ -109,15 +110,42 @@ def _hardware_label(key):
     return profile.label if profile is not None else key
 
 
+class _Signals(NamedTuple):
+    """What `frame_signals` reads, kept whole so the Fleet list's attention
+    reasons reuse the same configuration and check-in instead of reading
+    them again."""
+    state: str | None
+    screen_off: bool
+    critical: bool
+    cfg: dict
+    last_checkin_ts: str | None
+
+
+def _signals(device, now_iso):
+    cfg = device_config.load_device_config(device.state_dir)
+    critical = wake.read_battery_critical(device.state_dir)
+    last_ts = device_scope.last_check_in_ts(device.state_dir)
+    next_triple = wake.next_wake_status(last_ts, cfg, battery_critical=critical)
+    state = frame_state.resolve_state(*next_triple, now_iso)
+    return _Signals(state, cfg.get("display_enabled") is False, critical, cfg, last_ts)
+
+
 def frame_signals(device, now_iso):
     """(frame state, screen off, battery empty) of a frame, derived the way
     the frame's Home page derives them, so one frame has one status dot."""
-    cfg = device_config.load_device_config(device.state_dir)
-    critical = wake.read_battery_critical(device.state_dir)
-    next_triple = wake.next_wake_status(
-        device_scope.last_check_in_ts(device.state_dir), cfg, battery_critical=critical)
-    state = frame_state.resolve_state(*next_triple, now_iso)
-    return state, cfg.get("display_enabled") is False, critical
+    signals = _signals(device, now_iso)
+    return signals.state, signals.screen_off, signals.critical
+
+
+def _attention(device, signals, percent, curve, last_seen, now):
+    """The attention reasons of a live frame; none for a frame that never
+    checked in."""
+    from companion import frame_attention
+    if last_seen is None:
+        return ()
+    return frame_attention.reasons_for(
+        device.state_dir, now, signals.last_checkin_ts, signals.cfg, signals.critical,
+        percent, curve)
 
 
 def _calibration_modes(state_dir, now, macs):
@@ -151,18 +179,20 @@ def _device_rows(state_dir, device_rows, now, labels):
         if row is None:
             continue
         status = device_scope.device_status(device, now.timestamp())
-        state, screen_off, critical = frame_signals(device, now.isoformat(timespec="seconds"))
+        signals = _signals(device, now.isoformat(timespec="seconds"))
+        curve = page_context.device_curve(device)
+        last_seen = device_scope.last_check_in_epoch(device.state_dir)
+        percent = 0 if signals.critical else _percent(
+            state_store.load_battery_state(device.state_dir), curve)
         rows.append(fleet_page.FleetRow(
             kind=fleet_page.KIND_LIVE, frame_id=device.id,
             name=row["name"] or fleet_page.unnamed_text(), mono_id=device.id,
             owner_email=row["owner_email"], previous_owner=False,
             hardware=_hardware_label(device.hardware_type),
-            last_seen=device_scope.last_check_in_epoch(device.state_dir),
-            battery_percent=0 if critical else _percent(
-                state_store.load_battery_state(device.state_dir),
-                page_context.device_curve(device)),
+            last_seen=last_seen, battery_percent=percent,
             offline=status == device_scope.STATUS_OFFLINE,
-            state=state, screen_off=screen_off,
+            state=signals.state, screen_off=signals.screen_off,
+            attention=_attention(device, signals, percent, curve, last_seen, now),
             hardware_type=device.hardware_type, mac=str(row["mac"]),
             label_id=labels.get(str(row["mac"]), ""),
             **_calibration_fields(modes.get(str(row["mac"])))))
