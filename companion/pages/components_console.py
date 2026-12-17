@@ -367,7 +367,12 @@ def _download_sample():
         i18n.t(_MORE_ACTIONS),
         ((i18n.t(_DOWNLOAD_ITEM), "#" + _FAMILY_ID % "download-menu", False, "icon-download"),),
         extra_class="export-menu")
-    return sample(menu)
+    # In a page header, as the Feedback list draws it: the header gives the menu's 44px hit
+    # area the room it has on the real page.
+    header = ui_components.page_header(
+        "", title_html='<h3 class="page-title">%s</h3>' % _t(console_routes.FEEDBACK_LABEL),
+        action_html=menu)
+    return sample(header.replace(ui_components.FLASH_SLOT_MARKER, ""))
 
 
 def _family(slug, title, description, body_html):
