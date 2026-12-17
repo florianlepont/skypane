@@ -1,7 +1,7 @@
 ---
 phase: 84-beta-telemetry-and-tester-feedback
 verified: 2026-12-17T17:24:02Z
-status: human_needed
+status: passed
 score: 5/5 roadmap success criteria verified (as amended by 84-CONTEXT.md D-01/D-02/D-08/D-12/D-14); 8/8 plans' must-haves verified
 overrides_applied: 0
 ---
@@ -113,3 +113,13 @@ No code gaps. All five amended success criteria and all eight plans' must-haves 
 ---
 _Verified: 2026-12-17T17:24:02Z_
 _Verifier: Claude (gsd-verifier)_
+
+## Owner verification (2026-12-17, closure)
+
+- Review follow-ups (84-REVIEW WR-01, WR-02) fixed in PR 1153: a frame silent for over a day reads "No contact for N days" / "Aucun contact depuis N jours", and an offline frame keeps a red attention dot.
+- The Feedback (Retours) Console pages were reworked after the owner's first look into the Fleet two-column layout (quick task 261217-pg1, PR 1159, mockups approved).
+- Deployed to production: main ef62e1e (deploy run 50154052322, success). On the VPS, fleet.db reports schema 8 and holds the owner's test message.
+- The owner checked the live product (Home pill and sheet, Fleet "Needs attention", Diagnostic period, Feedback list and detail, CSV downloads, /frame-data) and wrote "tout est validé".
+- The owner recorded his CNIL/GDPR reading in COMPLIANCE.md on 2026-12-17: testers give written agreement before hand-over; no lawyer; journald retention and the Auth0 region left as they are. The day-7 invitation could not be exercised live (it appears 7 days after a frame's first check-in) and stays covered by its tests.
+- The first nightly prune with the feedback table runs at 04:04 UTC on 2026-12-18.
+

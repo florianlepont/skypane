@@ -6,15 +6,15 @@ current_phase_name: Getting-Started Wizard and Gift Frames
 current_plan: N/A
 status: executing
 stopped_at: Phase 76 complete, Phase 77 in progress (bench and fw-v1.2.9 remain)
-last_updated: "2026-12-17T10:00:00.000Z"
+last_updated: "2026-12-17T21:00:00.000Z"
 last_activity: 2026-12-17
-last_activity_desc: Phase 84 planned (8 plans, 5 waves; UI-SPEC approved)
+last_activity_desc: Phase 84 (Beta Telemetry and Tester Feedback) verified live and closed; CNIL reading still open (owner)
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 17
-  completed_phases: 14
+  completed_phases: 15
   total_plans: 133
-  completed_plans: 115
+  completed_plans: 123
   percent: 71
 milestone_name: Ready to give
 ---

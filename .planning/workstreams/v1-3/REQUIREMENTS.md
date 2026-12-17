@@ -104,12 +104,12 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Beta telemetry and tester feedback (owner request of 2026-12-16)
 
-- [ ] **TEL-01**: The administrator reads each frame's health over a chosen period (check-ins expected and received, battery level and daily drop, crashes, failed wakes, Wi-Fi failures, update results, redraws) and a fleet view ranked by what needs attention.
-- [ ] **TEL-02**: Every telemetry field the frames send is read in a view or export, or left out by a recorded choice.
-- [ ] **TEL-03**: The owner exports the telemetry summary and the feedback (CSV or JSON) from the Console, without SSH.
-- [ ] **FBK-01**: A tester sends feedback from the personal app in a few taps (rating, free text, optional photo), in English and French, with the frame's state attached automatically.
-- [ ] **FBK-02**: The administrator sees feedback per frame and as a list in the Console and marks it read or done.
-- [ ] **FBK-03**: Feedback and the new views are described on `/frame-data` and in `COMPLIANCE.md` (what, how long, who sees it), and the owner's legal reading of telemetry and feedback about other households is recorded before the first beta frame leaves home.
+- [x] **TEL-01**: The administrator reads each frame's health over a chosen period (check-ins expected and received, battery level and daily drop, crashes, failed wakes, Wi-Fi failures, update results, redraws) and a fleet view ranked by what needs attention.
+- [x] **TEL-02**: Every telemetry field the frames send is read in a view or export, or left out by a recorded choice.
+- [x] **TEL-03**: The owner exports the telemetry summary and the feedback (CSV or JSON) from the Console, without SSH.
+- [x] **FBK-01**: A tester sends feedback from the personal app in a few taps (free text only: no rating and no photo, owner decision of 2026-12-17), in English and French, with the frame's state attached automatically.
+- [x] **FBK-02**: The administrator sees feedback per frame and as a list in the Console and marks it read or done.
+- [x] **FBK-03**: Feedback and the new views are described on `/frame-data` and in `COMPLIANCE.md` (what, how long, who sees it), and the owner's legal reading of telemetry and feedback about other households is recorded before the first beta frame leaves home.
 
 ### Global audit before delivery (owner request of 2026-12-16)
 
@@ -217,12 +217,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CHK-03 | Phase 83 | Complete |
 | CHK-04 | Phase 83 | Complete |
 | CHK-05 | Phase 83 | Complete (reaches frames with fw-v1.2.9) |
-| TEL-01 | Phase 84 | Pending |
-| TEL-02 | Phase 84 | Pending |
-| TEL-03 | Phase 84 | Pending |
-| FBK-01 | Phase 84 | Pending |
-| FBK-02 | Phase 84 | Pending |
-| FBK-03 | Phase 84 | Pending |
+| TEL-01 | Phase 84 | Complete |
+| TEL-02 | Phase 84 | Complete |
+| TEL-03 | Phase 84 | Complete |
+| FBK-01 | Phase 84 | Complete |
+| FBK-02 | Phase 84 | Complete |
+| FBK-03 | Phase 84 | Complete |
 | AUD-01 | Phase 85 | Pending |
 | AUD-02 | Phase 85 | Pending |
 | AUD-03 | Phase 85 | Pending |
@@ -242,4 +242,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-12-17 after closing Phase 86*
+*Last updated: 2026-12-17 after closing Phase 84*
