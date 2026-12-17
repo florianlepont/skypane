@@ -315,4 +315,4 @@ Pill position after Place; invitation priority below trouble notices; 1000-chara
 - [ ] Dimension 5 Spacing: PASS
 - [ ] Dimension 6 Registry Safety: PASS
 
-**Approval:** pending (owner approval of the image mockups, D-17, before any UI code)
+**Approval:** approved 2026-12-17 (owner approved the image mockups, D-17; final renders in the project files folder phase-84-maquettes, latest v2 to v5)
