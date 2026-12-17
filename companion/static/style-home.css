@@ -204,12 +204,16 @@
 /* The feedback invitation: the bubble in a round sky chip, the title with
  * its action right under it, and the 44px cross at the far right. */
 .toast--docked.home-invite {
+  display: flex;
+  align-items: center;
   gap: var(--space-12);
   padding: var(--space-14) var(--space-sm) var(--space-14) var(--space-md);
   font-size: var(--font-body-size);
 }
 
 .home-invite .toast__icon {
+  align-self: center;
+  margin-top: 0;
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -227,6 +231,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  align-self: center;
   gap: var(--space-xs);
   padding: 0;
 }
@@ -257,8 +262,15 @@
 
 .home-invite__dismiss-form {
   display: flex;
+  align-self: center;
   flex: none;
   margin: 0 0 0 auto;
+}
+
+/* The invitation sits 24px under the title block like every Home block: the
+ * frame button's clearance only matters for a taller notification. */
+.site-header:has(.frame-menu) ~ .dashboard-main .home-facts:has(> .home-invite) {
+  margin-top: 0;
 }
 
 @media (min-width: 960px) {

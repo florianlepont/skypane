@@ -696,11 +696,14 @@ def test_the_home_notification_has_a_french_translation(
 # What a person can find on a page, set apart from the data of the frame: headings, the
 # navigation entries (outside the space switch), and the names of the controls. The frame
 # strip names frames, which differ with the person, and are left out, as is the bar's last
-# cell: More with its sheet for an administrator, Account for a user.
+# cell: More with its sheet for an administrator, Account for a user. Tester feedback (the
+# Home pill, its invitation and its sheet) belongs to the frame's owner and co-managers only,
+# so it is left out too; its own browser test proves the administrator never gets it.
 _PAGE_SHAPE = """
 () => {
   const skip = '.tab-bar__space-link, .console-link, .frame-notice,'
-    + ' .tab-bar > details, .tab-bar > a:last-child, .frame-menu, script, style, template';
+    + ' .tab-bar > details, .tab-bar > a:last-child, .frame-menu, script, style, template,'
+    + ' .home-pill--feedback, .home-invite, #dlg-feedback, #dlg-feedback-thanks';
   const keep = (e) => !e.closest(skip);
   const q = (s) => [...document.querySelectorAll(s)].filter(keep);
   return {
