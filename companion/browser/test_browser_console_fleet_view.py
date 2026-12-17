@@ -67,9 +67,9 @@ def test_the_blocks_lay_out_and_nothing_overflows(
     try:
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         blocks = sorted(page.evaluate(_BLOCKS), key=lambda block: block["y"])
-        # The sections are stacked on the page at every width; Diagnostics is left out at every
-        # width when the frame reports none.
-        assert len(blocks) == 5, where
+        # The sections are stacked on the page at every width; the frame checked in, so
+        # Diagnostics shows its period counts even though it reports no diagnostics.
+        assert len(blocks) == 6, where
         for upper, lower in zip(blocks, blocks[1:]):
             assert abs(lower["x"] - upper["x"]) < 2 and lower["y"] > upper["y"], (where, blocks)
         for block in blocks:

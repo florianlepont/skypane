@@ -10,8 +10,8 @@ with "All frames". Every dynamic part is escaped.
 """
 import datetime
 
-from companion import frame_status, i18n
-from companion.ui import console_only
+from companion import frame_attention, frame_status, i18n
+from companion.ui import console_only, entity_list
 from companion.ui import (
     filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time)
 from companion.pages import fleet_page, pair_console_page, prepare_page
@@ -24,8 +24,13 @@ LIST_HREF = "/fleet"
 SEARCH_FROM = 8
 CHIP_LIMIT = 8
 SEARCH_ID = "fleet-frame-search"
+# The health CSV download (companion/console/csv_export.py serves it).
+HEALTH_CSV_ROUTE = "/fleet/export/health.csv"
 
 _FRAMES = i18n.msg("nav.fleet", "Fleet")
+_MORE_ACTIONS = i18n.msg("admin_fleet.more_actions", "More actions")
+_DOWNLOAD_HEALTH = i18n.msg("admin_fleet.download_health_csv", "Download health (CSV)")
+_GROUP_ATTENTION = i18n.msg("admin_fleet.group_attention", "Needs attention")
 _GROUP_LIVE = i18n.msg("admin_fleet.group_live", "Live")
 _GROUP_PENDING = i18n.msg("admin_fleet.group_pending", "Waiting to be paired")
 _GROUP_RETIRED = i18n.msg("admin_fleet.group_retired", "Retired")
@@ -42,6 +47,64 @@ _PAIR_DETAIL = i18n.msg("admin_fleet.pair_detail", "Choose its hardware and its 
 _REACTIVATE_ROW = i18n.msg("admin_fleet.reactivate_row", "Re-activate the frame")
 _REACTIVATE_DETAIL = i18n.msg(
     "admin_fleet.reactivate_detail", "It will show its code at its next wake.")
+
+
+# One message per attention reason: (singular, plural); a reason whose
+# number is not a count has one message for both.
+_REASON_UPDATE_FAILED = i18n.msg("admin_fleet.reason_update_failed", "Update failed")
+_REASON_CRASH = i18n.msg("admin_fleet.reason_crash_one", "1 crash in 24 h")
+_REASON_CRASHES = i18n.msg("admin_fleet.reason_crash_many", "%d crashes in 24 h")
+_REASON_FAILED_WAKE = i18n.msg("admin_fleet.reason_failed_wake_one", "1 failed wake in 24 h")
+_REASON_FAILED_WAKES = i18n.msg(
+    "admin_fleet.reason_failed_wake_many", "%d failed wakes in 24 h")
+_REASON_MISSED = i18n.msg("admin_fleet.reason_missed", "%d missed check-ins")
+_REASON_LOW_BATTERY = i18n.msg("admin_fleet.reason_low_battery", "Battery at %d%%")
+_REASON_BATTERY_DROP = i18n.msg(
+    "admin_fleet.reason_battery_drop", "Battery: −%d points a day")
+# Not a message: the same in every language.
+_REASON_MORE = "%s · +%d"
+_REASON_MESSAGES = {
+    frame_attention.UPDATE_FAILED: (_REASON_UPDATE_FAILED, _REASON_UPDATE_FAILED),
+    frame_attention.CRASH: (_REASON_CRASH, _REASON_CRASHES),
+    frame_attention.FAILED_WAKE: (_REASON_FAILED_WAKE, _REASON_FAILED_WAKES),
+    frame_attention.MISSED: (_REASON_MISSED, _REASON_MISSED),
+    frame_attention.LOW_BATTERY: (_REASON_LOW_BATTERY, _REASON_LOW_BATTERY),
+    frame_attention.BATTERY_DROP: (_REASON_BATTERY_DROP, _REASON_BATTERY_DROP),
+}
+
+
+def reason_text(reason):
+    """One attention reason in the request language."""
+    one, many = _REASON_MESSAGES[reason.code]
+    text = i18n.t(one if reason.n == 1 else many)
+    return text % reason.n if "%d" in text else text
+
+
+def attention_line(row):
+    """The reason line of a frame in the attention group: its first reason,
+    then " · +N" when it has more; "" for a frame with none."""
+    if not row.attention:
+        return ""
+    first = reason_text(row.attention[0])
+    more = len(row.attention) - 1
+    return _REASON_MORE % (first, more) if more else first
+
+
+def _attention_dot_html(row):
+    """The dot of a frame in the attention group: red when the frame itself
+    misbehaved (failed update, crash, failed wake), amber otherwise. Its
+    word stays the frame's status word, so a frame reads the same word on
+    every page; the reason is the row's visible caption."""
+    # Imported on use, page_context first, as frame_status.status_dot_html does.
+    import companion.page_context  # noqa: F401
+    from companion.ui.components import status_dot
+    word = _status_word(row)
+    state = (frame_status.STATUS_ERROR
+             if row.attention[0].severity == frame_attention.SEVERITY_ERROR
+             else frame_status.STATUS_WARN)
+    markup = status_dot(state, word, title=word, visually_hide_label=True)
+    return markup.replace(
+        '<span class="dot ', '<span role="img" aria-label="%s" class="dot ' % _esc(word), 1)
 
 
 def frame_href(frame_id):
@@ -113,6 +176,10 @@ def _row_detail_html(row, view):
         return '<span class="fleet-frame-owner">%s · </span>%s' % (_esc(row.owner_email), _esc(retired))
     if row.kind != fleet_page.KIND_LIVE:
         return _esc(_row_detail(row, view))
+    if row.attention:
+        line = _esc(attention_line(row))
+        return '<span class="fleet-frame-state" data-status="attention" title="%s">%s</span>' % (
+            line, line)
     status = frame_status.frame_status(row)
     separator = '<span class="fleet-frame-separator"> · </span>' if row.owner_email else ""
     owner = (
@@ -128,13 +195,17 @@ def _row_item(row, view, selected_id, zebra=False):
     second row of the whole list, across its groups, for the zebra tint."""
     name = fleet_page.display_name(row)
     current = row.frame_id == selected_id
+    flagged = bool(row.attention)
+    word = ("%s %s" % (_status_word(row), attention_line(row))) if flagged else _status_word(row)
     item = ui_groups.row(
         name, detail_html=_row_detail_html(row, view), value_html=_esc(_seen(row, view)),
-        href=frame_href(row.frame_id), lead_html=frame_status.status_dot_html(row),
+        href=frame_href(row.frame_id),
+        lead_html=_attention_dot_html(row) if flagged else frame_status.status_dot_html(row),
         extra_class="fleet-frame-row" + (" is-selected" if current else "") + (
-            " fleet-frame-row--zebra" if zebra else ""),
+            " fleet-frame-row--zebra" if zebra else "") + (
+            " fleet-frame-row--attention" if flagged else ""),
         attrs='data-filter-text="%s"' % _esc(
-            ("%s %s %s" % (name, row.owner_email or "", _status_word(row))).lower()))
+            ("%s %s %s" % (name, row.owner_email or "", word)).lower()))
     if current:
         item = item.replace('<a class="row__main"', '<a class="row__main" aria-current="page"', 1)
     return item
@@ -165,10 +236,18 @@ def _heading_html(landing):
         '<h2 class="fleet-list__heading fleet-list__heading--wide">%s</h2>' % (text, text))
 
 
+def _export_menu_html():
+    """The header's ⋮ menu; its one item downloads the health CSV."""
+    return entity_list.row_menu_html(
+        i18n.t(_MORE_ACTIONS),
+        ((i18n.t(_DOWNLOAD_HEALTH), HEALTH_CSV_ROUTE, False, "icon-download"),),
+        extra_class="export-menu")
+
+
 def list_panel_html(view, selected_id="", landing=False):
     """The list of frames: a header (title, the primary Prepare a frame button,
-    search from `SEARCH_FROM` frames), then the
-    Live, Waiting and Retired groups. `landing` is the view with no frame
+    the ⋮ menu with the health download, search from `SEARCH_FROM` frames), then the
+    Needs attention, Live, Waiting and Retired groups. `landing` is the view with no frame
     chosen. The list is an administrator's page: another signed-in person gets
     no Fleet page, and finds Add a frame on their own pages."""
     rows = view.rows
@@ -183,20 +262,31 @@ def list_panel_html(view, selected_id="", landing=False):
                 SEARCH_ID, i18n.t(_SEARCH) % len(rows), i18n.t(_SEARCH) % len(rows)))
         empty = ui_filter.filter_empty_html(
             i18n.t(_NO_MATCH), "", "", "data-filter-empty hidden")
-    kinds = {k: [r for r in rows if r.kind == k] for k in (
-        fleet_page.KIND_LIVE, fleet_page.KIND_PENDING, fleet_page.KIND_RETIRED)}
-    live, pending = len(kinds[fleet_page.KIND_LIVE]), len(kinds[fleet_page.KIND_PENDING])
-    body = (
-        _group(_GROUP_LIVE, kinds[fleet_page.KIND_LIVE], view, selected_id, "live")
-        + _group(_GROUP_PENDING, kinds[fleet_page.KIND_PENDING], view, selected_id, "pending",
-                 live)
-        + _group(_GROUP_RETIRED, kinds[fleet_page.KIND_RETIRED], view, selected_id, "retired",
-                 live + pending))
     return (
         '<div class="fleet-list"><div class="fleet-list__head">'
-        '<div class="fleet-list__title">%s%s</div>%s'
+        '<div class="fleet-list__title">%s<div class="fleet-list__actions">%s%s</div></div>%s'
         '</div><div class="fleet-list__body">%s%s</div></div>') % (
-            _heading_html(landing), prepare, search, body, empty)
+            _heading_html(landing), prepare, _export_menu_html(), search,
+            _groups_html(view, selected_id), empty)
+
+
+def _groups_html(view, selected_id):
+    """The groups of the list: frames needing attention first, then the
+    other live frames, the pending and the retired ones. A frame is in one
+    group only, and the zebra tint runs on across groups."""
+    kinds = {k: [r for r in view.rows if r.kind == k] for k in (
+        fleet_page.KIND_LIVE, fleet_page.KIND_PENDING, fleet_page.KIND_RETIRED)}
+    attention = [r for r in kinds[fleet_page.KIND_LIVE] if r.attention]
+    live = [r for r in kinds[fleet_page.KIND_LIVE] if not r.attention]
+    flagged, pending = len(attention), len(kinds[fleet_page.KIND_PENDING])
+    return (
+        _group(_GROUP_ATTENTION, fleet_page.sort_rows(attention), view, selected_id,
+               "attention")
+        + _group(_GROUP_LIVE, live, view, selected_id, "live", flagged)
+        + _group(_GROUP_PENDING, kinds[fleet_page.KIND_PENDING], view, selected_id, "pending",
+                 flagged + len(live))
+        + _group(_GROUP_RETIRED, kinds[fleet_page.KIND_RETIRED], view, selected_id, "retired",
+                 flagged + len(live) + pending))
 
 
 def switch_html(view, selected_id=""):

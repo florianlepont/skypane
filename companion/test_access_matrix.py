@@ -39,6 +39,8 @@ from access_matrix_support import (
     stub_routes)
 import matrix_rows_admin_frame
 import matrix_rows_co_managers
+import matrix_rows_csv_export
+import matrix_rows_feedback
 import matrix_rows_frame_data
 import matrix_rows_label
 import matrix_rows_landing
@@ -46,6 +48,7 @@ import matrix_rows_lifecycle
 import matrix_rows_pairing
 import matrix_rows_place
 import matrix_rows_release_policy
+import matrix_rows_retours
 import matrix_rows_update_settings
 import matrix_rows_users
 from server import fleet_db, fleet_sessions
@@ -173,7 +176,8 @@ DEVICE_SCOPED = frozenset(
     + [("GET", "/frame-settings"), ("GET", "/update-settings")]
     + [("POST", path) for path in (
         "/update-settings/mode", "/update-settings/accept", "/update-settings/cancel",
-        "/wifi-change", "/wifi-change/cancel", "/wifi-change/ack")])
+        "/wifi-change", "/wifi-change/cancel", "/wifi-change/ack")]
+    + [("POST", path) for path in ("/feedback", "/feedback/dismiss")])
 
 # Policy -> principal -> outcome, hand-written. A disabled, deleted or
 # expired session resolves to no principal, so it reads as anonymous.
@@ -238,7 +242,8 @@ for _rows in (
         matrix_rows_co_managers, matrix_rows_frame_data,
         matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place,
         matrix_rows_label, matrix_rows_release_policy,
-        matrix_rows_update_settings):
+        matrix_rows_update_settings, matrix_rows_feedback,
+        matrix_rows_retours, matrix_rows_csv_export):
     ROUTE_POLICY.update(_rows.ROWS)
     SAMPLE_MIDDLE.update(_rows.SAMPLES)
 
@@ -358,7 +363,8 @@ def test_the_console_row_modules_are_merged_into_the_matrix():
             matrix_rows_co_managers, matrix_rows_frame_data,
             matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place,
             matrix_rows_label, matrix_rows_release_policy,
-            matrix_rows_update_settings):
+            matrix_rows_update_settings, matrix_rows_feedback,
+            matrix_rows_retours, matrix_rows_csv_export):
         for key, kind in module.ROWS.items():
             assert ROUTE_POLICY[key] == kind
         for template, middle in module.SAMPLES.items():

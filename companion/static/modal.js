@@ -842,6 +842,43 @@
     }
   });
 
+  // A text field with a character counter (the feedback sheet): the
+  // counter stays hidden until data-char-counter-from characters, then
+  // says how many are left; the form's submit button reads as unavailable
+  // while the field is blank. Without script the counter stays hidden and
+  // maxlength plus the server's own limit apply.
+  var COUNTER_FIELD = "textarea[data-char-counter]";
+
+  function syncCounter(field) {
+    var out = document.getElementById(field.getAttribute("data-char-counter"));
+    var max = parseInt(field.getAttribute("maxlength"), 10);
+    var from = parseInt(field.getAttribute("data-char-counter-from"), 10);
+    var length = field.value.length;
+    if (out && !isNaN(max) && !isNaN(from)) {
+      var left = Math.max(max - length, 0);
+      out.hidden = length < from;
+      out.textContent = (out.getAttribute("data-char-counter-text") || "#")
+        .replace("#", String(left));
+      out.classList.toggle("is-exhausted", left === 0);
+    }
+    var submit = field.form && field.form.querySelector("button[type=submit]");
+    if (submit) {
+      if (field.value.replace(/\s+/g, "")) {
+        submit.removeAttribute("aria-disabled");
+      } else {
+        submit.setAttribute("aria-disabled", "true");
+      }
+    }
+  }
+
+  document.addEventListener("input", function (evt) {
+    var field = evt.target;
+    if (field && field.matches && field.matches(COUNTER_FIELD)) {
+      syncCounter(field);
+    }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(COUNTER_FIELD), syncCounter);
+
   syncAllChoiceGates();
   upgradeOnLoad();
 })();

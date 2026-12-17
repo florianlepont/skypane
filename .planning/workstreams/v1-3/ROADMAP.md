@@ -526,7 +526,12 @@ Plans:
 **Open before the first beta frame leaves home (owner, legal reading)**: telemetry about other households is personal data under the owner's own answers in `COMPLIANCE.md` ("Frame telemetry" section). The owner has answered the reviewer's questions himself, but the legal reading (CNIL/GDPR, ideally confirmed by a lawyer) is still open, and the checklist item "the setup flow and the frame's label link to `/frame-data`" is still unchecked. Tester feedback (free text, photos) adds new personal data and needs the same reading. This phase records the outcome; it does not replace it.
 **Decisions to take at discuss-phase**: where the feedback entry sits (Home, the frame page, a prompt after N days), whether a photo is allowed, retention of feedback, whether the owner is notified of new feedback (e-mail is out of scope today: in-app only), the list of health indicators and their thresholds, and whether a short bounded frame log (LOG-01, v2) is pulled forward.
 **Not in this phase**: battery reference and discharge measurements (Phase 78, v1.5), third-party analytics or telemetry services (out of scope), Wi-Fi light sleep (SEED-025, v1.5).
-**Plans:** not planned yet
+**Plans:** 8 plans (5 waves). Locked decisions in 84-CONTEXT.md override criterion 3 and 5 wording: free text only, no rating, no photo.
+- Wave 1: [ ] 84-01 feedback store (fleet.db schema 8, retention, deletion with author); [ ] 84-02 update events + frame health read model
+- Wave 2: [ ] 84-03 Fleet "À surveiller"; [ ] 84-04 Diagnostic period and counts; [ ] 84-05 Home pill, invitation, feedback sheet
+- Wave 3: [ ] 84-06 Console Retours
+- Wave 4: [ ] 84-07 CSV exports
+- Wave 5: [ ] 84-08 /frame-data, COMPLIANCE.md, docs
 
 ### Phase 85: Global Audit Before Delivery
 
@@ -596,6 +601,6 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
 | 82. Flat Console on Phone | v1.3 | 8/8 | Complete | 2026-12-15 |
 | 83. Faster Frame Check-Ins | v1.3 | 6/6 | Complete | 2026-12-16 |
-| 84. Beta Telemetry and Tester Feedback | v1.3 | 0/TBD | Not started | - |
+| 84. Beta Telemetry and Tester Feedback | v1.3 | 0/8 | Planned | - |
 | 85. Global Audit Before Delivery | v1.3 | 0/TBD | Not started | - |
 | 86. Account and Data | v1.3 | 7/8 | In progress | - |

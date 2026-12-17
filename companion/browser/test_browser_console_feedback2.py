@@ -67,7 +67,10 @@ _SECTIONS = """() => [...document.querySelectorAll(
   while (prev && !(prev.matches('section') && prev.getClientRects().length)) {
     prev = prev.previousElementSibling; }
   const box = sec.getBoundingClientRect();
-  const next = label && label.nextElementSibling ? label.nextElementSibling.getBoundingClientRect() : null;
+  // A control on the heading's own line (the Diagnostics period) is not what lies under it.
+  let under = label ? label.nextElementSibling : null;
+  while (under && under.matches('.diag-period')) { under = under.nextElementSibling; }
+  const next = under ? under.getBoundingClientRect() : null;
   const head = label ? label.getBoundingClientRect() : null;
   return {id: sec.id || sec.className, edge: parseFloat(s.borderTopWidth) + parseFloat(s.borderBottomWidth),
           hasPrev: !!prev, list: sec.classList.contains('fleet-list-group'),

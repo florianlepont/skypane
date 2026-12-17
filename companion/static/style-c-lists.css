@@ -246,6 +246,16 @@ details.row-menu[open] > .row-menu__toggle {
   background: var(--color-control-wash);
 }
 
+/* A page header's ⋮ menu of downloads: each item is an icon and its label. */
+.export-menu .row-menu__item {
+  gap: var(--space-sm);
+  white-space: nowrap;
+}
+
+.export-menu .row-menu__item svg {
+  flex: none;
+}
+
 .collection-sort__toggle,
 .filter-info .row-menu__toggle {
   border: 1px solid var(--color-border);

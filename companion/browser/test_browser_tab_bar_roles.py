@@ -34,6 +34,7 @@ _SWITCH_LABEL = {
     "console": {"en": "My frames", "fr": "Mes cadres"},
 }
 _ACCOUNT_LABEL = {"en": "Account", "fr": "Compte"}
+_FEEDBACK_LABEL = {"en": "Feedback", "fr": "Retours"}
 _AUDIT_LABEL = {"en": "Activity", "fr": "Activité"}
 _POLICY_LABEL = {"en": "Release policy", "fr": "Politique de version"}
 _CELLS = (
@@ -149,7 +150,8 @@ def test_an_administrators_plus_panel_holds_the_space_switch_beside_account(
         panel = _open_panel(page)
         texts = [link["text"] for link in panel["links"]]
         audit = (
-            [_AUDIT_LABEL[lang], _POLICY_LABEL[lang]] if space == "console" else [])
+            [_FEEDBACK_LABEL[lang], _AUDIT_LABEL[lang], _POLICY_LABEL[lang]]
+            if space == "console" else [])
         if space == "personal":
             assert texts == [_SWITCH_LABEL[space][lang], _ACCOUNT_LABEL[lang]], panel
             switch = panel["links"][0]

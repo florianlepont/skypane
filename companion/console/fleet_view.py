@@ -26,7 +26,7 @@ reaches a path, a query or a filesystem call.
 """
 from urllib.parse import urlencode
 
-from companion import device_scope, frame_status, i18n
+from companion import device_scope, frame_health, frame_status, i18n
 from companion.pages import co_managers_card, diag_card, fleet_tiles
 from companion.ui import console_only
 from companion.ui.base import escape_html as _esc
@@ -237,6 +237,26 @@ def _ids_block(device, view):
         _IDENTITY_HEADING, fleet_frames_list.ids_rows_html(row), " fleet-block--ids", "ids")
 
 
+def _diag_block(ctx, device, period):
+    """The Diagnostics section, last on the page: its heading line ends with the period
+    choice, a muted caption may follow, then the count rows and the last-report rows. Left
+    out (empty) for a plain user."""
+    from companion.console import routes as console_routes
+    from companion.ui import groups as ui_groups
+    caption, items = diag_card.frame_parts(device.state_dir, ctx.now, period)
+    if not items:
+        return ""
+    label_id = "fleet-block-" + SECTION_DIAGNOSTICS
+    # The choice follows the heading in the markup; the stylesheet puts it at the right end of
+    # the heading's line.
+    head = ui_groups.section_label(i18n.t(_DIAG_HEADING), label_id) + diag_card.period_select_html(
+        period, console_routes.FLEET_ROUTE, ((FRAME_QUERY, device.id),))
+    return (
+        '<section class="group-block fleet-block fleet-block--diag" aria-labelledby="%s" id="%s%s">'
+        '%s%s<ul class="group fleet-group">%s</ul></section>') % (
+            label_id, fleet_tiles.SECTION_ID_PREFIX, SECTION_DIAGNOSTICS, head, caption, items)
+
+
 def _with_list_verdict(tiles, view, device):
     """The connection tile in the colour and word the list gives the same frame: a frame
     the list calls "No contact" is an error here too, never the milder late warning, and
@@ -250,11 +270,12 @@ def _with_list_verdict(tiles, view, device):
         state="error", verdict=i18n.t(frame_status.WORD_NO_CONTACT)))
 
 
-def frame_html(ctx, device, view, header_html="", focus=""):
+def frame_html(ctx, device, view, header_html="", focus="", period=None):
     """The selected frame's header and sections. `ctx` is the page context
     built for `device`, whose state directory the History reads must be scoped
     to; `view` is the page's `FleetView`. `focus` names the section a phone
-    brings into view (Settings or Access), "" for the top."""
+    brings into view (Settings or Access), "" for the top. `period` is the
+    Diagnostics period as the query gave it, checked against the known ones."""
     from companion.pages import config_page, health_page, update_page
     with history_db.connection_scope(device.state_dir):
         tiles = health_page.frame_tiles(ctx)
@@ -277,9 +298,7 @@ def frame_html(ctx, device, view, header_html="", focus=""):
             + _access_block(device, view.access, view)
             + _options_block(ctx, device, view, contacted)
             + _ids_block(device, view)
-            + _block(
-                _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
-                " fleet-block--diag", "diagnostics"))
+            + _diag_block(ctx, device, frame_health.parse_period(period)))
     return (
         '<div class="fleet-frame">' + header_html
         + '<div class="fleet-blocks"%s>%s</div></div>' % (
@@ -474,7 +493,7 @@ def page_html(h, query, view):
             console_only.back_link_html() + frames_list.switch_html(view, selected.id) + frame_html(
                 h.page_context(selected), selected, view,
                 frames_list.head_html(live, view) if live else frames_list.plain_head_html(selected),
-                section_focus(query)))
+                section_focus(query), (query.get(diag_card.PERIOD_QUERY) or [None])[0]))
     if row is not None:
         return notice + _split(
             "other", frames_list.list_panel_html(view, row.frame_id),

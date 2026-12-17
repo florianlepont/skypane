@@ -8,12 +8,12 @@ status: executing
 stopped_at: Phase 76 complete, Phase 77 in progress (bench and fw-v1.2.9 remain)
 last_updated: "2026-12-17T10:00:00.000Z"
 last_activity: 2026-12-17
-last_activity_desc: Phase 84 context gathered (84-CONTEXT.md)
+last_activity_desc: Phase 84 planned (8 plans, 5 waves; UI-SPEC approved)
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 17
   completed_phases: 14
-  total_plans: 125
+  total_plans: 133
   completed_plans: 115
   percent: 71
 milestone_name: Ready to give

@@ -108,6 +108,7 @@ _ACCOUNT_ICON_ID = "icon-person"
 _CONSOLE_ICON_IDS = {
     "fleet": "icon-device",
     "users": "icon-corroboration",
+    "feedback": "icon-message",
     "audit": "icon-nav-history",
     "releases": "icon-nav-update",
     "release_policy": "icon-nav-update",
@@ -348,17 +349,52 @@ def _health_dot(health_alert):
     return _health_alert_markup(health_alert) if health_alert in ("warn", "error") else ""
 
 
+_FEEDBACK_SLUG = nav_slug(console_routes.FEEDBACK_ROUTE)
+
+
+def _unread_hidden_html():
+    """", 3 unread" in visually-hidden text while feedback is unread, else ""."""
+    count = prefs.current_unread_feedback()
+    if not count:
+        return ""
+    return '<span class="visually-hidden">%s</span>' % escape_html(
+        i18n.t(console_routes.FEEDBACK_UNREAD_HIDDEN) % count)
+
+
+def _unread_count_html(css_class):
+    """The plain unread numeral at the end of the Feedback entry (decorative: the
+    hidden text says it), or "" with nothing unread."""
+    count = prefs.current_unread_feedback()
+    if not count:
+        return ""
+    return '<span class="%s" aria-hidden="true">%d</span>%s' % (
+        css_class, count, _unread_hidden_html())
+
+
+def _unread_dot_html():
+    """The More cell's Unread dot and the hidden end of its name while feedback is
+    unread, else ""."""
+    if not prefs.current_unread_feedback():
+        return ""
+    return '<span class="dot %s nav-notification--unread" aria-hidden="true"></span>%s' % (
+        NAV_NOTIFICATION_CLASS, _unread_hidden_html())
+
+
 def _console_sidebar_parts(active, health_alert):
     entries = _console_entries(active)
     eyebrow = escape_html(i18n.t(console_routes.ADMINISTRATION_LABEL))
 
-    def links(*keys):
-        return [
-            _sidebar_link_html(
-                entries[key], _health_dot(health_alert) if key == "fleet" else "")
-            for key in keys if key in entries]
+    def alert(key):
+        if key == "fleet":
+            return _health_dot(health_alert)
+        if key == "feedback":
+            return _unread_count_html("sidebar-link__count")
+        return ""
 
-    parts = [_group_html(links("fleet", "users"), eyebrow, " nav-group--console")]
+    def links(*keys):
+        return [_sidebar_link_html(entries[key], alert(key)) for key in keys if key in entries]
+
+    parts = [_group_html(links("fleet", "users", "feedback"), eyebrow, " nav-group--console")]
     parts.append(_group_html(links("editor", "audit", "release_policy", "system")))
     # The bottom group: the way back to the personal space, then Account. It replaces the
     # Console link, which the Console sidebar does not render.
@@ -634,15 +670,15 @@ def _tab_bar_cell_link(entry, label=None, extra_html=""):
 
 def _console_bar(active, health_alert):
     """(cells, sheet entries) of the Console bar: Fleet (carrying the severity
-    dot), Users, the airline editor and System, with Account, the audit log and
-    the release policy in More, followed by the switch back to the personal space."""
+    dot), Users, the airline editor and System, with Account, Feedback, the audit log
+    and the release policy in More, followed by the switch back to the personal space."""
     entries = _console_entries(active)
     cells = [
         _tab_bar_cell_link(
             entries[key], _CONSOLE_BAR_LABELS.get(key),
             extra_html=_health_dot(health_alert) if key == "fleet" else "")
         for key in _CONSOLE_BAR_KEYS if key in entries]
-    more = [entries[key] for key in ("audit", "release_policy") if key in entries]
+    more = [entries[key] for key in ("feedback", "audit", "release_policy") if key in entries]
     return cells, [_account_entry(active)] + more
 
 
@@ -681,18 +717,20 @@ def _account_sheet_link(entry):
 
 def _sheet_page_link(entry):
     """A More sheet row for a page of the current space, drawn like the Account
-    row: the page's glyph in the round tile, its name, a chevron."""
+    row: the page's glyph in the round tile, its name, a chevron (Feedback adds its
+    unread count before the chevron)."""
     css_class = "mobile-nav__link tab-bar__account"
     aria_current = ""
     if entry.is_active:
         css_class += " mobile-nav__link--active"
         aria_current = ' aria-current="page"'
+    count = _unread_count_html("tab-bar__count") if entry.slug == _FEEDBACK_SLUG else ""
     return (
         '<a class="%s" href="%s"%s><span class="tab-bar__avatar" aria-hidden="true">%s</span>'
         '<span class="tab-bar__account-text"><span class="tab-bar__account-name">%s</span>'
-        "</span>%s</a>" % (
+        "</span>%s%s</a>" % (
             css_class, escape_html(entry.href), aria_current, icon_html(entry.icon, 22),
-            escape_html(i18n.t(entry.label)),
+            escape_html(i18n.t(entry.label)), count,
             icon_html("icon-chevron-right", 20, "tab-bar__account-chevron")))
 
 
@@ -780,7 +818,8 @@ def _tab_bar_html(
         "</details>"
         % (alone, summary_class,
            _tab_bar_cell_body(
-               TAB_BAR_MORE_ICON_ID, escape_html(i18n.t(TAB_BAR_MORE_LABEL))),
+               TAB_BAR_MORE_ICON_ID, escape_html(i18n.t(TAB_BAR_MORE_LABEL)),
+               _unread_dot_html() if space == CONSOLE_SPACE else ""),
            _more_panel_html(active, sheet, space, consulting)))
     return _tab_bar_nav_html(cells)
 

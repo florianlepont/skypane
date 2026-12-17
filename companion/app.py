@@ -34,7 +34,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from companion import access, audit, auth, credits_page, detection_actions, device_dispatch, device_scope, export_api, flash, fleet_moves, freshness, i18n, layout, legacy_pages, login_page, next_route as next_route_check, page_context, page_policy, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, response_helpers, routes, server_error, sign_in, sign_in_config, static_files, static_serving, theme_preview, user_view, welcome  # noqa: E402
-from companion.console import fleet_view, flash as console_flash, routes as console_routes  # noqa: E402
+from companion.console import fleet_view, flash as console_flash, retours as console_retours, routes as console_routes  # noqa: E402
 # Defined beside the code that reads them; kept importable from this module
 # for the tests and callers that name them here.
 from companion.response_helpers import (  # noqa: E402
@@ -50,6 +50,7 @@ from companion.pages import (  # noqa: E402
     airlines_page,  # noqa: F401
     config_page,
     detection_page,
+    home_feedback,
     home_info_panels,
     place_page,
     update_page,
@@ -686,9 +687,14 @@ class Handler(
         carries one) forwards straight to `layout.page_shell()`, which
         renders it onto `<body>` only when given.
         """
+        if route in _CONSOLE_FRAME_ROUTES:
+            prefs.set_request_unread_feedback(console_retours.unread_count(self.args.state_dir))
         if flash_html is None:
-            # Home says these outcomes with an info panel instead of a toast.
-            replaced = route == HOME_ROUTE and home_info_panels.replaces_toast(ctx.flash_key)
+            # Home says these outcomes with an info panel or the feedback
+            # thank-you instead of a toast.
+            replaced = route == HOME_ROUTE and (
+                home_info_panels.replaces_toast(ctx.flash_key)
+                or ctx.flash_key == home_feedback.FLASH_SENT)
             flash_html = "" if replaced else flash.flash_toast_html(
                 ctx.flash_key, ctx.flash, self.path)
         return layout.page_shell(
@@ -767,6 +773,7 @@ class Handler(
         scoped = device_scope.current_device()
         if scoped is not None and scoped is not ctx.device:
             ctx = self.page_context(scoped)
+        prefs.set_request_unread_feedback(console_retours.unread_count(self.args.state_dir))
         # The Fleet tab's dot is the fleet's on every view, the System view included: the
         # server's own state is told by that view's banner, not by the tab.
         health_alert = self._nav_health_alert(ctx)

@@ -223,13 +223,13 @@ def test_new_login_surfaces_render_the_approved_french():
 # --- Defaults are unchanged -------------------------------------------
 
 # The pinned digests cover the shared sprite (icon-fit, icon-eye, icon-chevron-left,
-# icon-departure, icon-arrival, icon-spark, icon-picture-add, icon-picture-edit, icon-settings) and the shared nav names and order
+# icon-departure, icon-arrival, icon-spark, icon-picture-add, icon-picture-edit, icon-settings, icon-message, icon-download) and the shared nav names and order
 # (Home, Flights, Airlines, Style, Location; French Vols, Airlines, Lieu) and the hidden refresh counter.
 _LOGIN_BASELINE = {
     "en": {
-        "nf": "d360effc433b11304674e528057e86f674cd8c41eac8824a7211089b38b7c8f1",
-        "nf2": "d360effc433b11304674e528057e86f674cd8c41eac8824a7211089b38b7c8f1",
-        "forb": "a31658471be9875360e644204ee63fd8dda6db4f40c12a0fa2bf93aa7903c689",
+        "nf": "2b62e5d7c7ce6135cb77485b7fb966759c8c03dbc12143864d4389e599fb8cb3",
+        "nf2": "2b62e5d7c7ce6135cb77485b7fb966759c8c03dbc12143864d4389e599fb8cb3",
+        "forb": "77b051308220cb13248aeb5c0400f57043b20aeb73ae15d7118a1644c4546369",
     },
 }
 
@@ -349,9 +349,10 @@ def test_unrecognised_principal_clears_to_default():
 # element, which carries the Console scope class, and its sidebar, whose bottom group gained the
 # My frames link, named Mes cadres in French (the Console sidebar has no space switch), and its
 # theme-color tags, which carry the flat Console page colours, and the phone More sheet, which no
-# longer holds the Theme and Language group (the Account page has them).
+# longer holds the Theme and Language group (the Account page has them), plus the shared sprite's
+# message and download icons and the Console feedback entry.
 _SHELL_BASELINE_DIGEST = (
-    "a2ec48f42040038e034cda578444b124278a499d1b299f4341704f639fcb2abd")
+    "967cd6d145144b8918e8412e17cd56c2af60933e95633bd0bd12f8b3d3066710")
 
 
 def test_shell_without_a_principal_is_byte_identical_to_before():

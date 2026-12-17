@@ -33,7 +33,7 @@ admin role (every global page and mutation).
 """
 import re
 
-from companion import account_address, account_delete, account_name, account_password, airline_actions, welcome, welcome_email, airline_suggest_actions, co_managers, device_scope, fleet_moves, frame_data, frame_rename, frame_settings, release_policy, software_actions, user_pairing, wifi_change, layout, page_policy, route_types, static_files, theme_preview, upload_form
+from companion import account_address, account_delete, account_name, account_password, airline_actions, welcome, welcome_email, airline_suggest_actions, co_managers, device_scope, fleet_moves, frame_data, frame_rename, frame_settings, release_policy, software_actions, tester_feedback, user_pairing, wifi_change, layout, page_policy, route_types, static_files, theme_preview, upload_form
 from companion.console import routes as console_routes
 from companion.wizard import flow as wizard_flow
 from companion.wizard import choices as wizard_choices
@@ -170,7 +170,10 @@ _GET_ROUTES = (
             "GET", Exact(HOME_ROUTE),
             lambda h, m: wizard_flow.unless_open(h, m.device, lambda: h._render_tab(
                 HOME_ROUTE,
-                lambda ctx: home_page.render(ctx, place=h._detection_place(m.device)),
+                lambda ctx: home_page.render(
+                    ctx, place=h._detection_place(m.device),
+                    feedback=tester_feedback.home_feedback_state(
+                        ctx, m.device, h._safe_principal())),
                 m.device)),
             OWNER_DEVICE),
     )
@@ -380,6 +383,8 @@ _ACTION_KEYS = (
     ("POST", Exact(wifi_change.card.ROUTE)),
     ("POST", Exact(wifi_change.card.CANCEL_ROUTE)),
     ("POST", Exact(wifi_change.card.ACK_ROUTE)),
+    ("POST", Exact(tester_feedback.FEEDBACK_ROUTE)),
+    ("POST", Exact(tester_feedback.DISMISS_ROUTE)),
 )
 
 # The routes that act on a single device.
@@ -424,6 +429,7 @@ ROUTES = tuple(
         + account_name.ROUTES + account_delete.ROUTES + account_password.ROUTES + account_address.ROUTES + welcome.ROUTES + welcome_email.ROUTES + wizard_flow.ROUTES + wizard_choices.ROUTES + wizard_place.ROUTES + frame_rename.ROUTES + frame_settings.ROUTES + release_policy.ROUTES
         + software_actions.ROUTES
         + wifi_change.ROUTES
+        + tester_feedback.ROUTES
         + console_routes.ROUTES)
 )
 

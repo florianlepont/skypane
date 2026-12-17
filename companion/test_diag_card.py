@@ -54,10 +54,13 @@ def _block(page):
     return match.group(0)
 
 
-def _rows(block):
-    """[(label, value, detail)] of the block's rows, tags removed."""
+def _rows(block, counts=False):
+    """[(label, value, detail)] of the block's last-report rows, tags
+    removed; of its period count rows instead when `counts`."""
     rows = []
     for row in re.findall(r'<li class="row.*?</li>', block, re.S):
+        if ("diag-count" in row.split(">", 1)[0]) != counts:
+            continue
         def part(name):
             found = re.search(
                 r'<span class="row__%s">(.*?)</span>(?=<|$)' % name, row, re.S)
@@ -121,9 +124,13 @@ def test_the_block_is_the_last_section(fleet):
 def test_the_block_is_plain_rows_with_nothing_to_click_or_run(fleet):
     _seed(fleet, "live", _ago(hours=2), diag_seed.CRASH_HEADER)
     block = _block(_page(fleet, "live"))
+    rows = block[block.index("<ul"):]
     for tag in ("<script", "<a ", "<button", "<form", "<input", "<select", "<style"):
-        assert tag not in block, tag
+        assert tag not in rows, tag
     assert block.count("<ul") == 1
+    # The one control is the period choice on the heading line, a GET form.
+    assert block.count("<form") == 1 and 'method="get"' in block
+    assert "<script" not in block and "<a " not in block
 
 
 def test_a_healthy_report_says_no_crash_no_disconnect_and_no_faults(fleet):

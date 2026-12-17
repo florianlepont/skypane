@@ -50,6 +50,10 @@ _SAMPLE_MIDDLE = {
     routes.PrefixSuffix("/users/", "/unlink"): "1",
     routes.PrefixSuffix("/users/", "/delete"): "1",
     routes.PrefixSuffix("/c/", ""): "ABCD2345",
+    routes.PrefixSuffix("/console/feedback/", "/done"): "1",
+    routes.PrefixSuffix("/console/feedback/", "/unread"): "1",
+    routes.PrefixSuffix("/console/feedback/", "/reopen"): "1",
+    routes.PrefixSuffix("/console/feedback/", ""): "1",
 }
 
 
@@ -215,7 +219,7 @@ def test_owner_device_routes_are_exactly_the_user_reachable_frame_routes():
     assert admin_device_only == {
         ("POST", routes.Exact(routes.QUICK_LED_ROUTE)),
     }
-    assert len(owner) == 35
+    assert len(owner) == 37
     admin_device = {
         (r.method, r.matcher) for r in routes.ROUTES
         if r.access == routes.ADMIN_DEVICE}

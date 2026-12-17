@@ -43,7 +43,8 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from server import (  # noqa: E402
-    device_dirs, diag_report, history_db, history_diag, sqlite_migrations,
+    device_dirs, diag_report, feedback, fleet_db, history_db, history_diag,
+    sqlite_migrations,
 )
 
 DEFAULT_BATCH_ROWS = 5000
@@ -670,6 +671,57 @@ def _diagnostics_entry(
     print(line, file=args.out)
 
 
+# fleet.db schema step that creates the feedback tables.
+_FEEDBACK_SCHEMA = 8
+
+
+def _feedback_ready(root: str) -> bool:
+    """True when fleet.db opens and already holds the feedback tables. A
+    missing, unreadable, older or newer file is False, like the roll-up,
+    which never stops for fleet.db. Read-only: this job never creates or
+    migrates fleet.db, the deploy and the services do."""
+    try:
+        conn = fleet_db.connect_readonly(root)
+    except (sqlite3.Error, fleet_db.FleetDbError, OSError):
+        return False
+    try:
+        return fleet_db.schema_version(conn) >= _FEEDBACK_SCHEMA
+    except sqlite3.Error:
+        return False
+    finally:
+        conn.close()
+
+
+
+def _prune_feedback(root: str, now: datetime, dry_run: bool, stream: TextIO,
+                    totals: _Totals) -> None:
+    """Delete tester feedback past its 12-month retention from fleet.db and
+    print the count only. A fleet.db that cannot be opened, or predates the
+    feedback tables, counts as nothing to prune; a database error during the
+    prune counts as one failure."""
+    at = int(now.timestamp())
+    if not _feedback_ready(root):
+        print("feedback pruned=0", file=stream)
+        return
+    try:
+        if dry_run:
+            conn = fleet_db.connect_readonly(root)
+            try:
+                print(f"feedback would-prune={feedback.count_expired(conn, at)}",
+                      file=stream)
+            finally:
+                conn.close()
+            return
+        conn = fleet_db.connect(root, create=False)
+        try:
+            print(f"feedback pruned={feedback.prune(conn, at)}", file=stream)
+        finally:
+            conn.close()
+    except (sqlite3.Error, fleet_db.FleetDbError, OSError) as exc:
+        totals.failed += 1
+        print(f"feedback failed error={type(exc).__name__}", file=stream)
+
+
 class _RunArgs(NamedTuple):
     now: datetime
     dry_run: bool
@@ -688,7 +740,8 @@ def run(
 ) -> int:
     """Bound every frame's history under `root`, one file at a time: roll
     its raw battery readings up, then clear the diagnostic data past its
-    retention (a second line per file). Every file runs the same way, from
+    retention (a second line per file), then delete tester feedback older
+    than 12 months from fleet.db. Every file runs the same way, from
     the first night. A file that fails is reported by label and error class and the others
     still run. Output lines carry labels and counts only. Returns 0, or 1
     when any file failed."""
@@ -708,6 +761,7 @@ def run(
             break
         outcome = _run_entry(label, directory, args, totals)
         _diagnostics_entry(label, directory, args, totals, outcome)
+    _prune_feedback(root, now, dry_run, stream, totals)
     print(f"done files={totals.done} failed={totals.failed}", file=stream)
     return 1 if totals.failed else 0
 

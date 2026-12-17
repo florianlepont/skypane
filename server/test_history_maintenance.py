@@ -782,3 +782,105 @@ def test_concurrent_writer_loses_no_row_and_never_waits_near_the_busy_timeout(tm
     conn.close()
     assert stored == set(written)
     assert _pragma(tmp_path, "auto_vacuum") == 2
+
+
+# ---- tester feedback retention ------------------------------------------------------
+
+
+def _seed_feedback(root):
+    """fleet.db with one message 366 days old and one 10 days old."""
+    conn = fleet_db.connect(str(root))
+    try:
+        uid = fleet_db.add_user(conn, "tester@example.com", "user")
+        at = int(NOW.timestamp())
+        for age_days in (366, 10):
+            conn.execute(
+                "INSERT INTO feedback (user_id, device_id, frame_name, message,"
+                " state_json, created_at) VALUES (?, 'd_00000001', 'K', 'm', '{}', ?)",
+                (uid, at - age_days * 86400))
+    finally:
+        conn.close()
+
+
+def _feedback_ages(root):
+    conn = sqlite3.connect(str(root / "fleet.db"))
+    try:
+        at = int(NOW.timestamp())
+        return sorted((at - r[0]) // 86400 for r in conn.execute(
+            "SELECT created_at FROM feedback"))
+    finally:
+        conn.close()
+
+
+def test_feedback_older_than_365_days_is_pruned(tmp_path):
+    _seed_feedback(tmp_path)
+
+    code, text = _run(tmp_path)
+
+    assert code == 0
+    assert "feedback pruned=1" in text.splitlines()
+    assert _feedback_ages(tmp_path) == [10]
+    code, text = _run(tmp_path)
+    assert code == 0 and "feedback pruned=0" in text.splitlines()
+
+
+def test_feedback_dry_run_counts_and_deletes_nothing(tmp_path):
+    _seed_feedback(tmp_path)
+    before = (tmp_path / "fleet.db").read_bytes()
+
+    code, text = _run(tmp_path, dry_run=True)
+
+    assert code == 0
+    assert "feedback would-prune=1" in text.splitlines()
+    assert _feedback_ages(tmp_path) == [10, 366]
+    assert (tmp_path / "fleet.db").read_bytes() == before
+
+
+def test_feedback_prune_without_fleet_db_counts_zero_and_creates_nothing(tmp_path):
+    code, text = _run(tmp_path)
+
+    assert code == 0
+    assert "feedback pruned=0" in text.splitlines()
+    assert not (tmp_path / "fleet.db").exists()
+
+
+def test_feedback_prune_leaves_an_older_fleet_db_unmigrated(tmp_path):
+    path = fleet_db.fleet_db_path(str(tmp_path))
+    raw = sqlite3.connect(path, isolation_level=None)
+    fleet_db.migrate_schema(raw, fleet_db.MIGRATIONS[:7])
+    raw.close()
+
+    code, text = _run(tmp_path)
+
+    assert code == 0
+    assert "feedback pruned=0" in text.splitlines()
+    check = sqlite3.connect(path)
+    try:
+        assert check.execute("PRAGMA user_version").fetchone()[0] == 7
+    finally:
+        check.close()
+
+
+def test_a_database_error_during_the_feedback_prune_is_one_failure(tmp_path, monkeypatch):
+    _seed_feedback(tmp_path)
+
+    def broken(conn, now):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(history_maintenance.feedback, "prune", broken)
+    code, text = _run(tmp_path)
+
+    assert code == 1
+    assert "feedback failed error=OperationalError" in text.splitlines()
+    assert "done files=0 failed=1" in text
+    assert "disk I/O error" not in text
+    assert _feedback_ages(tmp_path) == [10, 366]
+
+
+def test_an_unreadable_fleet_db_counts_as_nothing_to_prune(tmp_path):
+    (tmp_path / "fleet.db").write_bytes(b"this is not a database" * 100)
+
+    code, text = _run(tmp_path)
+
+    assert code == 0
+    assert "feedback pruned=0" in text.splitlines()

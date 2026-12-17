@@ -102,7 +102,7 @@ if _SCRIPT_DIR not in sys.path:
 
 from server import (
     device_config, device_dirs, diag_report, fast_checkins, fleet_db, fleet_ops, frame_window, hardware,
-    history_db, image_container, result_band, state_store, update_result, update_settings,
+    history_db, history_diag, image_container, result_band, state_store, update_result, update_settings,
     wifi_setup_request, wifi_setup_result, wizard_fast,
 )
 from server.firmware import offer_policy, versions
@@ -505,21 +505,28 @@ def _record_device_health(device_state_dir, headers, battery_mv):
     failure never changes the poll's response. An absent or malformed
     X-Wake-Stats header stores NULL wake columns; the header is stored,
     never logged. An absent or malformed X-Diag stores NULL diagnostic
-    columns and is parsed independently of X-Wake-Stats.
+    columns and is parsed independently of X-Wake-Stats. A well-formed
+    X-Ota-Result is also stored as an update event with the same time, so
+    update results can be counted per period.
     """
     boot_reason = headers.get("X-Boot-Reason")
     if not isinstance(boot_reason, str) or not _FW_VERSION_HEADER_RE.match(boot_reason):
         boot_reason = None
+    ota = parse_ota_result_header(headers.get("X-Ota-Result"))
+    ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
         with history_db.open_db(device_state_dir) as conn:
             history_db.record_device_health(
-                conn, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                conn, ts,
                 battery_mv=battery_mv,
                 fw_version=parse_fw_version_header(headers.get("X-Fw-Version")),
                 boot_reason=boot_reason,
                 rssi=_parse_rssi_header(headers.get("X-Rssi")),
                 wake_stats=parse_wake_stats(headers.get("X-Wake-Stats")),
                 diag_header=headers.get("X-Diag"))
+            if ota is not None:
+                history_diag.store_update_event(conn, ts, ota[0], ota[1])
+                conn.commit()
     except (OSError, sqlite3.Error):
         pass
 
