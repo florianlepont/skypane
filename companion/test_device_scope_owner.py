@@ -186,8 +186,9 @@ def test_a_user_gets_real_id_urls_for_their_frame(fleet):
 def test_the_switcher_links_always_carry_the_frame_prefix_for_a_user(fleet):
     state_dir, seeded = fleet
     frame_id = seeded.owner_device
-    devices = device_scope.load_devices_for(state_dir, _principal(seeded, "owner"))
-    _enter("user", devices, devices[0])
+    # Every frame in scope, so the menu (shown from two frames) is drawn.
+    devices = device_scope.load_devices(state_dir)
+    _enter("user", devices, next(d for d in devices if d.id == frame_id))
     html = frame_menu.personal_menu_html("display")
     assert 'href="/devices/%s/display"' % frame_id in html
     assert 'href="/display"' not in html

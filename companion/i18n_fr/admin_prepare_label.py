@@ -14,7 +14,7 @@ MESSAGES = {
         "l’étiquette est imprimée, à la taille de l’étiquette. Elle ne "
         "contient ni secret ni code d’association.",
     "admin_prepare_label.qr_alt":
-        "Code QR qui ouvre la page Ajouter un cadre",
+        "Code QR qui ouvre SkyPane",
     "admin_prepare_label.scan": "Scannez pour ajouter ce cadre",
     "admin_prepare_label.unavailable":
         "L’adresse publique de ce site n’est pas définie sur le serveur\u00a0: "

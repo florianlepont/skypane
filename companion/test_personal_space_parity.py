@@ -183,11 +183,14 @@ def test_account_navigation_and_controls_match_for_both_principals(parity):
     # of the navigation differs by who owns which frame; identity rows differ
     # by design.
     # An administrator's frame row also names the hardware model; a person's does not.
+    # Pairing by code is the administrator's own tool: their Add a frame row
+    # is a link, everyone else's is greyed and inert.
     def unscoped(markup, email):
         return sorted(
             (href.replace("/devices/DEVICE", ""), text.replace(HARDWARE_LABEL, ""))
-            for href, text in _links(markup) if text != email)
+            for href, text in _links(markup) if text != email and href != "/pair-frame")
     assert unscoped(pages["admin"], ADMIN_EMAIL) == unscoped(pages["user"], USER_EMAIL)
+    assert '"/pair-frame"' in pages["admin"] and '"/pair-frame"' not in pages["user"]
 
 
 @pytest.mark.parametrize("lang,forbidden", [

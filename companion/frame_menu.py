@@ -13,7 +13,7 @@ Rows are plain links to the same page of each frame under its own
 /devices/<id> prefix, built from the request scope's own frame list and
 never from request text. A frame has no MAC, token or secret to leak.
 """
-from companion import device_scope, frame_status, i18n, prefs
+from companion import device_scope, frame_status, i18n
 from companion.ui.base import escape_html
 
 MENU_CLASS = "frame-menu"
@@ -102,14 +102,6 @@ def add_row_html():
     return _action_row_html("add", _ADD_FRAME_HREF, i18n.t(_ADD_TEXT), "+")
 
 
-def _add_row_for_viewer():
-    """The Add a frame row for the signed-in person, or "" with none: their
-    Add a frame page (the button only appears in the personal space)."""
-    if prefs.current_principal() is None:
-        return ""
-    return add_row_html()
-
-
 def _button_html(name, dot_html):
     return (
         '<summary class="%(cls)s__button" aria-haspopup="true" title="%(hint)s">'
@@ -147,8 +139,8 @@ def personal_menu_html(active):
         return ""
     now = device_scope.now_epoch()
     entries = shell._sheet_entries(active, now)
-    tail = _add_row_for_viewer()
-    if len(entries) < 2 and not tail:
+    tail = ""
+    if len(entries) < 2:
         return ""
     # The owner line tells frames apart: a lone frame needs none.
     rows = "".join(

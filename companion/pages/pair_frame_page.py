@@ -84,9 +84,11 @@ def primary_link_html():
         ADD_LINK_CLASS, ADD_LINK_CLASS, PAIR_FRAME_ROUTE, _t(_ADD_YOUR_FRAME))
 
 
-def empty_state_html():
-    """The calm first-sign-in state: a heading, one hint line and one
-    primary action."""
+def empty_state_html(admin=False):
+    """The calm first-sign-in state: a heading alone, or for an administrator
+    also one hint line and the Add a frame action."""
+    if not admin:
+        return ui_components.empty_state(i18n.t(EMPTY_HEADING), "", compact=True)
     return (
         ui_components.empty_state(i18n.t(EMPTY_HEADING), i18n.t(EMPTY_BODY), compact=True)
         + '<p class="pair-actions">%s</p>' % primary_link_html())

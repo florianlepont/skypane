@@ -304,9 +304,7 @@ def test_my_frames_is_the_first_card_and_an_empty_account_shows_the_empty_state(
     assert card.select_one("h2").text() == "My frames"
     assert card.select_one(".group--panel .empty-state__heading").text() == (
         "Your frames will appear here")
-    assert "The pairing code is shown on your frame's screen." in card.text()
-    assert [(a.text(), a.attrs["href"]) for a in card.select("a")] == [
-        ("Add your frame", "/pair-frame")]
+    assert "pairing code" not in card.text() and not card.select("a")
     sections = _sections(body)
     assert [s.select_one("h2").text() for s in sections if s.select("h2")] == [
         "My frames", "Identity", "Preferences", "About"]
@@ -323,8 +321,10 @@ def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_a_settings_
     assert card.select_one("h2").text() == "My frames"
     rows = card.select("li.account-frame")
     assert len(rows) == 2
-    assert [a.attrs["href"] for a in card.select("li.account-add-frame a.row__main")] == [
-        "/pair-frame"]
+    # Pairing by code is the administrator's tool: a person's Add a frame row is greyed and inert.
+    (soon,) = card.select("li.account-add-frame--soon")
+    assert soon.attrs["aria-disabled"] == "true" and not soon.select("a")
+    assert soon.select_one(".row__value").text() == "Coming soon"
     names = [
         row.select_one(".row__label").text().replace(
             row.select_one(".account-frame__role").text(), "").strip() for row in rows]

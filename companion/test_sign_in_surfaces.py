@@ -271,16 +271,11 @@ def test_account_page_shows_identity_preferences_frames_and_sign_out():
     frames = cards[0]
     assert frames.select_one(".empty-state__heading").text() == (
         "Your frames will appear here")
-    assert frames.select_one(".empty-state__body").text() == (
-        "The pairing code is shown on your frame's screen.")
-    add = frames.select("a")
-    assert [(a.text(), a.attrs["href"]) for a in add] == [
-        ("Add your frame", "/pair-frame")]
+    assert not frames.select(".empty-state__body") and not frames.select("a")
     logout = doc.select_one("form[action=\"/logout\"]")
     assert logout.attrs["method"] == "post"
     assert logout.select_one("button").text() == "Sign out"
-    assert [a.attrs["href"] for a in doc.select("a")] == [
-        "/pair-frame", "/credits"]
+    assert [a.attrs["href"] for a in doc.select("a")] == ["/credits"]
 
 
 def test_account_page_role_labels_and_escaping():
@@ -301,7 +296,7 @@ def test_account_page_renders_in_french():
     assert [c.select_one("h2").text() for c in doc.select("section.group-block") if c.select("h2")] == [
         "Mes cadres", "Identité", "Préférences", "À propos"]
     assert "Vos cadres apparaîtront ici" in doc.text()
-    assert "Ajouter votre cadre" in doc.text()
+    assert "Ajouter votre cadre" not in doc.text()
     assert "Utilisateur" in doc.text()
 
 

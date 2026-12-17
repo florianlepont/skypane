@@ -65,14 +65,10 @@ def _rows(html):
     return _frame_tiles(parse_html(html))
 
 
-def test_one_frame_still_shows_the_button_with_only_the_add_row(fleet):
+def test_one_frame_shows_no_menu(fleet):
     state_dir, seeded = fleet
     _enter(state_dir, _principal(seeded, "owner"), seeded.owner_device)
-    html = frame_menu.personal_menu_html("display")
-    root = parse_html(html)
-    assert root.select_one("details.frame-menu > summary.frame-menu__button") is not None
-    assert len(_rows(html)) == 1
-    assert [a.attrs["href"] for a in root.select("a.frame-row--add")] == ["/pair-frame"]
+    assert frame_menu.personal_menu_html("display") == ""
 
 
 def test_no_signed_in_person_and_one_frame_renders_nothing(fleet):
@@ -111,34 +107,27 @@ def _add_tile(html):
     return found[0] if found else None
 
 
-def test_a_user_gets_an_add_tile_to_their_own_page_and_no_fleet_link(fleet):
+def test_a_user_menu_has_no_add_row_and_no_fleet_link(fleet):
     state_dir, seeded = fleet
     _add_device(state_dir, seeded.owner_id, 0x11, "Desk")
     _enter(state_dir, _principal(seeded, "owner"), seeded.owner_device)
     html = frame_menu.personal_menu_html("display")
-    add = _add_tile(html)
-    assert add.attrs["href"] == "/pair-frame"
-    assert add.text().strip().endswith("Add a frame")
-    assert "/fleet" not in html and "Add a screen" not in html and "Add a frame" in html
-    assert parse_html(html).select("ul.frame-menu__list > li")[-1].select_one(
-        "a.frame-row--add") is not None
+    assert len(_rows(html)) == 2
+    assert "/fleet" not in html and "/pair-frame" not in html and "Add a frame" not in html
+    assert not parse_html(html).select("a.frame-row--add")
     assert "/account#account-frames" not in html
 
 
-def test_an_administrator_gets_the_add_row_in_the_personal_space_and_no_frame_button_in_the_console(fleet):
+def test_an_administrator_menu_has_no_add_row_and_no_frame_button_in_the_console(fleet):
     state_dir, seeded = fleet
     _add_device(state_dir, seeded.admin_id, 0x12, "Mine")
     _add_device(state_dir, seeded.admin_id, 0x13, "Mine too")
     mine = [d for d in device_scope.load_devices(state_dir) if d.owner_user_id == seeded.admin_id]
     _enter(state_dir, _principal(seeded, "admin"), mine[0].id)
     html = frame_menu.personal_menu_html("display")
-    add = _add_tile(html)
-    assert add.attrs["href"] == "/pair-frame"
-    assert add.text().strip().endswith("Add a frame")
+    assert len(_rows(html)) == 2 and "/pair-frame" not in html
     assert "All frames" not in html
     assert frame_menu.personal_menu_html("health") == ""
-    items = parse_html(html).select("ul.frame-menu__list > li")
-    assert items[-1].select_one("a.frame-row--add") is not None
 
 
 def test_an_administrators_list_is_their_own_frames_plus_the_one_viewed(fleet):
@@ -163,12 +152,10 @@ def _enter_foreign_and_render(state_dir, seeded, admin):
     return frame_menu.personal_menu_html("display")
 
 
-def test_an_administrator_viewing_one_frame_sees_it_and_the_add_row(fleet):
+def test_an_administrator_viewing_one_frame_gets_no_menu(fleet):
     state_dir, seeded = fleet
     _enter(state_dir, _principal(seeded, "admin"), seeded.owner_device)
-    html = frame_menu.personal_menu_html("display")
-    assert len(_rows(html)) == 1
-    assert _add_tile(html).attrs["href"] == "/pair-frame"
+    assert frame_menu.personal_menu_html("display") == ""
 
 
 def test_a_co_managed_frame_is_marked_shared_with_its_owner(fleet):

@@ -33,6 +33,7 @@ _THEME_TEXT = i18n.msg("account.theme", "Theme")
 _THEME_HINT = i18n.msg(
     "account.theme_hint", "Light, dark, or follow the system.")
 _MY_FRAMES_TEXT = i18n.msg("account.my_frames", "My frames")
+_ADD_FRAME_SOON_TEXT = i18n.msg("account.add_frame_soon", "Coming soon")
 UNNAMED_FRAME_TEXT = i18n.msg("account.unnamed_frame", "Unnamed frame")
 _SHARED_BY_TEXT = i18n.msg("account.shared_by", "Shared by %s")
 _FRAME_SETTINGS_ARIA = i18n.msg("account.frame_settings_aria", "Frame settings: %s")
@@ -164,17 +165,29 @@ def _frame_row_html(frame, now):
         trailing_html=_frame_action_html(frame), chevron=False, extra_class="account-frame")
 
 
-def _frames_card(frames, now):
+def _add_frame_soon_row():
+    """Add a frame for anyone but an administrator: shown, greyed and inert,
+    with a "Coming soon" value."""
+    return ui_groups.row(
+        i18n.t(pair_frame_page.ADD_LINK_TEXT), icon="icon-plus",
+        value_html="<span>%s</span>" % layout.escape_html(i18n.t(_ADD_FRAME_SOON_TEXT)),
+        extra_class="account-add-frame account-add-frame--soon", attrs='aria-disabled="true"')
+
+
+def _frames_card(frames, now, admin):
     """The My frames group: the empty state with no frames, else one row per
-    frame ordered by name, then the Add a frame row."""
+    frame ordered by name, then the Add a frame row: a link for an
+    administrator (pairing by code), greyed for anyone else, whose frames are
+    claimed from their QR code."""
     if not frames:
         return ui_groups.group_panel(
-            pair_frame_page.empty_state_html(), label=i18n.t(_MY_FRAMES_TEXT),
+            pair_frame_page.empty_state_html(admin), label=i18n.t(_MY_FRAMES_TEXT),
             label_id="account-frames")
     rows = sorted(frames, key=lambda frame: (frame.name.casefold(), frame.href))
     add_row = ui_groups.row(
         i18n.t(pair_frame_page.ADD_LINK_TEXT), icon="icon-plus",
-        href=pair_frame_page.PAIR_FRAME_ROUTE, extra_class="account-add-frame")
+        href=pair_frame_page.PAIR_FRAME_ROUTE,
+        extra_class="account-add-frame") if admin else _add_frame_soon_row()
     return ui_groups.group(
         "".join(_frame_row_html(f, now) for f in rows) + add_row,
         label=i18n.t(_MY_FRAMES_TEXT), label_id="account-frames")
@@ -249,7 +262,8 @@ def render(identity, ui_theme="auto", frames=(), now=None, deletion=None, passwo
         extra_class="account-sign-out-group")
     return (
         layout.page_header(i18n.t(ACCOUNT_TITLE), purpose=i18n.t(ACCOUNT_PURPOSE))
-        + _frames_card(frames, time.time() if now is None else now)
+        + _frames_card(frames, time.time() if now is None else now,
+                       identity.role == ROLE_ADMIN)
         + ui_groups.group(
             identity_html, label=i18n.t(_IDENTITY_TEXT), label_id="account-identity",
             extra_class="account-identity")

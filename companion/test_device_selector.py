@@ -247,7 +247,6 @@ def test_switcher_is_in_french_when_the_language_is_french(fleet_app):
     _, _, page = _live_get(fleet_app, "/flights", lang="fr")
     _, switcher = _switcher(page)
     assert switcher.attrs["aria-label"] == "Vos cadres"
-    assert "Ajouter un cadre" in page
     assert "Tous les cadres" not in page
     assert "Sans contact" in page and "Pas encore vu" in page
     assert "Orly frame" in page and "Cadre d’Orly" not in page

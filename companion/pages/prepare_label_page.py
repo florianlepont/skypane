@@ -35,7 +35,7 @@ _HINT = i18n.msg(
     "Use your browser's print command. Only the label is printed, at label size. "
     "It holds no secret and no pairing code.")
 _QR_ALT = i18n.msg(
-    "admin_prepare_label.qr_alt", "QR code that opens the Add a frame page")
+    "admin_prepare_label.qr_alt", "QR code that opens SkyPane")
 _SCAN = i18n.msg("admin_prepare_label.scan", "Scan to add this frame")
 _UNAVAILABLE = i18n.msg(
     "admin_prepare_label.unavailable",

@@ -82,6 +82,7 @@ MESSAGES = {
     "account.theme": "Thème",
     "account.theme_hint": "Clair, sombre, ou selon le système.",
     "account.my_frames": "Mes cadres",
+    "account.add_frame_soon": "Bientôt disponible",
     "account.unnamed_frame": "Cadre sans nom",
     "account.shared_by": "Partagé par %s",
     "account.about": "À propos",

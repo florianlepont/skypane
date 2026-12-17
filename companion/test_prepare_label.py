@@ -14,7 +14,6 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth, i18n, oidc, prefs
-from companion.console import pairing as console_pairing
 from companion.console import prepare_label as console_label
 from companion.pages import frame_data_page, prepare_label_page as label_page
 from companion_app_server import http_request
@@ -26,7 +25,8 @@ MAC = "02:00:00:00:00:01"
 SECRET_HASH = "ab" * 32
 ORIGIN = "https://frames.example.test"
 LABEL_ID = "3f2a9c1e-5b7d-4e08-9a64-0c1d2e3f4a5b"
-PAIRING_URL = ORIGIN + console_pairing.PAIR_FRAME_PATH
+# The label QR opens the companion; a frame is claimed from its own QR.
+PAIRING_URL = ORIGIN + "/"
 HEX64 = re.compile(r"[0-9a-fA-F]{64}")
 SAMPLE_TYPE = "XIAO ePaper EE02 13.3in Spectra 6"
 
@@ -157,7 +157,7 @@ def test_label_content_says_what_the_qr_is_for_in_text_for_a_screen_reader():
 
 
 def test_qr_target_is_the_pairing_page_of_the_configured_origin():
-    assert _svg_of(_label()) == label_qr.qr_svg(ORIGIN + "/pair-frame")
+    assert _svg_of(_label()) == label_qr.qr_svg(ORIGIN + "/")
 
 
 def test_qr_target_changes_with_the_url_it_is_given():
@@ -339,7 +339,7 @@ def test_forged_host_the_qr_follows_the_configuration_when_it_changes(rig):
     server.apply_env({oidc.ENV_PUBLIC_URL: "https://elsewhere.example.test"})
     _status, _headers, page = fx.get(server, cookie, _path(label_id))
     assert _svg_of(_label_region(page)) == label_qr.qr_svg(
-        "https://elsewhere.example.test/pair-frame")
+        "https://elsewhere.example.test/")
     assert "elsewhere.example.test/frame-data" in page
 
 
