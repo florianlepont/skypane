@@ -63,7 +63,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
 - [x] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged. (completed 2026-12-15)
 - [x] **Phase 83: Faster Frame Check-Ins** - A frame reacts within seconds while someone is looking at it (15 s for 10 minutes after a visit or an action), says plainly when it is slow on purpose (display off, quiet hours, battery), and stops waiting hours after a network failure (backoff capped at 1 hour). (completed 2026-12-16; the backoff cap reaches frames with fw-v1.2.9)
-- [ ] **Phase 84: Beta Telemetry and Tester Feedback** - Once the beta frames are in their homes, the owner reads in one place how each frame is doing (check-ins, battery, crashes, Wi-Fi, updates, display) and what each tester says, sent from the personal app in a few taps, in English and French, inside the privacy record. (added 2026-12-16 at the owner's request)
+- [x] **Phase 84: Beta Telemetry and Tester Feedback** - Once the beta frames are in their homes, the owner reads in one place how each frame is doing (check-ins, battery, crashes, Wi-Fi, updates, display) and what each tester says, sent from the personal app in a few taps, in English and French, inside the privacy record. (added 2026-12-16 at the owner's request; completed 2026-12-17)
 - [x] **Phase 86: Account and Data** - A person changes their password and e-mail address and deletes their account and personal data from the personal app in two taps, and the administrator does the same from the Console even when the person owns a frame: the frames go to Retired emptied, places and the sign-in identity are erased, and the audit log keeps the trace without the address. (added 2026-12-16 at the owner's request, before the beta; password and address change added the same evening; completed 2026-12-17)
 - [ ] **Phase 85: Global Audit Before Delivery** - The whole product is audited one last time (UX, UI, security, code quality and tidiness, docs and tests) before or just after the frames are delivered, and every finding is fixed or recorded with the owner's decision. (added 2026-12-16 at the owner's request; the last phase of v1.3)
 
@@ -526,12 +526,12 @@ Plans:
 **Open before the first beta frame leaves home (owner, legal reading)**: telemetry about other households is personal data under the owner's own answers in `COMPLIANCE.md` ("Frame telemetry" section). The owner has answered the reviewer's questions himself, but the legal reading (CNIL/GDPR, ideally confirmed by a lawyer) is still open, and the checklist item "the setup flow and the frame's label link to `/frame-data`" is still unchecked. Tester feedback (free text, photos) adds new personal data and needs the same reading. This phase records the outcome; it does not replace it.
 **Decisions to take at discuss-phase**: where the feedback entry sits (Home, the frame page, a prompt after N days), whether a photo is allowed, retention of feedback, whether the owner is notified of new feedback (e-mail is out of scope today: in-app only), the list of health indicators and their thresholds, and whether a short bounded frame log (LOG-01, v2) is pulled forward.
 **Not in this phase**: battery reference and discharge measurements (Phase 78, v1.5), third-party analytics or telemetry services (out of scope), Wi-Fi light sleep (SEED-025, v1.5).
-**Plans:** 8 plans (5 waves). Locked decisions in 84-CONTEXT.md override criterion 3 and 5 wording: free text only, no rating, no photo.
-- Wave 1: [ ] 84-01 feedback store (fleet.db schema 8, retention, deletion with author); [ ] 84-02 update events + frame health read model
-- Wave 2: [ ] 84-03 Fleet "À surveiller"; [ ] 84-04 Diagnostic period and counts; [ ] 84-05 Home pill, invitation, feedback sheet
-- Wave 3: [ ] 84-06 Console Retours
-- Wave 4: [ ] 84-07 CSV exports
-- Wave 5: [ ] 84-08 /frame-data, COMPLIANCE.md, docs
+**Plans:** 8/8 plans complete (5 waves). Locked decisions in 84-CONTEXT.md override criterion 3 and 5 wording: free text only, no rating, no photo.
+- Wave 1: [x] 84-01 feedback store (fleet.db schema 8, retention, deletion with author); [x] 84-02 update events + frame health read model
+- Wave 2: [x] 84-03 Fleet "À surveiller"; [x] 84-04 Diagnostic period and counts; [x] 84-05 Home pill, invitation, feedback sheet
+- Wave 3: [x] 84-06 Console Retours
+- Wave 4: [x] 84-07 CSV exports
+- Wave 5: [x] 84-08 /frame-data, COMPLIANCE.md, docs
 
 ### Phase 85: Global Audit Before Delivery
 
@@ -601,6 +601,6 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
 | 82. Flat Console on Phone | v1.3 | 8/8 | Complete | 2026-12-15 |
 | 83. Faster Frame Check-Ins | v1.3 | 6/6 | Complete | 2026-12-16 |
-| 84. Beta Telemetry and Tester Feedback | v1.3 | 0/8 | Planned | - |
+| 84. Beta Telemetry and Tester Feedback | v1.3 | 8/8 | Complete | 2026-12-17 |
 | 85. Global Audit Before Delivery | v1.3 | 0/TBD | Not started | - |
 | 86. Account and Data | v1.3 | 7/8 | In progress | - |
