@@ -8,7 +8,12 @@ Security invariants:
 - The address is looked up among active local users only. Nothing is
   created: an unknown address gets the "no invitation" message and claims
   nothing; a known one is sent to the normal sign-in with the address as a
-  hint and the claim route as the next page. No password ticket is issued.
+  hint and the claim route as the next page. An account that has never
+  signed in (no stored identity) first gets a short-lived Auth0
+  password-change ticket, so the person chooses a password here; Auth0 then
+  returns to that same sign-in. Only an invited, never-used account on a
+  frame whose token is still unclaimed gets one, and the link goes to the
+  browser once, in the hop page, never into a log or an audit row.
 - Unknown addresses are throttled per frame token and per address; a
   locked caller gets the "too many tries" message whatever the address.
 - The address goes into no log, audit row or address of this site except
@@ -16,12 +21,14 @@ Security invariants:
   filter, like the identity provider's address in the redirect).
 """
 import hashlib
+import os
 import re
 import sqlite3
 from urllib.parse import urlencode
 
-from companion import audit, login_page, prefs, route_types, throttle, welcome
-from companion.pages import welcome_email_page as page, welcome_page
+from companion import audit, auth0_management, login_page, oidc, prefs, route_types
+from companion import throttle, welcome
+from companion.pages import account_password_page, welcome_email_page as page, welcome_page
 from server import fleet_db, fleet_ops
 
 SIGN_IN_ROUTE = "/login/auth0"
@@ -30,6 +37,7 @@ CLAIM_ROUTE = "/welcome/claim"
 WIZARD_ROUTE = "/start"
 _EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 _STORE_ERRORS = (sqlite3.Error, fleet_db.FleetDbError, OSError)
+ACTION_FIRST_PASSWORD = "user.first_password"
 
 LIMIT = 5
 LOCKOUT_S = 300
@@ -57,13 +65,43 @@ def handle_get(h, m):
 
 
 def _invited(h, address):
-    """True when `address` belongs to an active local user."""
+    """The active local user row of `address`, or None."""
     conn = fleet_db.connect(h.args.state_dir)
     try:
         row = fleet_db.get_user_by_email(conn, address)
     finally:
         conn.close()
-    return row is not None and not row["disabled"]
+    return row if row is not None and not row["disabled"] else None
+
+
+def _hop(h, target, label):
+    """A page whose meta refresh opens `target`, not a redirect: a redirect
+    chain that follows this form's POST to another site is held to the CSP's
+    `form-action 'self'`, so the browser would stop it without a word."""
+    return h.send_html(200, login_page.interstitial_page(
+        login_page.INTERSTITIAL_IN, target, label, h._resolved_ui_theme()))
+
+
+def _first_password_link(h, row, address, sign_in):
+    """For an account that has never signed in, the link of a password-change
+    ticket that returns to `sign_in`; None otherwise or on any failure."""
+    if row["sub"]:
+        return None
+    try:
+        cfg = h._auth0_config()
+    except oidc.Auth0ConfigError:
+        return None
+    if cfg is None:
+        return None
+    result = auth0_management.first_password_ticket(
+        os.environ, address, cfg.public_url + sign_in)
+    try:
+        audit.record_standalone(
+            h, ACTION_FIRST_PASSWORD, "user", str(row["id"]),
+            "ok" if result.ok else "failed", None if result.ok else {"reason": result.reason})
+    except _STORE_ERRORS:
+        pass
+    return result.link if result.ok else None
 
 
 def _answer(h, status, value, error):
@@ -83,21 +121,18 @@ def handle_post(h, m):
     if TOKEN_THROTTLE.locked_for(keys[0]) or ADDRESS_THROTTLE.locked_for(keys[1]):
         return _answer(h, 429, typed, page.THROTTLED)
     try:
-        invited = _invited(h, address)
+        row = _invited(h, address)
     except _STORE_ERRORS:
         return _answer(h, 503, typed, page.UNAVAILABLE)
-    if not invited:
+    if row is None:
         TOKEN_THROTTLE.record_failure(keys[0])
         ADDRESS_THROTTLE.record_failure(keys[1])
         return _answer(h, 400, typed, page.NOT_INVITED)
-    query = urlencode({"next": CLAIM_ROUTE, "login_hint": address})
-    # A page whose meta refresh starts the sign-in, not a redirect: the
-    # sign-in start redirects on to the identity provider, and a redirect
-    # chain that follows this form's POST is held to the CSP's
-    # `form-action 'self'`, so the browser would stop it without a word.
-    return h.send_html(200, login_page.interstitial_page(
-        login_page.INTERSTITIAL_IN, "%s?%s" % (SIGN_IN_ROUTE, query),
-        login_page.CONTINUE_TARGET_SIGN_IN, h._resolved_ui_theme()))
+    sign_in = "%s?%s" % (SIGN_IN_ROUTE, urlencode({"next": CLAIM_ROUTE, "login_hint": address}))
+    link = _first_password_link(h, row, address, sign_in)
+    if link:
+        return _hop(h, link, account_password_page.CONTINUE_TO)
+    return _hop(h, sign_in, login_page.CONTINUE_TARGET_SIGN_IN)
 
 
 def handle_claim(h, m):

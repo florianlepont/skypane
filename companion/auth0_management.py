@@ -493,6 +493,37 @@ def password_ticket(environ: Mapping[str, str], iss: str | None, sub: str | None
                    result_url, PASSWORD_TICKET_TTL_SECONDS, allow_insecure)
 
 
+def first_password_ticket(environ: Mapping[str, str], email: str, result_url: str,
+                          post: Transport = requests_post_json) -> Result:
+    """A password-change ticket link, valid `PASSWORD_TICKET_TTL_SECONDS`,
+    for the existing Auth0 user of `email` on the configured connection, in
+    `Result.link`: how an invited person who has never signed in chooses a
+    password from the getting-started pages.
+
+    Never creates a user. `result_url` is where Auth0 sends the person after
+    the change; the caller builds it from its own configured address. Never
+    raises; the address never appears in a result.
+    """
+    cfg = from_env(environ)
+    if cfg is None:
+        return Result(False, REASON_NOT_CONFIGURED)
+    if not isinstance(email, str) or not _valid_email(email.strip().lower()):
+        return Result(False, REASON_BAD_EMAIL)
+    allow_insecure = environ.get(ENV_ALLOW_INSECURE) == "1"
+    if not _valid_result_url(result_url, allow_insecure):
+        return Result(False, REASON_BAD_RESULT_URL)
+    if not cfg.connection_id:
+        return Result(False, REASON_EXISTS_NO_CONNECTION_ID)
+    if not _CONNECTION_ID_RE.match(cfg.connection_id):
+        return Result(False, REASON_BAD_CONNECTION_ID)
+    token, reason = _access_token(cfg, post)
+    if not token:
+        return Result(False, reason)
+    return _ticket(cfg, post, {"Authorization": "Bearer " + token},
+                   {"email": email.strip().lower(), "connection_id": cfg.connection_id},
+                   result_url, PASSWORD_TICKET_TTL_SECONDS, allow_insecure)
+
+
 def change_email(environ: Mapping[str, str], iss: str | None, sub: str | None,
                  new_email: str, post: Transport = requests_post_json,
                  patch: Transport = requests_patch_json) -> Result:

@@ -9,6 +9,8 @@ import urllib.parse
 import pytest
 
 from companion import sign_in, welcome, welcome_email
+from companion.conftest import (
+    MGMT_TEST_CLIENT_ID, MGMT_TEST_CLIENT_SECRET, MGMT_TEST_CONNECTION, MGMT_TEST_CONNECTION_ID)
 from companion.test_welcome_helpers import (
     INVITED, OTHER, TOKEN, english_and_fresh_throttles, owned_by, seed_rig,
     sign_in_and_claim, welcome_cookie)
@@ -98,6 +100,68 @@ def test_a_known_address_goes_to_the_sign_in_with_the_address_prefilled(rig):
     _s, start_headers, _b = http_request(rig.server.url(location))
     authorize = urllib.parse.parse_qs(urllib.parse.urlsplit(start_headers["Location"]).query)
     assert authorize["login_hint"] == [INVITED]
+
+
+def _with_management(rig):
+    fake = rig.fake
+    fake.enable_management(
+        MGMT_TEST_CLIENT_ID, MGMT_TEST_CLIENT_SECRET, MGMT_TEST_CONNECTION,
+        MGMT_TEST_CONNECTION_ID)
+    rig.server.apply_env(fake.mgmt_env())
+    fake.mgmt.users[INVITED] = "auth0|camille"
+    return fake
+
+
+def _hop_target(body):
+    page = parse_html(body.decode("utf-8"))
+    refresh = page.select_one('meta[http-equiv="refresh"]').attrs["content"]
+    assert refresh.startswith("0;url=")
+    location = refresh[len("0;url="):]
+    assert page.select_one("a.login-card__link").attrs["href"] == location
+    return location
+
+
+def _tickets(fake):
+    return [body for path, body, _b in fake.mgmt.requests
+            if path == "/api/v2/tickets/password-change"]
+
+
+def test_a_never_used_account_chooses_its_password_then_signs_in(rig):
+    fake = _with_management(rig)
+    status, _h, body = _post_email(rig.server, welcome_cookie(rig.server), INVITED)
+    assert status == 200
+    location = _hop_target(body)
+    assert location.startswith("http://%s/lo/reset?ticket=" % fake.domain)
+    (ticket,) = _tickets(fake)
+    assert ticket["email"] == INVITED and ticket["connection_id"] == MGMT_TEST_CONNECTION_ID
+    assert ticket["ttl_sec"] == 600 and "user_id" not in ticket
+    back = urllib.parse.urlsplit(ticket["result_url"])
+    assert back.path == "/login/auth0" and rig.server.url("/").startswith(
+        "%s://%s" % (back.scheme, back.netloc))
+    assert urllib.parse.parse_qs(back.query) == {
+        "next": ["/welcome/claim"], "login_hint": [INVITED]}
+    (row,) = rig.rows(
+        "SELECT action, outcome, detail FROM audit_log WHERE action = 'user.first_password'")
+    assert row[:2] == ("user.first_password", "ok") and INVITED not in str(row)
+    assert "ticket" not in str(row)
+
+
+def test_an_account_that_signed_in_before_goes_straight_to_the_sign_in(rig):
+    fake = _with_management(rig)
+    rig.rows("UPDATE users SET iss = 'x', sub = 'auth0|camille' WHERE email = ?", (INVITED,))
+    _s, _h, body = _post_email(rig.server, welcome_cookie(rig.server), INVITED)
+    assert urllib.parse.urlsplit(_hop_target(body)).path == "/login/auth0"
+    assert _tickets(fake) == []
+
+
+def test_a_refused_ticket_falls_back_to_the_sign_in(rig):
+    fake = _with_management(rig)
+    fake.set_knob("mgmt_ticket_status", 500)
+    _s, _h, body = _post_email(rig.server, welcome_cookie(rig.server), INVITED)
+    assert urllib.parse.urlsplit(_hop_target(body)).path == "/login/auth0"
+    (row,) = rig.rows(
+        "SELECT outcome FROM audit_log WHERE action = 'user.first_password'")
+    assert row == ("failed",)
 
 
 def test_a_hint_that_is_not_an_address_never_reaches_the_identity_provider(rig):
