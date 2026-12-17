@@ -244,6 +244,7 @@ files = [
     "companion/static_serving.py",
     "companion/diag_view.py",
     "companion/frame_health.py",
+    "companion/frame_attention.py",
     "companion/diag_plain.py",
     "companion/frame_data.py",
     "companion/pages/diag_card.py",
