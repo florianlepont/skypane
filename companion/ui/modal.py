@@ -140,13 +140,18 @@ def _dialog_classes(variant):
     return _VARIANT_CLASSES[variant]
 
 
-def _head_html(slug, title, subtitle, href, title_attrs, title_only, danger_icon=""):
+def _head_html(slug, title, subtitle, href, title_attrs, title_only, danger_icon="",
+               hero_html=""):
     """The dialog's header: the title, then the subtitle and the close cross
     (`href` is already escaped), or the title alone for a compact dialog,
-    under a red tinted icon when `danger_icon` names one."""
+    under a red tinted icon when `danger_icon` names one, or centred under
+    the `hero_html` illustration."""
     heading = (
         '<h2 class="modal__title text-heading" id="%s-title"%s>%s</h2>'
         % (slug, title_attrs, escape_html(title)))
+    if title_only and hero_html:
+        return '<header class="modal__head modal__head--hero">%s%s</header>' % (
+            hero_html, heading)
     if title_only and danger_icon:
         return (
             '<header class="modal__head modal__head--icon">'
@@ -171,7 +176,7 @@ def dialog_html(
         open_=False, subtitle=None, focus_id=None, focus_title=False,
         return_on_close=False, return_focus_id=None, secondary_dismiss=False,
         extra_action_html="", variant="", scrim_close=False, submit_attrs="",
-        submit_href="", danger_icon=""):
+        submit_href="", danger_icon="", hero_html=""):
     """One modal dialog wrapping a POST form.
 
     `dismiss_href` is the host page path: the close and dismiss links go
@@ -213,6 +218,8 @@ def dialog_html(
     where cancelling discards.
     `danger_icon` (an icon id, compact variants only) draws that icon in a
     red tinted circle above the title, for an action that cannot be undone.
+    `hero_html` (already safe markup, compact variants only) is an
+    illustration above the title; the head and the body are then centred.
     """
     slug = validated_slug(dialog_id)
     classes = _dialog_classes(variant)
@@ -255,11 +262,11 @@ def dialog_html(
             "btn--danger" if destructive else "btn--primary", escape_html(submit_href),
             submit_focus, escape_html(submit_label)))
     href = escape_html(dismiss_href)
-    if danger_icon and not variant:
-        raise ValueError("ui_modal: a danger icon needs a compact variant")
+    if (danger_icon or hero_html) and not variant:
+        raise ValueError("ui_modal: a danger icon or a hero needs a compact variant")
     head_html = _head_html(
         slug, title, "" if variant else subtitle, href, title_attrs, bool(variant),
-        danger_icon)
+        danger_icon, hero_html)
     return (
         '<dialog class="%(classes)s" id="%(id)s" aria-labelledby="%(title_id)s"%(open)s%(dialog_attrs)s>'
         '<form method="post" action="%(action)s">%(csrf)s'

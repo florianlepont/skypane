@@ -76,7 +76,7 @@ def test_the_row_opens_the_sheet(rig):
     assert row.select_one("a").attrs["href"] == "#dlg-account-password"
     dialog = page.select_one("dialog#dlg-account-password")
     assert dialog.select_one("form").attrs["action"] == "/account/password"
-    assert "type your current password again" in dialog.text()
+    assert "Confirm the current one" in dialog.text()
 
 
 def test_the_start_forces_a_fresh_sign_in_with_the_address_prefilled(rig):
