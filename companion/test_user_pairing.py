@@ -344,15 +344,12 @@ def test_the_page_is_a_plain_form_without_an_owner_field(rig):
     assert "script-src 'self'" in headers["Content-Security-Policy"]
 
 
-def test_a_user_without_a_frame_sees_the_add_your_frame_prompt(rig):
+def test_a_user_without_a_frame_sees_only_the_heading(rig):
     server, _seed, cookie = rig
     status, _headers, page = fx.get(server, cookie, "/account")
     assert status == 200
     assert "Your frames will appear here" in page
-    assert "The pairing code is shown on your frame&#x27;s screen." in page or (
-        "The pairing code is shown on your frame's screen." in page)
-    links = re.findall(r'<a class="pair-link pair-link--primary" href="([^"]*)">([^<]*)</a>', page)
-    assert links == [("/pair-frame", "Add your frame")]
+    assert "pairing code" not in page and "/pair-frame" not in page
     # The plain address is raw: the user owns no frame to prefix it with.
     status, headers, _body = http_request(server.base_url() + "/", cookie=cookie)
     assert (status, headers["Location"]) == (303, "/account")
@@ -364,18 +361,24 @@ def test_the_prompt_is_in_french(rig):
         server.url("/account"), cookie=cookie,
         extra_headers={"Accept-Language": "fr"})
     page = page.decode("utf-8")
-    assert status == 200 and "Ajouter votre cadre" in page
+    assert status == 200 and "Ajouter votre cadre" not in page
     assert "Vos cadres apparaîtront ici" in page
 
 
-def test_a_user_with_a_frame_gets_the_add_a_frame_link(rig):
+def test_a_user_with_a_frame_gets_a_greyed_add_a_frame_row(rig):
     server, _seed, _cookie = rig
     owner = fx.user_cookie(server.state_dir, fx.OWNER_EMAIL)
     _status, _headers, page = fx.get(server, owner, "/account")
     doc = parse_html(page)
-    assert [(a.attrs["href"], a.text()) for a in doc.select("li.account-add-frame a.row__main")] == [
-        ("/pair-frame", "Add a frame")]
-    assert "pair-link--primary" not in page
+    (soon,) = doc.select("li.account-add-frame--soon")
+    assert soon.select_one(".row__label").text() == "Add a frame" and not soon.select("a")
+    assert "/pair-frame" not in page and "pair-link--primary" not in page
+
+
+def test_an_administrator_keeps_the_add_a_frame_link(rig):
+    server, _seed, _cookie = rig
+    _status, _headers, page = fx.get(server, fx.admin_cookie(server.state_dir), "/account")
+    assert 'href="/pair-frame"' in page
 
 
 # The optional name typed with the code (Step 1 of the page).

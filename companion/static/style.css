@@ -2132,6 +2132,16 @@ select.visually-hidden {
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 
+/* Add a frame, greyed and inert ("Coming soon"): no hover, dimmed chip and name. */
+.frame-row.frame-row--soon:hover {
+  background: none;
+}
+
+.frame-row--soon .frame-row__icon,
+.frame-row--soon .frame-row__name {
+  opacity: 0.45;
+}
+
 .frame-row__pic {
   display: block;
   box-sizing: border-box;
@@ -2188,7 +2198,8 @@ select.visually-hidden {
 }
 
 .frame-row__seen,
-.frame-row__note {
+.frame-row__note,
+.frame-row__soon {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

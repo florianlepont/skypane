@@ -883,15 +883,14 @@ def test_entry_link_an_administrator_no_longer_has_add_a_frame_in_the_fleet_head
 
 
 @pytest.mark.parametrize("email", [fx.OWNER_EMAIL, fx.USER_EMAIL])
-def test_entry_link_a_person_who_is_not_an_administrator_still_finds_add_a_frame(rig, email):
+def test_entry_link_a_person_who_is_not_an_administrator_finds_no_pairing_or_prepare(rig, email):
     server, _cookie = rig
     cookie = fx.user_cookie(server.state_dir, email)
     status, _headers, page = http_request(server.url("/account"), cookie=cookie)
     body = page.decode("utf-8")
     assert status == 200
-    # An owner's frame list ends with Add a frame; a person with no frame yet gets Add your frame.
-    assert re.search(r'href="/pair-frame"[^>]*>', body)
-    assert re.search(r"Add (a|your) frame", body)
+    # Pairing by code is the administrator's tool: nobody else gets its link.
+    assert 'href="/pair-frame"' not in body
     assert "fleet-prepare-button" not in body and "/fleet/prepare" not in body
     assert "Prepare a frame" not in body
 

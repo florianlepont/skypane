@@ -7,7 +7,8 @@ PANEL = MENU + " .frame-menu__panel"
 LIST = MENU + " ul.frame-menu__list"
 ROW = LIST + " a.frame-row"
 FRAMES = ROW + ":not(.frame-row--add):not(.frame-row--system)"
-ADD = LIST + " a.frame-row--add"
+# Greyed and inert ("Coming soon"): not a link.
+ADD = LIST + " .frame-row--add"
 SYSTEM = LIST + " a.frame-row--system"
 
 # Finished loading, every finite animation over and the button owns its own

@@ -571,6 +571,15 @@ button.row-menu__item--destructive:hover {
   font-weight: var(--weight-semibold);
 }
 
+.account-add-frame--soon .row__main {
+  cursor: default;
+}
+
+.account-add-frame--soon .row__chip,
+.account-add-frame--soon .row__label {
+  opacity: 0.45;
+}
+
 .group .row--danger .row__main {
   color: var(--color-status-error);
   font-weight: var(--weight-semibold);

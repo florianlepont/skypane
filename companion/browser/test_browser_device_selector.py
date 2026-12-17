@@ -111,12 +111,12 @@ def test_a_single_frame_user_sees_the_button_with_only_the_add_row(new_context, 
         assert page.locator(FRAMES).count() == 1
         assert page.locator(FRAMES + " .frame-row__check").count() == 1
         assert page.locator(ADD).count() == 1
-        assert page.locator(ADD).get_attribute("href") == "/pair-frame"
+        assert page.locator(ADD).get_attribute("aria-disabled") == "true"
     finally:
         context.close()
 
 
-def test_a_user_has_an_add_a_frame_row_to_their_own_page(new_context, fleet_app):
+def test_a_user_add_a_frame_row_is_greyed_and_inert(new_context, fleet_app):
     first = fleet_app.multi.ids[0]
     context, page = _open(
         new_context, fleet_app, MULTI_EMAIL, "/devices/%s/display" % first,
@@ -124,10 +124,8 @@ def test_a_user_has_an_add_a_frame_row_to_their_own_page(new_context, fleet_app)
     try:
         open_menu(page)
         add = page.locator(ADD)
-        assert add.count() == 1 and add.get_attribute("href") == "/pair-frame"
-        with page.expect_navigation():
-            add.click()
-        assert page.url.endswith("/pair-frame")
+        assert add.count() == 1 and add.get_attribute("aria-disabled") == "true"
+        assert page.locator(ADD + "[href]").count() == 0
     finally:
         context.close()
 

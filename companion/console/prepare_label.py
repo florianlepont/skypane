@@ -20,7 +20,7 @@ import sqlite3
 import uuid
 
 from companion import oidc, route_types
-from companion.console import pairing, prepare
+from companion.console import prepare
 from companion.pages import prepare_label_page
 from server import fleet_db, fleet_ops, hardware
 
@@ -68,7 +68,7 @@ def handle_label(h, m):
     # Built once the request language is known, so the text follows it.
     return _page(h, lambda: prepare_label_page.render_body(prepare_label_page.label_html(
         record.label_id, _type_name(record.hardware_type), record.mac,
-        origin + pairing.PAIR_FRAME_PATH, origin)))
+        origin + "/", origin)))
 
 
 ROUTES = (

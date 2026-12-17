@@ -72,7 +72,7 @@ def test_one_frame_still_shows_the_button_with_only_the_add_row(fleet):
     root = parse_html(html)
     assert root.select_one("details.frame-menu > summary.frame-menu__button") is not None
     assert len(_rows(html)) == 1
-    assert [a.attrs["href"] for a in root.select("a.frame-row--add")] == ["/pair-frame"]
+    assert not root.select("a.frame-row--add") and len(root.select("span.frame-row--soon")) == 1
 
 
 def test_no_signed_in_person_and_one_frame_renders_nothing(fleet):
@@ -107,7 +107,9 @@ def test_the_link_keeps_the_page(fleet):
 
 
 def _add_tile(html):
-    found = parse_html(html).select("a.frame-row--add")
+    # Greyed and inert ("Coming soon"): a span, never a link.
+    assert not parse_html(html).select("a.frame-row--add")
+    found = parse_html(html).select("span.frame-row--add.frame-row--soon")
     return found[0] if found else None
 
 
@@ -117,11 +119,11 @@ def test_a_user_gets_an_add_tile_to_their_own_page_and_no_fleet_link(fleet):
     _enter(state_dir, _principal(seeded, "owner"), seeded.owner_device)
     html = frame_menu.personal_menu_html("display")
     add = _add_tile(html)
-    assert add.attrs["href"] == "/pair-frame"
-    assert add.text().strip().endswith("Add a frame")
+    assert add.attrs["aria-disabled"] == "true" and "Coming soon" in add.text()
+    assert "/pair-frame" not in html
     assert "/fleet" not in html and "Add a screen" not in html and "Add a frame" in html
     assert parse_html(html).select("ul.frame-menu__list > li")[-1].select_one(
-        "a.frame-row--add") is not None
+        "span.frame-row--add") is not None
     assert "/account#account-frames" not in html
 
 
@@ -133,12 +135,11 @@ def test_an_administrator_gets_the_add_row_in_the_personal_space_and_no_frame_bu
     _enter(state_dir, _principal(seeded, "admin"), mine[0].id)
     html = frame_menu.personal_menu_html("display")
     add = _add_tile(html)
-    assert add.attrs["href"] == "/pair-frame"
-    assert add.text().strip().endswith("Add a frame")
+    assert add.attrs["aria-disabled"] == "true" and "Add a frame" in add.text()
     assert "All frames" not in html
     assert frame_menu.personal_menu_html("health") == ""
     items = parse_html(html).select("ul.frame-menu__list > li")
-    assert items[-1].select_one("a.frame-row--add") is not None
+    assert items[-1].select_one("span.frame-row--add") is not None
 
 
 def test_an_administrators_list_is_their_own_frames_plus_the_one_viewed(fleet):
@@ -168,7 +169,7 @@ def test_an_administrator_viewing_one_frame_sees_it_and_the_add_row(fleet):
     _enter(state_dir, _principal(seeded, "admin"), seeded.owner_device)
     html = frame_menu.personal_menu_html("display")
     assert len(_rows(html)) == 1
-    assert _add_tile(html).attrs["href"] == "/pair-frame"
+    assert _add_tile(html).attrs["aria-disabled"] == "true"
 
 
 def test_a_co_managed_frame_is_marked_shared_with_its_owner(fleet):

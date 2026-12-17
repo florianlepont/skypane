@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of a user adding their own frame: the empty state a
-person with no frame sees, the Add a frame entries (Account link, last tile
-of the frame strip), the code page and its refusal, success landing on the
+"""Real-browser checks of adding a frame by its code: the empty state an
+administrator with no frame sees, the greyed Add a frame row ending the frame
+strip, the code page and its refusal, success landing on the
 new frame's Home, geometry and tap targets at 360 and 1280px in both
 languages and themes, and the same flow with scripts blocked."""
 import re
@@ -82,8 +82,10 @@ def _device(server):
 def test_the_empty_state_offers_one_44px_primary_action_that_fits(
         new_context, seeded, viewport, lang, theme):
     server, _seed = seeded
+    # Pairing by code is the administrator's tool: an administrator with no
+    # frame of their own still gets the Add your frame action.
     context, page = _open(
-        new_context, server, fx.USER_EMAIL, "/account", lang, theme, viewport)
+        new_context, server, fx.SECOND_ADMIN_EMAIL, "/account", lang, theme, viewport)
     try:
         text = TEXT[lang]
         assert text["empty"] in page.locator("main").inner_text()
@@ -112,7 +114,7 @@ def _rgb(css_colour):
 def test_the_add_your_frame_button_text_is_readable_on_its_fill(
         new_context, seeded, lang, theme):
     server, _seed = seeded
-    context, page = _open(new_context, server, fx.USER_EMAIL, "/account", lang, theme)
+    context, page = _open(new_context, server, fx.SECOND_ADMIN_EMAIL, "/account", lang, theme)
     try:
         selector = "a.pair-link--primary"
         _owns_the_centre(page, selector)
@@ -184,14 +186,13 @@ def test_the_pair_card_is_the_only_surface_around_the_form(new_context, seeded, 
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_a_user_pairs_a_frame_from_the_empty_state_and_lands_on_its_home(
+def test_a_user_with_the_address_pairs_a_frame_and_lands_on_its_home(
         new_context, seeded, lang):
+    # Nothing links a non-administrator to the page any more; the address still works.
     server, seed = seeded
-    context, page = _open(new_context, server, fx.USER_EMAIL, "/account", lang)
+    context, page = _open(new_context, server, fx.USER_EMAIL, "/pair-frame", lang)
     try:
         text = TEXT[lang]
-        page.locator("a.pair-link--primary").click()
-        page.wait_for_url("**/pair-frame")
         page.locator("#pair-code").wait_for(state="visible")
         page.wait_for_function("() => document.readyState === 'complete'")
         assert page.locator("main h1").inner_text() == text["title"]
@@ -239,7 +240,7 @@ def test_a_user_pairs_a_frame_from_the_empty_state_and_lands_on_its_home(
         context.close()
 
 
-def test_the_frame_popover_ends_with_an_add_a_frame_row_for_a_user(new_context, seeded):
+def test_the_frame_popover_ends_with_a_greyed_add_a_frame_row(new_context, seeded):
     server, seed = seeded
     conn = fleet_db.connect(server.state_dir)
     try:
@@ -252,15 +253,12 @@ def test_the_frame_popover_ends_with_an_add_a_frame_row_for_a_user(new_context, 
         new_context, server, fx.OWNER_EMAIL, "/")
     try:
         open_menu(page)
-        tiles = page.locator("ul.frame-menu__list > li")
-        last = tiles.last.locator("a")
-        assert last.get_attribute("href") == "/pair-frame"
-        assert last.get_attribute("class").split() == ["frame-row", "frame-row--add"]
-        _owns_the_centre(page, "ul.frame-menu__list > li:last-child a")
-        assert _height(page, "ul.frame-menu__list > li:last-child a") >= 52
-        last.click()
-        page.wait_for_url("**/pair-frame")
-        assert page.locator("main h1").inner_text() == "Add a frame"
+        last = page.locator("ul.frame-menu__list > li").last
+        assert last.locator("a").count() == 0
+        soon = last.locator("span.frame-row--add")
+        assert soon.get_attribute("aria-disabled") == "true"
+        assert "Coming soon" in soon.inner_text()
+        assert _height(page, "ul.frame-menu__list > li:last-child .frame-row") >= 52
     finally:
         context.close()
 
@@ -268,10 +266,8 @@ def test_the_frame_popover_ends_with_an_add_a_frame_row_for_a_user(new_context, 
 def test_the_flow_works_with_scripts_blocked(new_context, seeded):
     server, seed = seeded
     context, page = _open(
-        new_context, server, fx.USER_EMAIL, "/account", java_script_enabled=False)
+        new_context, server, fx.USER_EMAIL, "/pair-frame", java_script_enabled=False)
     try:
-        page.locator("a.pair-link--primary").click()
-        page.wait_for_url("**/pair-frame")
         page.fill("#pair-code", fx.FAKE_CODE)
         page.locator(".pair-form button[type=submit]").click()
         page.wait_for_url(HOME_URL)
