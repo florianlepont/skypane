@@ -120,13 +120,13 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Account and data deletion (owner request of 2026-12-16)
 
-- [ ] **DEL-01**: A signed-in person deletes their own account from the Account page in one confirmation, is signed out and sees a done page; the last active administrator cannot.
-- [ ] **DEL-02**: The administrator deletes any other account from the Console, owners of frames included, with a confirmation listing what is erased.
-- [ ] **DEL-03**: A deletion erases the user row, names, sessions, memberships, places and the Auth0 identity, retires each owned frame with its directory and history archives wiped, and redacts the address in the audit log while keeping one deletion row.
-- [ ] **DEL-04**: `/frame-data` and `COMPLIANCE.md` explain how to delete, what is erased and the 14-day backup delay, in English and French.
+- [x] **DEL-01**: A signed-in person deletes their own account from the Account page in one confirmation, is signed out and sees a done page; the last active administrator cannot.
+- [x] **DEL-02**: The administrator deletes any other account from the Console, owners of frames included, with a confirmation listing what is erased.
+- [x] **DEL-03**: A deletion erases the user row, names, sessions, memberships, places and the Auth0 identity, retires each owned frame with its directory and history archives wiped, and redacts the address in the audit log while keeping one deletion row.
+- [x] **DEL-04**: `/frame-data` and `COMPLIANCE.md` explain how to delete, what is erased and the 14-day backup delay, in English and French.
 - [x] **ACC-01**: A signed-in person changes their password from the Account page after confirming the current one at Auth0, and lands back on Account with a confirmation.
 - [x] **ACC-02**: A signed-in person changes their e-mail address from the Account page after confirming their password at Auth0; the new address is their sign-in and their SkyPane address at once, and Auth0 sends a confirmation link to it.
-- [ ] **DEL-05**: A deletion is all or nothing: an interruption at any step leaves the database and the files unchanged.
+- [x] **DEL-05**: A deletion is all or nothing: an interruption at any step leaves the database and the files unchanged.
 
 ## v2 Requirements
 
@@ -227,11 +227,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUD-02 | Phase 85 | Pending |
 | AUD-03 | Phase 85 | Pending |
 | AUD-04 | Phase 85 | Pending |
-| DEL-01 | Phase 86 | Pending |
-| DEL-02 | Phase 86 | Pending |
-| DEL-03 | Phase 86 | Pending |
-| DEL-04 | Phase 86 | Pending |
-| DEL-05 | Phase 86 | Pending |
+| DEL-01 | Phase 86 | Complete |
+| DEL-02 | Phase 86 | Complete |
+| DEL-03 | Phase 86 | Complete |
+| DEL-04 | Phase 86 | Complete |
+| DEL-05 | Phase 86 | Complete |
 | ACC-01 | Phase 86 | Complete |
 | ACC-02 | Phase 86 | Complete |
 
@@ -242,4 +242,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-12-16 after adding ACC-01 and ACC-02 to Phase 86*
+*Last updated: 2026-12-17 after closing Phase 86*
