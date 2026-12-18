@@ -1246,6 +1246,17 @@ def escaped_message(message):
     return escape_html(i18n.t(message))
 
 
+def filled_message_html(message, *pieces_html):
+    """`message` (one "%s" per piece) in the visitor's language with each
+    placeholder replaced by an already-safe markup piece; the literal text
+    around the placeholders is escaped here."""
+    parts = i18n.t(message).split("%s")
+    html = escape_html(parts[0])
+    for piece_html, literal in zip(pieces_html, parts[1:]):
+        html += piece_html + escape_html(literal)
+    return html
+
+
 def icon_html(icon_id, size=20, extra_class=""):
     """A `<svg>` referencing one symbol from ICON_DEFS_HTML via `<use>`, or
     "" when `icon_id` is not a member of ICON_IDS.

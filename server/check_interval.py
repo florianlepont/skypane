@@ -168,11 +168,7 @@ def write_experiment(
 
 def clear_experiment(state_dir: str) -> bool:
     """Remove the experiment file; True when one was removed."""
-    try:
-        os.unlink(experiment_path(state_dir))
-    except FileNotFoundError:
-        return False
-    return True
+    return atomic_io.remove_file(experiment_path(state_dir))
 
 
 def _saved_wake_interval_s(state_dir: str) -> int | None:

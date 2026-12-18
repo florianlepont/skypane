@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 
 from skypane_default_frame import frame_dir, seed_default_frame
-from skypane_test_support import REPO_ROOT, FakeProviders, child_env
+from skypane_test_support import REPO_ROOT, FakeProviders, child_env, read_text_or_empty
 
 TEST_ADMIN_EMAIL = "admin@example.test"
 # Placeholder Auth0 settings that let main() start without any identity
@@ -524,11 +524,7 @@ class AppServer:
             pass  # already gone
 
     def read_stdout(self):
-        try:
-            with open(self.stdout_path) as fh:
-                return fh.read()
-        except OSError:
-            return ""
+        return read_text_or_empty(self.stdout_path)
 
     def fake_provider_calls(self):
         """The fake ADS-B/adsbdb providers' call log for THIS server's

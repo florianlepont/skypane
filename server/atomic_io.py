@@ -172,6 +172,16 @@ class LockBusy(TimeoutError):
     """
 
 
+def remove_file(path: str) -> bool:
+    """Remove the file at `path`; True when there was one, False when it was
+    already gone. Any other OSError propagates."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        return False
+    return True
+
+
 # Poll interval for a blocking exclusive_lock wait, matching the interval
 # already tuned in calendar_rules's own cross-process lock.
 LOCK_POLL_S = 0.05

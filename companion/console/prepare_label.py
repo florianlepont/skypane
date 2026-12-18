@@ -17,7 +17,6 @@ Security invariants:
   hash, frame name or owner.
 """
 import sqlite3
-import uuid
 
 from companion import oidc, route_types
 from companion.console import prepare
@@ -25,14 +24,6 @@ from companion.pages import prepare_label_page
 from server import fleet_db, fleet_ops, hardware
 
 LABEL_PREFIX = prepare.PREPARE_PATH + "/label/"
-
-
-def _label_id(text):
-    """`text` when it is a lower-case canonical UUID, else None."""
-    try:
-        return text if str(uuid.UUID(text)) == text else None
-    except ValueError:
-        return None
 
 
 def _record(h, label_id):
@@ -53,7 +44,7 @@ def _page(h, body_html, status=200):
 
 
 def handle_label(h, m):
-    label_id = _label_id(m.captured)
+    label_id = prepare.label_id(m.captured)
     record = None
     if label_id is not None:
         try:

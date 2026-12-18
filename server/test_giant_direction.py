@@ -48,9 +48,9 @@ def _lettering_canvas(size, layout, state, route):
     else:
         result, _ = compose.lettering_split(route, state)
         if layout == "c":
-            box = compose_c.lettering_box(size, result.shrink_block)
+            box = compose.lettering_box(size, result.shrink_block, compose_c.LETTERING_BOX_FRAC)
         else:
-            box = compose._lettering_box(size, result.shrink_block)
+            box = compose.lettering_box(size, result.shrink_block)
     lettering.paint_lines(canvas, result.lines, box, LETTER_INK)
     return canvas
 

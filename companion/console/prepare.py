@@ -402,7 +402,7 @@ def _commit_answer(h):
 def _selftest_answer(h):
     form = None if h.form_has_repeated_names() else read_fields(
         h, SELFTEST_REQUIRED, SELFTEST_FIELDS)
-    label = None if form is None else _label_id(form["label_id"])
+    label = None if form is None else label_id(form["label_id"])
     if label is None:
         return Answer(400, _INVALID, True)
     actor = audit.actor_for(h)
@@ -425,7 +425,7 @@ def handle_selftest(h, m):
     return serve(h, lambda: _selftest_answer(h), SELFTEST_THROTTLE)
 
 
-def _label_id(text):
+def label_id(text):
     """`text` when it is a lower-case canonical UUID, else None."""
     try:
         return text if str(uuid.UUID(text)) == text else None
@@ -447,7 +447,7 @@ def _registered_check_in(state_root, reading):
 
 
 def handle_status(h, m):
-    label = _label_id(m.captured)
+    label = label_id(m.captured)
     reading = None
     if label is not None:
         try:

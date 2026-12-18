@@ -9,6 +9,7 @@ icon_html, LOCAL_TZ, the month-abbreviation tables) plus companion.i18n/
 companion.prefs; no import from ui_nav, ui_components, ui_shell or a page
 module.
 """
+import datetime as _dt
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -570,3 +571,19 @@ def local_timestamp_html(ts, now_ts, fallback="", lang=None):
     return '<span class="tnum" title="%s">%s</span>' % (
         escape_html(local_clock_text(parsed, _FULL_TIMESTAMP_SENTINEL_NOW, lang=lang)),
         escape_html(local_clock_text(parsed, parse_iso(now_ts), lang=lang)))
+
+
+_DAY_TODAY_TEXT = i18n.msg("admin_lifecycle.day_today", "Today")
+_DAY_YESTERDAY_TEXT = i18n.msg("admin_lifecycle.day_yesterday", "Yesterday")
+
+
+def day_label(day, today):
+    """The heading of a day in a dated list: "Today · 11 Dec",
+    "Yesterday · 10 Dec", then "9 Dec" (with the year when it is not this
+    year). `day` and `today` are dates in the display zone."""
+    date = "%d %s" % (day.day, month_abbr(day.month))
+    if day == today:
+        return "%s · %s" % (i18n.t(_DAY_TODAY_TEXT), date)
+    if day == today - _dt.timedelta(days=1):
+        return "%s · %s" % (i18n.t(_DAY_YESTERDAY_TEXT), date)
+    return date if day.year == today.year else "%s %d" % (date, day.year)

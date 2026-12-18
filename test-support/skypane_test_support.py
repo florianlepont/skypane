@@ -376,6 +376,16 @@ class FakeProviders:
         return calls
 
 
+def read_text_or_empty(path):
+    """The text of `path`, or "" when it cannot be read (a child server's
+    captured output before it wrote anything)."""
+    try:
+        with open(path) as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
 def child_env(base=None, *, fake_providers=None, state_dir=None):
     """Build the env dict for a subprocess.Popen()/subprocess.run() call
     that should run under the same guard as this pytest process: the
