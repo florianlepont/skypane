@@ -716,25 +716,17 @@ def test_test_file_itself_passes_check():
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_stdlib_only_imports():
-    import ast as _ast
-
-    with open(TOOL_PATH) as fh:
-        tree = _ast.parse(fh.read())
-    third_party = []
-    for node in _ast.walk(tree):
-        if isinstance(node, _ast.Import):
-            names = [n.name.split(".")[0] for n in node.names]
-        elif isinstance(node, _ast.ImportFrom) and node.level == 0:
-            names = [node.module.split(".")[0]] if node.module else []
-        else:
-            continue
-        for name in names:
-            if name in sys.builtin_module_names:
-                continue
-            spec = importlib.util.find_spec(name)
-            if spec is None or spec.origin is None:
-                continue
-            if "site-packages" in spec.origin or "dist-packages" in spec.origin:
-                third_party.append(name)
-    assert third_party == [], "non-stdlib imports found: %r" % third_party
+def test_runs_on_a_bare_stdlib_interpreter(scratch_repo):
+    """The tool needs nothing beyond the standard library: `check` runs to
+    a verdict under `-I -S`, which hides site-packages, so any third-party
+    import (at load or inside the check path) would fail it."""
+    _write(scratch_repo / "clean.py", "x = 1\n")
+    _write(scratch_repo / "dirty.py", "x = 1  # see D-06\n")
+    subprocess.run(["git", "add", "-A"], cwd=scratch_repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=scratch_repo, check=True)
+    bare = [sys.executable, "-I", "-S", TOOL_PATH, "check", "--paths"]
+    clean = subprocess.run(bare + ["clean.py"], cwd=scratch_repo, capture_output=True, text=True)
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+    dirty = subprocess.run(bare + ["dirty.py"], cwd=scratch_repo, capture_output=True, text=True)
+    assert dirty.returncode == 1, dirty.stdout + dirty.stderr
+    assert "dirty.py" in dirty.stdout

@@ -15,14 +15,23 @@ imports another test module instead of a `*_helpers.py` module (G12).
 The guard is strict: it scans every `companion/test_*.py` module and
 `companion/conftest.py`, with no exemption other than this file itself,
 which spells out the forbidden shapes on purpose as self-test samples.
+
+Every other test root (server, stub-server, test-support, deploy, hardware,
+scripts, adsb-test, firmware and the root `conftest.py`) is held to the
+core of the rule by `test-support/source_read_guard.py`: no test reads a
+production source file or a planning document as data, or reads source
+through introspection, unless its scope is in that module's reasoned
+allowlist (C constant agreement, generated or vendored artefacts).
 """
 
 import ast
 import collections
 import os
+import tomllib
 
 import pytest
 
+import source_read_guard
 from skypane_test_support import REPO_ROOT
 
 Violation = collections.namedtuple("Violation", ["rule", "lineno", "detail"])
@@ -800,3 +809,107 @@ def test_no_legacy_runner_anywhere():
                 if v.rule == "G8":
                     offenders.append("%s:%d %s" % (relpath, v.lineno, v.detail))
     assert offenders == [], "\n".join(offenders)
+
+
+# --- Test roots outside companion/: no unlisted source read --------------
+#
+# `source_read_guard` finds the reads; its `SOURCE_READ_ALLOWLIST` names,
+# with a reason, each scope allowed to read a source file as data.
+
+def _outside_files():
+    return source_read_guard.scanned_test_files(REPO_ROOT)
+
+
+@pytest.mark.parametrize("relpath", _outside_files(), ids=_outside_files())
+def test_test_module_outside_companion_reads_no_unlisted_source(relpath):
+    with open(os.path.join(REPO_ROOT, relpath), encoding="utf-8") as fh:
+        source = fh.read()
+    unlisted = source_read_guard.unlisted_source_reads(
+        source, relpath, source_read_guard.SOURCE_READ_ALLOWLIST)
+    assert unlisted == [], "\n".join(
+        "%s:%d (%s) %s - assert behaviour instead, or allowlist it with a reason"
+        % (relpath, r.lineno, r.scope, r.detail) for r in unlisted)
+
+
+# (case_id, source) - each a read the guard must flag in an unlisted module.
+_SOURCE_READ_POSITIVE = [
+    ("repo_root_join", 'with open(os.path.join(REPO_ROOT, "server", "wake.py")) as fh:\n    fh.read()\n'),
+    ("dunder_file_path", 'TEXT = (Path(__file__).parent / "app.py").read_text()\n'),
+    ("named_header_constant",
+     'HEADER = os.path.join(HERE, "..", "firmware", "main", "x.h")\n\n\n'
+     "def test_x():\n    assert '#define A 1' in open(HEADER).read()\n"),
+    ("repo_relative_literal", 'def test_x():\n    open("firmware/main/validate.h").read()\n'),
+    ("planning_document", 'DOC = ROOT / ".planning" / "STATE.md"\n\n\ndef test_x():\n    DOC.read_text()\n'),
+    ("loop_over_source_names",
+     'def test_x():\n    for name in ("a.c", "a.h"):\n'
+     '        open(os.path.join(FW_MAIN, name), "rb").read()\n'),
+    ("method_of_a_class",
+     'class TestX:\n    def test_x(self):\n        (REPO / "scripts" / "tool.py").read_bytes()\n'),
+    ("inspect_getsource", "def test_x():\n    inspect.getsource(module)\n"),
+    ("linecache", "def test_x():\n    linecache.getline(path, 3)\n"),
+    ("dunder_doc", "def test_x():\n    assert 'x' in module.__doc__\n"),
+]
+
+# (case_id, source) - reads the guard must accept.
+_SOURCE_READ_NEGATIVE = [
+    ("tmp_path_scratch_source", 'def test_x(tmp_path):\n    (tmp_path / "m.py").read_text()\n'),
+    ("fixture_scratch_repo", 'def test_x(repo):\n    (repo / "a.py").read_bytes()\n'),
+    ("committed_json_fixture", 'def test_x():\n    open(os.path.join(HERE, "fixtures", "a.json")).read()\n'),
+    ("sibling_of_a_source_path",
+     '_SCRIPT = ROOT / "scripts" / "x.py"\n_YML = _SCRIPT.parent / "w.yml"\n\n\n'
+     "def test_x():\n    _YML.read_text()\n"),
+    ("write_mode_open", 'def test_x():\n    open(os.path.join(HERE, "out.py"), "w").write("")\n'),
+    ("call_result_is_not_a_path",
+     'mod = _load("m", "m.py")\n\n\ndef test_x(export):\n'
+     "    path = export(mod.build(START))\n    open(path).read()\n"),
+    ("inspect_signature", "def test_x():\n    inspect.signature(f)\n"),
+]
+
+
+@pytest.mark.parametrize("case_id,source", _SOURCE_READ_POSITIVE, ids=[c[0] for c in _SOURCE_READ_POSITIVE])
+def test_source_read_guard_fails_on_a_new_unlisted_read(case_id, source):
+    found = source_read_guard.unlisted_source_reads(
+        source, "server/test_synthetic_%s.py" % case_id, source_read_guard.SOURCE_READ_ALLOWLIST)
+    assert found, "expected a source read for %r" % case_id
+
+
+@pytest.mark.parametrize("case_id,source", _SOURCE_READ_NEGATIVE, ids=[c[0] for c in _SOURCE_READ_NEGATIVE])
+def test_source_read_guard_accepts_reads_that_are_not_source(case_id, source):
+    found = source_read_guard.find_source_reads(source, "server/test_synthetic_%s.py" % case_id)
+    assert found == [], "expected no source read for %r, got %r" % (case_id, found)
+
+
+def test_source_read_allowlist_covers_one_scope_not_its_whole_module():
+    """An allowlisted function exempts its own reads only: a new read in
+    another function of the same module still fails."""
+    relpath, scope = "stub-server/test_wizard_fast.py", "test_the_firmware_accepts_the_fast_sleep"
+    assert (relpath, scope) in source_read_guard.SOURCE_READ_ALLOWLIST
+    read = '    open(os.path.join(REPO_ROOT, "firmware", "main", "validate.h")).read()\n'
+    source = "def %s():\n%s\n\ndef test_a_new_one():\n%s" % (scope, read, read)
+    found = source_read_guard.unlisted_source_reads(
+        source, relpath, source_read_guard.SOURCE_READ_ALLOWLIST)
+    assert [r.scope for r in found] == ["test_a_new_one"]
+
+
+@pytest.mark.parametrize(
+    "relpath,scope", sorted(source_read_guard.SOURCE_READ_ALLOWLIST),
+    ids=["%s::%s" % key for key in sorted(source_read_guard.SOURCE_READ_ALLOWLIST)])
+def test_source_read_allowlist_entry_still_reads_source_and_says_why(relpath, scope):
+    """Each entry carries a reason and names a scope that still reads a
+    source file, so a stale entry cannot exempt a later rewrite."""
+    assert source_read_guard.SOURCE_READ_ALLOWLIST[(relpath, scope)].strip()
+    with open(os.path.join(REPO_ROOT, relpath), encoding="utf-8") as fh:
+        reads = source_read_guard.find_source_reads(fh.read(), relpath)
+    assert scope in {r.scope for r in reads}, "%s::%s no longer reads source; drop its entry" % (
+        relpath, scope)
+
+
+def test_source_read_guard_scans_every_pytest_root_but_companion():
+    """Every directory pytest collects from, other than companion/ (held to
+    the stricter rules above), is a root the source-read guard walks."""
+    with open(os.path.join(REPO_ROOT, "pyproject.toml"), "rb") as fh:
+        testpaths = tomllib.load(fh)["tool"]["pytest"]["ini_options"]["testpaths"]
+    assert set(testpaths) - {"companion"} <= set(source_read_guard.SCANNED_ROOTS)
+    scanned = set(_outside_files())
+    assert "conftest.py" in scanned and "deploy/tests/conftest.py" in scanned
+    assert not any(path.startswith("companion/") for path in scanned)
