@@ -275,8 +275,8 @@ def seed_server(repo, live_owner, workdir):
     for entry in (support, repo):
         if entry not in sys.path:
             sys.path.insert(0, entry)
-    import companion_app_server  # noqa: PLC0415
-    import provisioned_fleet  # noqa: PLC0415
+    import companion_app_server
+    import provisioned_fleet
     state_dir = os.path.join(workdir, "state-" + live_owner)
     ids = provisioned_fleet.provision_fleet(state_dir, live_owner=live_owner)
     server = companion_app_server.AppServer(state_dir)

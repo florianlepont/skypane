@@ -695,7 +695,7 @@ def test_next_seq_stays_monotonic_against_a_reset_device_report(byos_module, tmp
 
     registry = firmware_registry.load_registry(state_dir)
     registry["reconciled_seq"] = 40
-    firmware_registry._save_registry(state_dir, registry)  # noqa: SLF001 - test seeds a restore scenario directly
+    firmware_registry._save_registry(state_dir, registry)  # test seeds a restore scenario directly
 
     # device_report.json is missing/reset (next_seq back to 0), as a
     # fresh document would be after a lossy restore.

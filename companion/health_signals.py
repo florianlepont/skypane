@@ -563,7 +563,7 @@ def _read_fleet_status(state_dir):
     malformed or unreadable; this signal never fails the page."""
     try:
         return fleet_db.read_status(state_dir)
-    except Exception:  # noqa: BLE001 - advisory signal, degrade to none
+    except Exception:  # advisory signal, degrade to none
         return None
 
 

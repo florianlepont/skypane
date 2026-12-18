@@ -88,7 +88,7 @@ def test_concurrent_upgraders_end_at_current_schema(state_dir):
             barrier.wait()
             fleet_db.migrate_schema(c)
             versions.append(fleet_db.schema_version(c))
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             errors.append(exc)
         finally:
             c.close()

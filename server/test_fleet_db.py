@@ -367,7 +367,7 @@ def test_concurrent_readers_and_writer(state_dir):
         try:
             while not stop.is_set():
                 fleet_db.tokens_by_mac(c)
-        except Exception as exc:  # noqa: BLE001 - collected for the assertion
+        except Exception as exc:  # collected for the assertion
             errors.append(exc)
         finally:
             c.close()
@@ -450,7 +450,7 @@ def test_concurrent_upgrades_both_end_at_current(state_dir):
             barrier.wait()
             fleet_db.migrate_schema(conn)
             versions.append(fleet_db.schema_version(conn))
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             errors.append(exc)
         finally:
             conn.close()

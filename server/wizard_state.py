@@ -27,6 +27,7 @@ import os
 import time
 
 from collections.abc import Callable
+from typing import Any
 
 from server import atomic_io, fast_checkins
 
@@ -36,7 +37,7 @@ def _path(state_dir: str) -> str:
     return os.path.join(state_dir, WIZARD_FILENAME)
 
 
-def _read_json(path: str) -> dict:
+def _read_json(path: str) -> dict[str, Any]:
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -67,7 +68,7 @@ def finish(state_dir: str, now: int | None = None) -> None:
     _change(state_dir, _stamp("finished_at", now))
 
 
-def _change(state_dir: str, change: Callable[[dict], bool]) -> None:
+def _change(state_dir: str, change: Callable[[dict[str, Any]], bool]) -> None:
     """Apply `change` to an open wizard's file and write it back when
     `change` says it changed something; a closed or absent wizard is left
     alone."""
@@ -91,7 +92,7 @@ def _arm_fast_checkins(state_dir: str) -> None:
 def mark_chosen(state_dir: str, step_key: str) -> None:
     """Record that the owner saved step `step_key`'s choice, and arm the
     frame's fast check-ins."""
-    def change(data: dict) -> bool:
+    def change(data: dict[str, Any]) -> bool:
         chosen = data.get("chosen")
         chosen = [k for k in chosen if isinstance(k, str)] if isinstance(chosen, list) else []
         if step_key in chosen:
@@ -104,7 +105,7 @@ def mark_chosen(state_dir: str, step_key: str) -> None:
 
 def note_step(state_dir: str, number: int) -> None:
     """The owner opened the wizard page at step bar number `number`."""
-    def change(data: dict) -> bool:
+    def change(data: dict[str, Any]) -> bool:
         if data.get("step") == number:
             return False
         data["step"] = int(number)
@@ -124,8 +125,8 @@ def chosen(state_dir: str) -> frozenset[str]:
     return frozenset(k for k in keys if isinstance(k, str)) if isinstance(keys, list) else frozenset()
 
 
-def _stamp(field: str, now: int | None, requires: str | None = None) -> Callable[[dict], bool]:
-    def change(data: dict) -> bool:
+def _stamp(field: str, now: int | None, requires: str | None = None) -> Callable[[dict[str, Any]], bool]:
+    def change(data: dict[str, Any]) -> bool:
         if field in data or (requires is not None and requires not in data):
             return False
         data[field] = int(time.time()) if now is None else int(now)

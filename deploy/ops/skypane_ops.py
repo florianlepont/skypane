@@ -233,7 +233,7 @@ class OpsHandler(BaseHTTPRequestHandler):
     server_version = "skypane-ops"
     sys_version = ""
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+    def log_message(self, format: str, *args: Any) -> None:
         # The default access line is replaced by the audit line in _exec.
         return
 
