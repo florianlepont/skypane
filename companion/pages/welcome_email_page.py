@@ -20,9 +20,6 @@ SUBTITLE = i18n.msg("wizard.email_subtitle", "The one of your SkyPane invitation
 LABEL = i18n.msg("wizard.email_label", "Email")
 CONTINUE = i18n.msg("wizard.email_continue", "Continue")
 FRAME_DATA = i18n.msg("wizard.email_frame_data", "What the frame sends and who sees it")
-NOT_INVITED = i18n.msg(
-    "wizard.email_not_invited",
-    "This address has no invitation. Check it or ask for an invitation.")
 INVALID = i18n.msg("wizard.email_invalid", "Enter an email address.")
 UNAVAILABLE = i18n.msg(
     "wizard.email_unavailable", "That did not work. Try again in a moment.")
@@ -53,7 +50,8 @@ def _field_html(value, error, readonly=False):
         input_type="email")
 
 
-def _help_html():
+def help_html():
+    """The card's footer: the link to what the frame sends and who sees it."""
     return '<p class="wizard-card__help">%s<a href="%s">%s</a></p>' % (
         _INFO_ICON, FRAME_DATA_ROUTE, layout.escape_html(i18n.t(FRAME_DATA)))
 
@@ -65,7 +63,7 @@ def render(ui_theme, value="", error=None):
         '<section class="wizard-card"><form class="wizard-card__body" method="post" '
         'action="%s" novalidate>%s<button type="submit" class="btn btn--primary">%s'
         '</button></form>%s</section>'
-    ) % (EMAIL_ROUTE, _field_html(value, error), escape(i18n.t(CONTINUE)), _help_html())
+    ) % (EMAIL_ROUTE, _field_html(value, error), escape(i18n.t(CONTINUE)), help_html())
     body = wizard_shell.page_head_html(i18n.t(TITLE), i18n.t(SUBTITLE)) + card
     return wizard_shell.document(i18n.t(TITLE), body, STEP, ui_theme)
 
@@ -79,6 +77,6 @@ def render_signed_in(ui_theme, address, next_href):
         '<section class="wizard-card"><div class="wizard-card__body">%s'
         '<a class="btn btn--primary" href="%s">%s</a></div>%s</section>'
     ) % (_field_html(address, None, readonly=True), escape(next_href),
-         escape(i18n.t(CONTINUE)), _help_html())
+         escape(i18n.t(CONTINUE)), help_html())
     body = wizard_shell.page_head_html(i18n.t(TITLE), i18n.t(SUBTITLE)) + card
     return wizard_shell.document(i18n.t(TITLE), body, STEP, ui_theme)

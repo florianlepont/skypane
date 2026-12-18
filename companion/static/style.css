@@ -8779,6 +8779,65 @@ html.is-picture-transition .preview-frame__image {
   flex: none;
 }
 
+/* The code page: the envelope picture centred over the field, the code's
+ * digits spaced out and centred, then two quiet text actions on one row,
+ * each a 44px target (the resend one is a form button drawn as a link). */
+.wizard-code__art {
+  display: block;
+  margin: var(--space-sm) auto;
+}
+
+.wizard-code__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.wizard-code__input {
+  text-align: center;
+  font-size: 1.375rem;
+  letter-spacing: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wizard-code__input[aria-invalid="true"] {
+  border-color: var(--color-status-error);
+}
+
+.wizard-code__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-md);
+}
+
+.wizard-code__links form {
+  margin: 0;
+}
+
+.wizard-code__links a,
+.wizard-code__links button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--font-body-size);
+  font-weight: var(--weight-regular);
+  letter-spacing: normal;
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.wizard-code__links button[type="submit"]:hover {
+  background: none;
+  transform: none;
+}
+
 /* Style and colour pages: picture tiles over native radios, two columns
  * for the layouts, three for the colours; the checked tile gets the accent
  * ring, the keyboard focus a visible outline. */

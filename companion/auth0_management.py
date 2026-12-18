@@ -24,10 +24,20 @@ https address on the configured Auth0 domain (or its custom domain).
 Sign-in stays gated by the local invite row; an Auth0 account alone grants
 nothing. The user payload carries no role and no metadata.
 
+The one-time e-mail codes of the getting-started pages go through the
+sign-in application's own credentials (Auth0 Passwordless, "email"
+connection, code mode), not the Management client: `send_email_code` asks
+Auth0 to mail a code, `verify_email_code` checks one with the passwordless
+OTP grant, and `delete_code_identity` removes the passwordless "email|..."
+user that the check leaves behind (scope `delete:users`). The code never
+appears in a result either.
+
 Every public function returns a result and never raises, so an Auth0 outage
 cannot break the caller's local invite.
 """
 
+import base64
+import binascii
 import dataclasses
 import json
 import re
@@ -90,6 +100,8 @@ REASON_OTHER_TENANT = "other_tenant"
 REASON_DELETE = "delete_failed"
 REASON_NAMES = "names_failed"
 REASON_LOOKUP = "lookup_failed"
+REASON_SEND_CODE = "send_code_failed"
+REASON_WRONG_CODE = "wrong_code"
 
 # A sign-in subject as Auth0 issues it ("auth0|<id>", "google-oauth2|<id>"):
 # printable, no space, bounded; it is sent percent-encoded as one path segment.
@@ -724,3 +736,116 @@ def set_names(environ: Mapping[str, str], iss: str | None, sub: str | None,
     if reply.status == 403:
         return Result(False, REASON_FORBIDDEN)
     return Result(False, _failure(reply, REASON_NAMES))
+
+
+# The grant Auth0 accepts for a one-time code sent by its Passwordless
+# e-mail connection; the code is checked against the address it was sent to.
+PASSWORDLESS_OTP_GRANT = "http://auth0.com/oauth/grant-type/passwordless/otp"
+PASSWORDLESS_CONNECTION = "email"
+# A passwordless e-mail identity's subject: "email|" then Auth0's id.
+PASSWORDLESS_SUB_PREFIX = "email|"
+CODE_MAX_LENGTH = 12
+
+
+@dataclasses.dataclass(frozen=True)
+class AppClient:
+    """The sign-in application's own credentials (not the Management
+    client's): where Auth0 is and who is asking."""
+    base_url: str
+    client_id: str
+    client_secret: str = dataclasses.field(repr=False)
+
+
+@dataclasses.dataclass(frozen=True)
+class CodeCheck:
+    """The outcome of a code check: `sub` is the passwordless identity
+    Auth0 signed in when the code matched, kept out of the repr."""
+    ok: bool
+    reason: str = ""
+    sub: str = dataclasses.field(default="", repr=False)
+
+
+def send_email_code(client: AppClient, email: str,
+                    post: Transport = requests_post_json) -> Result:
+    """Have Auth0 mail a one-time sign-in code to `email`
+    (`POST /passwordless/start`, the "email" connection in code mode).
+    Never raises; the address never appears in a result."""
+    if not isinstance(email, str) or not _valid_email(email.strip().lower()):
+        return Result(False, REASON_BAD_EMAIL)
+    reply, reason = _call(post, client.base_url + "/passwordless/start", {
+        "client_id": client.client_id,
+        "client_secret": client.client_secret,
+        "connection": PASSWORDLESS_CONNECTION,
+        "email": email.strip().lower(),
+        "send": "code",
+    }, {})
+    if reply is None:
+        return Result(False, reason)
+    if reply.status != 200:
+        return Result(False, _failure(reply, REASON_SEND_CODE))
+    return Result(True)
+
+
+def _token_sub(id_token: object) -> str:
+    """The `sub` of an ID token's payload, or "" when it has none. The
+    signature is not checked: the token comes straight from Auth0 over the
+    TLS connection this module opened, never from a browser."""
+    if not isinstance(id_token, str) or id_token.count(".") != 2:
+        return ""
+    segment = id_token.split(".")[1]
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4)))
+    except (ValueError, UnicodeError, binascii.Error):
+        return ""
+    sub = payload.get("sub") if isinstance(payload, dict) else None
+    return str(sub) if _valid_sub(sub) else ""
+
+
+def verify_email_code(client: AppClient, email: str, code: str,
+                      post: Transport = requests_post_json) -> CodeCheck:
+    """Check a one-time code that Auth0 mailed to `email`, with the
+    passwordless OTP grant on `POST /oauth/token`. A refused code (400 or
+    403) is `REASON_WRONG_CODE`. Never raises; neither the address nor the
+    code appears in a result."""
+    if not isinstance(email, str) or not _valid_email(email.strip().lower()):
+        return CodeCheck(False, REASON_BAD_EMAIL)
+    if not isinstance(code, str) or not code or len(code) > CODE_MAX_LENGTH:
+        return CodeCheck(False, REASON_WRONG_CODE)
+    reply, reason = _call(post, client.base_url + "/oauth/token", {
+        "grant_type": PASSWORDLESS_OTP_GRANT,
+        "client_id": client.client_id,
+        "client_secret": client.client_secret,
+        "username": email.strip().lower(),
+        "otp": code,
+        "realm": PASSWORDLESS_CONNECTION,
+        "scope": "openid",
+    }, {})
+    if reply is None:
+        return CodeCheck(False, reason)
+    if reply.status in (400, 401, 403):
+        return CodeCheck(False, REASON_WRONG_CODE)
+    if reply.status != 200:
+        return CodeCheck(False, _failure(reply, REASON_TOKEN))
+    doc = _json_object(reply)
+    sub = _token_sub(doc.get("id_token") if doc else None)
+    if not sub:
+        return CodeCheck(False, REASON_BAD_RESPONSE)
+    return CodeCheck(True, sub=sub)
+
+
+def delete_code_identity(environ: Mapping[str, str], sub: str,
+                         post: Transport = requests_post_json,
+                         delete: Deleter = requests_delete) -> Result:
+    """Delete the passwordless "email|..." Auth0 user that a code check
+    signed in, so checking a code leaves no second identity behind. Any
+    other subject is refused untouched. Never raises; the subject never
+    appears in a result."""
+    if not _valid_sub(sub) or not sub.startswith(PASSWORDLESS_SUB_PREFIX):
+        return Result(False, REASON_BAD_IDENTITY)
+    cfg = from_env(environ)
+    if cfg is None:
+        return Result(False, REASON_NOT_CONFIGURED)
+    token, reason = _access_token(cfg, post)
+    if not token:
+        return Result(False, reason)
+    return _delete_ids(cfg, token, [sub], delete)

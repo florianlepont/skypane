@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """French strings for the getting-started wizard's pages. The source-side
 Messages are declared in companion/pages/wizard_shell.py and
-companion/pages/welcome_email_page.py and
+companion/pages/welcome_email_page.py, companion/pages/welcome_code_page.py and
 companion/pages/wizard_name_page.py, companion/pages/wizard_frame_name_page.py,
 companion/pages/wizard_look_page.py,
 companion/pages/wizard_place_page.py and companion/pages/wizard_ready_page.py."""
@@ -30,11 +30,16 @@ MESSAGES = {
     "wizard.email_label": "Adresse mail",
     "wizard.email_continue": "Continuer",
     "wizard.email_frame_data": "Ce que le cadre envoie et qui le voit",
-    "wizard.email_not_invited":
-        "Cette adresse n’a pas d’invitation. Vérifiez-la ou demandez une invitation.",
     "wizard.email_invalid": "Saisissez une adresse mail.",
     "wizard.email_unavailable": "Ça n’a pas marché. Réessayez dans un instant.",
     "wizard.email_throttled": "Trop d’essais. Réessayez dans quelques minutes.",
+    "wizard.code_title": "Votre code",
+    "wizard.code_subtitle": "Envoyé à %s.",
+    "wizard.code_label": "Code à 6 chiffres",
+    "wizard.code_continue": "Continuer",
+    "wizard.code_resend": "Renvoyer le code",
+    "wizard.code_other_address": "Changer d’adresse",
+    "wizard.code_wrong": "Ce code ne correspond pas. Vérifiez le dernier e-mail reçu.",
     "wizard.style_title": "Choisissez un style",
     "wizard.style_classic": "Classique",
     "wizard.style_a": "Nez et queue",

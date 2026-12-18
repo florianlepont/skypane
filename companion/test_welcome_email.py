@@ -1,19 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The wizard's email step and the claim after sign-in: the email page needs
-the welcome cookie, an unknown address claims nothing, a known one goes to
-the sign-in with the address prefilled, and the sign-in that comes back makes
-that person the owner of the frame in one audited step, once. Every assertion
-reads served answers, the fake identity provider's hops and fleet.db."""
+the welcome cookie, an address that has not signed in yet goes to the code
+page and claims nothing, one that has goes to the sign-in with the address
+prefilled, and the sign-in that comes back makes that person the owner of
+the frame in one audited step, once. Every assertion reads served answers,
+the fake identity provider's hops and fleet.db. The code page itself is
+covered by test_welcome_code.py."""
 import urllib.parse
 
 import pytest
 
 from companion import sign_in, welcome, welcome_email
-from companion.conftest import (
-    MGMT_TEST_CLIENT_ID, MGMT_TEST_CLIENT_SECRET, MGMT_TEST_CONNECTION, MGMT_TEST_CONNECTION_ID)
 from companion.test_welcome_helpers import (
-    INVITED, OTHER, TOKEN, english_and_fresh_throttles, owned_by, seed_rig,
-    sign_in_and_claim, welcome_cookie)
+    INVITED, OTHER, TOKEN, english_and_fresh_throttles, hop_target, owned_by, post_email,
+    seed_rig, sign_in_and_claim, tickets, welcome_cookie, with_management)
 from companion_app_server import http_request, named_cookie
 from companion_markup import parse_html
 from server import fleet_db
@@ -28,13 +28,6 @@ def _english_and_fresh_throttles():
 @pytest.fixture
 def rig(auth0_rig):
     return seed_rig(auth0_rig)
-
-
-def _post_email(server, cookie, address):
-    return http_request(
-        server.url("/welcome/address"), method="POST", cookie=cookie,
-        data=urllib.parse.urlencode({"email": address}).encode(),
-        extra_headers={"Origin": server.base_url()})
 
 
 def test_the_valid_link_opens_the_email_page_at_step_four(rig):
@@ -62,29 +55,29 @@ def test_without_the_welcome_cookie_the_email_step_is_refused(rig, method):
     assert "This link no longer works" in body.decode("utf-8")
 
 
-def test_an_unknown_address_claims_nothing_and_says_it_has_no_invitation(rig):
+def test_an_unknown_address_claims_nothing_and_goes_to_the_code_page(rig):
     cookie = welcome_cookie(rig.server)
-    status, _h, body = _post_email(rig.server, cookie, "nobody@example.test")
-    assert status == 400
-    page = parse_html(body.decode("utf-8"))
-    assert "This address has no invitation" in page.select_one(".field-error").text()
-    assert page.select_one('input[name="email"]').attrs["value"] == "nobody@example.test"
+    status, headers, _b = post_email(rig.server, cookie, "nobody@example.test")
+    assert status == 303 and headers["Location"] == "/welcome/code"
     assert rig.rows("SELECT COUNT(*) FROM pending_devices")[0][0] == 1
     assert rig.user_count() == 3  # the default owner and the two invited people
 
 
-def test_a_disabled_account_counts_as_no_invitation(rig):
+def test_a_disabled_account_gets_the_same_code_page_and_no_code(rig):
     conn = fleet_db.connect(rig.state_dir)
     conn.execute("UPDATE users SET disabled = 1 WHERE email = ?", (OTHER,))
     conn.commit()
     conn.close()
-    status, _h, body = _post_email(rig.server, welcome_cookie(rig.server), OTHER)
-    assert status == 400 and b"no invitation" in body
+    cookie = welcome_cookie(rig.server)
+    status, headers, _b = post_email(rig.server, cookie, OTHER)
+    assert status == 303 and headers["Location"] == "/welcome/code"
+    assert rig.fake.passwordless_starts == []
 
 
 def test_a_known_address_goes_to_the_sign_in_with_the_address_prefilled(rig):
+    rig.rows("UPDATE users SET iss = 'x', sub = 'auth0|camille' WHERE email = ?", (INVITED,))
     cookie = welcome_cookie(rig.server)
-    status, _h, body = _post_email(rig.server, cookie, "  Camille@Example.test ")
+    status, _h, body = post_email(rig.server, cookie, "  Camille@Example.test ")
     # A page that hops to the sign-in, never a redirect: the form's
     # `form-action 'self'` would also stop the redirect to the provider.
     assert status == 200
@@ -102,48 +95,6 @@ def test_a_known_address_goes_to_the_sign_in_with_the_address_prefilled(rig):
     assert authorize["login_hint"] == [INVITED]
 
 
-def _with_management(rig):
-    fake = rig.fake
-    fake.enable_management(
-        MGMT_TEST_CLIENT_ID, MGMT_TEST_CLIENT_SECRET, MGMT_TEST_CONNECTION,
-        MGMT_TEST_CONNECTION_ID)
-    rig.server.apply_env(fake.mgmt_env())
-    fake.mgmt.users[INVITED] = "auth0|camille"
-    return fake
-
-
-def _hop_target(body):
-    page = parse_html(body.decode("utf-8"))
-    refresh = page.select_one('meta[http-equiv="refresh"]').attrs["content"]
-    assert refresh.startswith("0;url=")
-    location = refresh[len("0;url="):]
-    assert page.select_one("a.login-card__link").attrs["href"] == location
-    return location
-
-
-def _tickets(fake):
-    return [body for path, body, _b in fake.mgmt.requests
-            if path == "/api/v2/tickets/password-change"]
-
-
-def test_a_never_used_account_chooses_its_password_then_signs_in(rig):
-    fake = _with_management(rig)
-    status, _h, body = _post_email(rig.server, welcome_cookie(rig.server), INVITED)
-    assert status == 200
-    location = _hop_target(body)
-    assert location.startswith("http://%s/lo/reset?ticket=" % fake.domain)
-    (ticket,) = _tickets(fake)
-    assert ticket["email"] == INVITED and ticket["connection_id"] == MGMT_TEST_CONNECTION_ID
-    assert ticket["ttl_sec"] == 600 and "user_id" not in ticket
-    # Auth0's New Universal Login ignores result_url and refuses it next to a
-    # client_id; the client_id gives its "Back to" button.
-    assert ticket["client_id"] == rig.fake.client_id and "result_url" not in ticket
-    (row,) = rig.rows(
-        "SELECT action, outcome, detail FROM audit_log WHERE action = 'user.first_password'")
-    assert row[:2] == ("user.first_password", "ok") and INVITED not in str(row)
-    assert "ticket" not in str(row)
-
-
 def test_back_from_the_password_page_starts_the_sign_in_that_claims(rig):
     cookie = welcome_cookie(rig.server)
     status, headers, _b = http_request(rig.server.url("/welcome/signin"), cookie=cookie)
@@ -156,21 +107,11 @@ def test_back_from_the_password_page_starts_the_sign_in_that_claims(rig):
 
 
 def test_an_account_that_signed_in_before_goes_straight_to_the_sign_in(rig):
-    fake = _with_management(rig)
+    fake = with_management(rig)
     rig.rows("UPDATE users SET iss = 'x', sub = 'auth0|camille' WHERE email = ?", (INVITED,))
-    _s, _h, body = _post_email(rig.server, welcome_cookie(rig.server), INVITED)
-    assert urllib.parse.urlsplit(_hop_target(body)).path == "/login/auth0"
-    assert _tickets(fake) == []
-
-
-def test_a_refused_ticket_falls_back_to_the_sign_in(rig):
-    fake = _with_management(rig)
-    fake.set_knob("mgmt_ticket_status", 500)
-    _s, _h, body = _post_email(rig.server, welcome_cookie(rig.server), INVITED)
-    assert urllib.parse.urlsplit(_hop_target(body)).path == "/login/auth0"
-    (row,) = rig.rows(
-        "SELECT outcome FROM audit_log WHERE action = 'user.first_password'")
-    assert row == ("failed",)
+    _s, _h, body = post_email(rig.server, welcome_cookie(rig.server), INVITED)
+    assert urllib.parse.urlsplit(hop_target(body)).path == "/login/auth0"
+    assert tickets(fake) == [] and fake.passwordless_starts == []
 
 
 def test_a_hint_that_is_not_an_address_never_reaches_the_identity_provider(rig):
@@ -181,8 +122,8 @@ def test_a_hint_that_is_not_an_address_never_reaches_the_identity_provider(rig):
 def test_unknown_addresses_are_throttled_per_frame(rig):
     cookie = welcome_cookie(rig.server)
     for n in range(welcome_email.LIMIT):
-        assert _post_email(rig.server, cookie, "nobody%d@example.test" % n)[0] == 400
-    status, _h, body = _post_email(rig.server, cookie, INVITED)
+        assert post_email(rig.server, cookie, "nobody%d@example.test" % n)[0] == 303
+    status, _h, body = post_email(rig.server, cookie, INVITED)
     assert status == 429 and b"Too many tries" in body
 
 
@@ -221,8 +162,8 @@ def test_the_email_page_speaks_french(rig):
     page = parse_html(body.decode("utf-8"))
     assert page.select_one("h1").text() == "Votre adresse mail"
     assert page.select_one(".wizard-step-no").text() == "Étape 4 sur 9"
-    _s, _h, body = _post_email(rig.server, cookie, "nobody@example.test")
-    assert "Cette adresse n’a pas d’invitation" in body.decode("utf-8")
+    _s, _h, body = post_email(rig.server, cookie, "pas une adresse")
+    assert "Saisissez une adresse mail." in body.decode("utf-8")
 
 
 def test_the_sign_in_and_the_email_step_agree_on_the_claim_route():
