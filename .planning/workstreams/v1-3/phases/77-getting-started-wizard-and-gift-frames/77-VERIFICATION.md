@@ -14,7 +14,7 @@ human_verification: []
 
 **Phase Goal:** A relative who receives a frame gets from the box to the first plane on the wall without the owner's help, and the owner can prepare a frame as a gift before shipping it.
 **Verified:** 2026-12-18 (owner bench 16-17 Dec, closure asked by the owner on 18 Dec)
-**Status:** passed. Bench on production main 7506efb with fw-v1.2.14 on the EE04; main b95ff9a adds the e-mailed code on the address step.
+**Status:** passed. Bench on production main 7506efb with fw-v1.2.14 on the EE04; production b93639a (18 Dec) adds the e-mailed code on the address step.
 
 ## Plans
 
