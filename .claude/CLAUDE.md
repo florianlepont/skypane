@@ -27,7 +27,7 @@ project pivoted to ADS-B detection of runway-3 traffic before v1.
 
 | Area | What ships |
 |------|-----------|
-| Device | Seeed XIAO ePaper DIY Kit EE02 (XIAO ESP32-S3 Plus + 13.3" E Ink Spectra 6, 1200×1600, 6-color), 3.7 V LiPo — `hardware/BOM.md` |
+| Device | Two hardware types (`server/hardware.py`), both XIAO ESP32-S3 Plus with an E Ink Spectra 6 panel (6-color) and a 3.7 V LiPo: Seeed XIAO ePaper DIY Kit EE02 (13.3", 1200×1600, the owner's wall frame) and Seeed XIAO ePaper DIY Kit EE04 (7.3", 800×480, the testers' frame) — `hardware/BOM.md` |
 | Firmware | ESP-IDF 5.3.1 (C), built in the `espressif/idf:v5.3.1` container (`firmware/build.sh`); Apache-2.0, derived from flightportrait/frame — `firmware/VENDOR.md` |
 | Flight data | adsb.fi + adsb.lol (ADS-B positions, corroborated), adsbdb.com (callsign → airline/route); airplanes.live opt-in only — `COMPLIANCE.md` |
 | Server | Python 3.14 (Ubuntu 26.04 distro python3), stdlib + Pillow + requests only (`server/requirements.txt`); poll loop is a systemd timer oneshot every 30 s; device protocol served by `stub-server/byos_server.py` (`skypane-byos.service`) |

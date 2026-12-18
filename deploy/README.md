@@ -322,8 +322,8 @@ migration never runs at service start.
   modifies or removes them. The device server no longer reads or writes
   those two files: they are retired, and the owner-run command in "Retiring
   the legacy files (owner runbook)" moves them aside. The same step brings
-  `fleet.db` to schema 5 (see "Schema v5 and rollback"), after which the
-  previous release can no longer be put back on this state.
+  `fleet.db` to the current schema, 8 (see "Schema v8 and rollback"), after
+  which the previous release can no longer be put back on this state.
 - **Two migration policies, one mechanism.** `server/sqlite_migrations.py`
   runs the schema steps of both databases. `fleet.db` uses `immediate`/
   `refuse`: each step runs in one `BEGIN IMMEDIATE` transaction with its
@@ -374,20 +374,22 @@ does not change:
   `byos_state.json` are neither read nor written; the earlier registry tool is gone.
 - The merge of per-frame airline registries and artwork into the fleet root
   is gone, and the backup no longer lists the per-frame copies.
-- `fleet.db` goes to **schema 5** during the deploy (the `legacy-admin`
-  session value is removed from `sessions`). **The previous release cannot
-  open a schema 5 file** (it stops with "newer than supported"), so after
-  the schema step the previous release can no longer be put back on this
-  state. The way back is the nightly backup (see "Schema v5 and rollback"
-  and "Restore"). The deploy itself stays manual and is run by the owner;
-  nothing below deploys anything.
+- `fleet.db` goes to the current schema (8) during the deploy; its step 5
+  removes the `legacy-admin` session value from `sessions`. **The previous
+  release cannot open the migrated file** (it stops with "newer than
+  supported"), so after the schema step the previous release can no longer
+  be put back on this state. The way back is the nightly backup (see the
+  "Schema vN and rollback" sections and "Restore"). The deploy itself stays
+  manual and is run by the owner; nothing below deploys anything.
 - The legacy files are not deleted by the release. A separate owner-run
   command, `server.retire_legacy_state`, moves them aside. Nothing is ever
   deleted by it.
 
 Run the steps in order, on the VPS, as the service user. Commands that start
 with `python3 -m server.` must run from the release directory, as in the
-examples.
+examples. The expected outputs below are those of a state still at schema 4;
+on a state already past schema 5, only the quarantine of step 4 applies, and
+the report there reads `current=8 target=8`.
 
 1. **Before the deploy, read only.** From the current (old) release:
 
@@ -471,7 +473,7 @@ examples.
 Two policies explain the exit codes and refusals above: `fleet.db` migrates
 immediately and refuses a newer file, `history.db` migrates idempotently and
 keeps a newer file (see "Fleet database"). The previous release, started on
-a schema 5 `fleet.db`, shows a fleet fault in Health and cannot read
+a `fleet.db` newer than it supports, shows a fleet fault in Health and cannot read
 identity from it; it falls back to the legacy files only while they are
 still in place, and not at all once quarantined. Do not rely on `activate.sh`'s automatic swap-back after the schema
 step has run, since it restores the code and not the data.
@@ -603,12 +605,14 @@ It shows one step at a time, numbered, with Continue between the first two:
 3. **Check and prepare.** The page asks the server about that address and
    shows the chip, the type and the address. Press "Prepare this frame" once;
    no address is typed back for a new frame. The page writes the three boot
-   files, the app image, a fresh enrolment secret and the device address, and
+   files, the app image, a fresh enrolment secret, a fresh single-use claim
+   token, the device address and, when it is configured, the companion's
+   public address, and
    erases the main configuration region of the board (the `nvs` partition,
    where an earlier firmware keeps its settings, a network included). It then
    reads everything back and compares it, and only when every region reads
    back correctly does it register the frame, sending the server the SHA-256 of
-   the secret and not the secret. Keep the tab in front and the cable plugged
+   the secret and of the claim token, never either value. Keep the tab in front and the cable plugged
    in until it says "Frame ready".
 
 Nothing else is written: no network name, no password and no static address.
@@ -668,11 +672,23 @@ label page says it cannot be made yet.
 **First contact.** A frame prepared by this page carries no network. The
 first-contact line therefore reads "Not yet", and the page checks the server
 every few seconds for a while to show "Enrolled" (the frame has introduced
-itself) and "Seen" once it has polled. Until its owner sets a network from a
-phone, which needs a later firmware release, the frame stops at the
-configuration step and shows an error screen, and does not reach the server.
-That is expected. Once it can reach the server it shows a pairing code, and
-its owner pairs it from the Add a frame page.
+itself) and "Seen" once it has polled.
+
+**Handing the frame over (gift frames).** The person who receives the frame
+needs an invited account (see "Inviting and managing people") and a phone.
+At first power-on the frame opens its own Wi-Fi access point and setup pages:
+they choose their network and type its password on the frame's page, which
+tries the network before it keeps it. The page's Continue link carries the
+claim token to the companion's `/welcome` page (it needs the companion's
+public address, written at preparation). There they type their e-mail
+address, receive a code by e-mail if they have never signed in (see "E-mail
+codes on the getting-started pages"), choose a password and sign in; that
+sign-in claims the frame for them and opens the getting-started wizard
+(their name, the frame's name, its place, style and colour). A frame that
+reaches the server before it is claimed shows a QR code to `/c/<code>`
+instead of a pairing code, which leads to the same claim. The claim token
+works once: after the claim, or after a Factory reset, it opens nothing.
+`ARCHITECTURE.md`, "Getting-started wizard and gift frames", has the design.
 
 ### Resetting a frame
 
@@ -801,8 +817,8 @@ runs them) into
   server.fleet_migrate` as `skypane`, in that order, only after the steps
   above and **before the swap**. Any non-zero exit aborts the deploy with
   the previous release still current. The migration is idempotent. See
-  "Fleet database" below. It brings `fleet.db` to schema 5, which the
-  previous release cannot open (see "Schema v5 and rollback"), so nothing
+  "Fleet database" below. It brings `fleet.db` to schema 8, which the
+  previous release cannot open (see "Schema v8 and rollback"), so nothing
   that can fail is placed after it except the move of the staged files
   into place, `daemon-reload`, `enable`, the swap and the restarts.
 - Moves the staged units and gate into place (**the units are installed on
@@ -839,7 +855,7 @@ runs them) into
   read-only `python3 -m server.sqlite_migrations report` as `skypane` and,
   when the `fleet.db` line reads `newer`, prints that `fleet.db` is newer
   than that release and that it refuses every frame until `fleet.db` is
-  restored from the nightly backup (see "Schema v5 and rollback"); when
+  restored from the nightly backup (see "Schema v8 and rollback"); when
   the report cannot run it says the check could not be made.
 - Prunes old releases, keeping the 5 most recent (`current` and the
   previous release are never pruned, even if that leaves more than 5).
@@ -850,8 +866,8 @@ runs them) into
   `/etc/caddy/sites/` present — refusing to touch anything if not.
 
 **Manual rollback:** normally you don't need one — a failing deploy rolls
-itself back automatically. Both rollbacks swap the code only. Once the
-schema 5 step has run, the previous release cannot open `fleet.db` and
+itself back automatically. Both rollbacks swap the code only. Once a
+schema step has run, the previous release cannot open `fleet.db` and
 the way back is a nightly archive taken before that deploy (see "Retiring
 the legacy files (owner runbook)"). To deliberately revert to an already-deployed,
 already-probed-good release (for example, a behavioural regression only
@@ -1387,12 +1403,13 @@ inside a device directory (a leftover per-frame airline registry file or
 `server.retire_legacy_state` moves it into `retired-legacy/`. Restoring an archive into an
 empty directory recreates every `devices/<id>/`.
 
-**Rollback caveat (schema 5).** The previous release cannot use the current
-state: it refuses `fleet.db` at schema 5, and it expects the legacy identity
-files and the per-frame airline copies that this release no longer keeps in
-step. It also ignores `devices/` and the `timezone` key. Putting it back
-therefore means restoring a nightly archive taken before the schema 5 deploy
-(see "Retiring the legacy files (owner runbook)" and "Restore"); whatever
+**Rollback caveat (schema).** The previous release cannot use the current
+state: a release built for an older schema refuses `fleet.db` at schema 8,
+and a release from before schema 5 also expects the legacy identity files
+and the per-frame airline copies that this release no longer keeps in step,
+and ignores `devices/` and the `timezone` key. Putting it back therefore
+means restoring a nightly archive taken before the deploy that raised the
+schema (see "Retiring the legacy files (owner runbook)" and "Restore"); whatever
 was written afterwards is lost.
 
 **The off-box copy is pulled, not pushed.** A dedicated `skypane-backup`
@@ -1702,6 +1719,17 @@ the companion access log. `caddy validate` runs in `activate.sh`; also
 check that a real `/callback` line in `journalctl -u caddy` shows no
 query values.
 
+### Schema v2 and rollback
+
+(Historical, see "Schema v5 and rollback".)
+
+`fleet_migrate` upgrades `fleet.db` from schema 1 to 2 before the symlink
+swap, as the `skypane` user, after the backup. The previous release's byos
+refuses a v2 file as too new and serves from the legacy files, so a
+rollback keeps the frame working, but Health shows a fleet fault until the
+new release is live again. Backups now contain the `sessions` table
+(hashes only); restoring one brings back unexpired sessions.
+
 ### Schema v3 and rollback
 
 (Historical: this describes the release that introduced schema 3. Schema 5
@@ -1717,6 +1745,24 @@ claimed after the upgrade have no legacy token, so after a rollback they
 fail with 401 and then 403 and back off for up to 6 hours. Frames that
 existed before the upgrade keep working from the legacy files. Restoring a
 backup taken at schema 3 needs this release or later.
+
+### Schema v4 and rollback
+
+The device co-management release adds schema 4: one table
+(`device_co_managers`), one index and two triggers that keep a frame owner
+from also being a co-manager of the same frame. No existing table or row
+changes, so no frame's registry entry, files or image are touched.
+The `activate.sh` dry-run prints `upgrade fleet.db schema 3 -> 4`; the
+migration runs after the backup and before the symlink swap, and is
+expand-only. The previous release at the time (schema 3) refused a schema 4 `fleet.db`
+as too new (`FleetDbTooNew`) and fell back to the legacy files, exactly as
+it did for schemas 2 and 3 (historical: the legacy files are retired, and
+schema 5 ends this rollback path); Health shows a fleet fault until the new
+release is live again. While rolled back, co-managers cannot reach the
+companion fleet store, and the frame itself keeps polling from the legacy
+files. Rolling forward again needs no manual step, because the table and its
+rows survive. Restoring a backup taken at schema 4 needs this release or
+later.
 
 ### Schema v5 and rollback
 
@@ -1745,6 +1791,40 @@ but locked out of `fleet.db`. The deploy log then says so on stderr
 (`fleet.db is newer than releases/<sha>`), and the same condition shows in
 Health as a fleet fault. Restore as described above.
 
+### Schema v6 and rollback
+
+The getting-started release migrates `fleet.db` to schema 6: three nullable
+columns, `pending_devices.claim_sha256` (the SHA-256 of a console-prepared
+frame's claim token, see "Preparing a frame from the console") and
+`users.first_name` and `users.last_name` (filled in by the person or the
+wizard). No existing row is touched. The `activate.sh` dry-run prints
+`upgrade fleet.db schema 5 -> 6`, and `python3 -m server.sqlite_migrations
+report` on a schema 5 file lists `step=6:claim-token-and-names`.
+
+Like every step since 5, this is **not rollback-safe**: the previous release
+(schema 5 code) refuses a schema 6 file as newer than supported
+(`FleetDbTooNew`). The way back is the backup the deploy takes just before
+the migration: restore that archive (a schema 5 file) with the previous
+release, accepting the loss of what was written since, frames claimed
+through the wizard included.
+
+### Schema v7 and rollback
+
+The account deletion release migrates `fleet.db` to schema 7: the
+`audit_log_no_update` trigger is replaced. The audit log stays append-only,
+except that deleting a person's account may replace their address in the
+rows that name them with the redaction label (`deleted user #<id>`) and clear
+the source address; no other column may change and no row may be deleted.
+No row is touched by the step itself. The `activate.sh` dry-run prints
+`upgrade fleet.db schema 6 -> 7`, and `python3 -m server.sqlite_migrations
+report` on a schema 6 file lists `step=7:audit-redaction-of-deleted-users`.
+
+This step is **not rollback-safe** either: the previous release (schema 6
+code) refuses a schema 7 file as newer than supported (`FleetDbTooNew`).
+The way back is the backup the deploy takes just before the migration:
+restore that archive (a schema 6 file) with the previous release, accepting
+the loss of what was written since.
+
 ### Schema v8 and rollback
 
 The tester feedback release migrates `fleet.db` to schema 8: two new tables
@@ -1760,35 +1840,6 @@ code) refuses a schema 8 file as newer than supported (`FleetDbTooNew`), so
 this state. The way back is the backup the deploy takes just before the
 migration: restore that archive (a schema 7 file) with the previous release,
 accepting the loss of any feedback sent since.
-
-### Schema v4 and rollback
-
-The device co-management release adds schema 4: one table
-(`device_co_managers`), one index and two triggers that keep a frame owner
-from also being a co-manager of the same frame. No existing table or row
-changes, so no frame's registry entry, files or image are touched.
-The `activate.sh` dry-run prints `upgrade fleet.db schema 3 -> 4`; the
-migration runs after the backup and before the symlink swap, and is
-expand-only. The previous release at the time (schema 3) refused a schema 4 `fleet.db`
-as too new (`FleetDbTooNew`) and fell back to the legacy files, exactly as
-it did for schemas 2 and 3 (historical: the legacy files are retired, and
-schema 5 ends this rollback path); Health shows a fleet fault until the new
-release is live again. While rolled back, co-managers cannot reach the
-companion fleet store, and the frame itself keeps polling from the legacy
-files. Rolling forward again needs no manual step, because the table and its
-rows survive. Restoring a backup taken at schema 4 needs this release or
-later.
-
-### Schema v2 and rollback
-
-(Historical, see "Schema v5 and rollback".)
-
-`fleet_migrate` upgrades `fleet.db` from schema 1 to 2 before the symlink
-swap, as the `skypane` user, after the backup. The previous release's byos
-refuses a v2 file as too new and serves from the legacy files, so a
-rollback keeps the frame working, but Health shows a fleet fault until the
-new release is live again. Backups now contain the `sessions` table
-(hashes only); restoring one brings back unexpired sessions.
 
 ## AI-suggested airline names
 
@@ -2113,8 +2164,8 @@ calibration screen before rolling back.
 See "Ship the code" above: `activate.sh` already rolls a *failing* deploy
 back to the previous release automatically, and prints the manual command
 for deliberately reverting to an older, already-working release (a
-release from before `fleet.db` schema 5 cannot run on today's state; see
-"Schema v5 and rollback"; what a server rollback does to the release policy is
+release built for an older `fleet.db` schema than 8 cannot run on today's
+state; see the "Schema vN and rollback" sections; what a server rollback does to the release policy is
 under "Recommended release, pause and breaker"). Code and
 configuration are reproducible from this repository at any commit — but
 `/opt/skypane/state` (flight history, device tokens, settings, uploaded

@@ -944,6 +944,42 @@ secret stays under the administrator-only Fleet routes
 (`companion/console/pairing.py`), and the browser-driven Prepare a frame flow
 below registers a new pending frame the same way.
 
+**Getting-started wizard and gift frames.** A frame prepared from the
+console (below) can be handed to a tester who has never used SkyPane: the
+frame and its first sign-in bring them from the box to their own picture.
+- *Claim token.* The Prepare a frame page makes a single-use claim token in
+  the browser and writes it into the frame's `secret` partition with the
+  enrolment secret; the server keeps only its SHA-256, in
+  `pending_devices.claim_sha256` (`fleet.db` step 6). The token is never
+  stored, logged or shown by the server.
+- *On the frame.* Until it has a network, the frame serves its own setup
+  pages on its access point (`firmware/main/wifi_setup.c`,
+  `firmware/main/wizard_portal.c`): a welcome page, the Wi-Fi choice and its
+  password, then a trial join. Once joined, the Continue link opens
+  `/welcome?t=<token>` on the companion; that link is the only place the
+  token appears. A pending frame prepared this way that reaches the device
+  server shows "scan this new code" instead of the pairing screen: a QR code
+  to `/c/<code>`, where the code is its ordinary pairing code
+  (`stub-server/byos_wizard.py`).
+- *Claim.* `companion/welcome.py` checks the token (or the code) against
+  pending frames only, with the same refusal for every failure and the same
+  throttling as pairing codes, and keeps a valid token in a short-lived
+  cookie. The person types their e-mail address (`companion/welcome_email.py`):
+  an invited account that has never signed in gets a one-time code by
+  e-mail and then chooses its password (see `deploy/README.md`, "E-mail
+  codes on the getting-started pages"); an account that has signed in
+  before goes to the normal sign-in. The first invited account that signs
+  in this way becomes the owner (`claim_by_token` and `claim_resume_code` in
+  `server/fleet_ops.py`, the same transaction as a pairing claim), and the
+  hash is cleared with the pending row.
+- *Wizard.* The claim opens the wizard (`wizard.json` in the frame's
+  directory, `server/wizard_state.py`). Its signed-in pages under `/start`
+  (`companion/wizard/`) ask for the person's name, the frame's name, its
+  place, its style and its colour; only the owner sees them, and only until
+  the wizard ends. Meanwhile the frame shows "continue on your phone" with the step it
+  is at, then its own picture once the choices are done, and it checks in
+  every 15 s (see "Fast check-ins" below).
+
 **OTA.** `server/firmware/registry.py` is the one definition of what has
 been published, what is scheduled for each hardware type, which release the
 administrator recommends and what the last attempts reported (`registry.json`
@@ -1345,9 +1381,10 @@ CI run exists for the commit. Then:
    units, but repeats every other step (dependency check, byte-compile,
    smoke test, firmware import, Caddy validation, backup, migration dry run
    and the idempotent migration) before it restarts and probes.
-   The swap-back restores code, not data: `fleet.db` is at schema 5, which
-   the previous release refuses (see "Schema 5 and the previous release"
-   under "Persistent state").
+   The swap-back restores code, not data: once the migration has raised
+   `fleet.db` to the current schema (8), a release built for an older schema
+   refuses it (see "The current schema and the previous release" under
+   "Persistent state").
 
 State (`/opt/skypane/state`) lives on the VPS's local disk and is not part of
 a release; the code of a release is fully reproducible from this repository,
@@ -1372,11 +1409,12 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 | `history.db` (SQLite, WAL, `user_version` 4) | `devices/<id>/` | poll process (runway events, poll cycles, meta; the route request counters of older releases are dropped by schema step 4 and live in `metrics.db`); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file, with the diagnostic columns of a valid `X-Diag`; `device_events` rows for a crash, each failed wake and, from the `X-Ota-Result` header, one `update_ok` or `update_failed` row per version per UTC day; the `diag_dropped` meta counter of refused headers); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up; clears the diagnostic columns and deletes `device_events` rows of every kind, update events included, older than 90 days) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `device_events`, `meta`, `wake_epochs`, `poll_cycles` |
 | `metrics.db` (SQLite, WAL, mode 0600, `user_version` 2) | root | poll process, once per frame cycle after that frame's own history write (`server/metrics_store.py`: hourly counters of route-directory requests, of identification outcomes with source agreement, the last request and last answer per directory, the unresolved-prefix registry, and the poll heartbeat (per hashed frame: newest cycle, newest detection, whether the latest cycle saw every position source fail); additive upserts, so overlapping cycles lose nothing; a fault is logged and skipped, never failing a cycle); the same module's one-time carry-over of each frame's older rows (`server/metrics_backfill.py`, run at the start of a fleet run, a done marker per hashed frame id); no frame id, position or address is stored | Console System view (server-wide blocks) | yes: online copy through the sqlite3 backup API; a restore without it restarts the store empty, and the carry-over refills it from the frames' own databases | tables `route_requests`, `identifications`, `directory_state`, `unresolved_prefixes`, `heartbeat`, `meta`; counter buckets older than 35 days are deleted at most once a day |
 | `history-archive/` | root | `server/history_archive.py`, called by `server/fleet_ops.py` (re-activate) and `stub-server/fleet_cli.py` (`devices remove`) | nobody (kept for recovery) | yes | `<id>-<UTC time>-<reason>-<suffix>.sqlite.gz`, a gzip of a consistent copy of the frame's `history.db`; written before the history is wiped or orphaned (the action is refused when it cannot be written) and kept indefinitely |
-| `fast_checkins.json` | `devices/<id>/` | companion (arms the reactive window on a visit or an action, `server/fast_checkins.py`) | device server (starts or restarts the window at the next check-in and shortens `sleep_s`); companion (`data-fast-until`) | yes | `armed_at` and `from` epoch seconds only; atomic writes, mode 0640; an unreadable file means no window |
-| `wifi_setup_request.json` | `devices/<id>/` | companion (the "Change Wi-Fi" request and its cancel, `server/wifi_setup_request.py`) | device server (removes it when it hands `"wifi_setup": true` to a capable firmware) | yes | when and by whom the request was made; no network detail |
-| `wifi_setup_handed.json` | `devices/<id>/` | device server (when it hands the request over, `server/wifi_setup_request.py`) | companion (shows that it waits for the frame to come back on a network; a new request removes it) | yes | when the request was handed to the frame; no network detail |
-| `wifi_setup_result.json` | `devices/<id>/` | device server (from the frame's X-Diag report, `server/wifi_setup_result.py`) | device server (the band on the next picture, `server/result_band.py`); companion and Console (the Wi-Fi row; an acknowledgement removes it) | yes | how the last setup ended, when, the Wi-Fi reason code and the language; no network name or password |
-| `update_result.json` | `devices/<id>/` | device server (from the frame's X-Ota-Result header, `server/update_result.py`) | device server (a green or red band on one picture within a day, `server/result_band.py`) | yes | whether the last installation ended done or failed, its version and when |
+| `fast_checkins.json` | `devices/<id>/` | companion (arms the reactive window on a visit or an action, `server/fast_checkins.py`) | device server (starts or restarts the window at the next check-in and shortens `sleep_s`); companion (`data-fast-until`) | no: not in the per-frame backup list, so a restore starts without it and the nightly run reports it as drift | `armed_at` and `from` epoch seconds only; atomic writes, mode 0640; an unreadable file means no window |
+| `wifi_setup_request.json` | `devices/<id>/` | companion (the "Change Wi-Fi" request and its cancel, `server/wifi_setup_request.py`) | device server (removes it when it hands `"wifi_setup": true` to a capable firmware) | no: not in the per-frame backup list, so a restore starts without it and the nightly run reports it as drift | when and by whom the request was made; no network detail |
+| `wifi_setup_handed.json` | `devices/<id>/` | device server (when it hands the request over, `server/wifi_setup_request.py`) | companion (shows that it waits for the frame to come back on a network; a new request removes it) | no: not in the per-frame backup list, so a restore starts without it and the nightly run reports it as drift | when the request was handed to the frame; no network detail |
+| `wifi_setup_result.json` | `devices/<id>/` | device server (from the frame's X-Diag report, `server/wifi_setup_result.py`) | device server (the band on the next picture, `server/result_band.py`); companion and Console (the Wi-Fi row; an acknowledgement removes it) | no: not in the per-frame backup list, so a restore starts without it and the nightly run reports it as drift | how the last setup ended, when, the Wi-Fi reason code and the language; no network name or password |
+| `update_result.json` | `devices/<id>/` | device server (from the frame's X-Ota-Result header, `server/update_result.py`) | device server (a green or red band on one picture within a day, `server/result_band.py`) | no: not in the per-frame backup list, so a restore starts without it and the nightly run reports it as drift | whether the last installation ended done or failed, its version and when |
+| `wizard.json` | `devices/<id>/` | `server/fleet_ops.py` (opens the wizard when a frame is claimed from its welcome link or resume code); companion (the wizard's saved steps, the last page opened, the end, `companion/wizard/`); device server (the first picture served, `stub-server/byos_wizard.py`) | companion (whether the owner sees the wizard and where it resumes); device server (the "continue on your phone" screen and its step bar) | no: not in the per-frame backup list, so a restore starts without it and the nightly run reports it as drift | `started_at`, `finished_at`, the steps chosen, the last step opened, when the choices were done and the first picture served, when fast check-ins started (`server/wizard_state.py`); mode 0600; a frame claimed any other way never has the file |
 | `device_config.json`, `poll_state.json`, `battery_state.json` | `devices/<id>/` | companion (config, including the two update keys from the owner's Frame settings actions); poll process (poll state); device server (latest battery reading) | all three processes | yes, per frame | atomic writes (`server/atomic_io.py`); the config has its own lock; the battery file's name, path and readers live in `server/state_store.py`; `update_mode` (stored only as `ask`) and `update_accepted_version` are omitted while at their default, read fail-open by `server/update_settings.py` (an unrecognised mode reads as ask first), and dropped, fail-safe, when a previous release rewrites the file; `redraw_interval_s` (one of the offered periods from `server/redraw_policy.py`) is likewise omitted while off, and while a period is active `poll_state.json` also carries the last redraw time and a signature of the render inputs |
 | Fleet registries: `manual_resolutions.json`, `airline_name_overrides.json`, `airline_default_types.json`, `airline_suggestions.json`, `airline_default_types_set.json`, `airline_default_types_cleared.json`, `colour_rules.json`, `calendar_rules.json` with `calendar_url.secret` | fleet root (colour and calendar rules also per frame) | companion; poll process (`calendar_rules.json`, rewritten each cycle through `refresh_calendar_registry`) | poll process, companion | yes | read from the fleet root for every frame; the per-frame copies of the first three are no longer read or backed up, and `server/retire_legacy_state.py` moves any that remain into `retired-legacy/` |
 | Migration markers: `airline_default_types_migration.json`, `airline_default_types_set_migration.json`; older markers `airline_registry_migration.json`, `illustration_migration.json` | root | `server/plane/fleet_default_types.py` and `fleet_set_defaults.py` (run by `server/fleet_migrate.py`); nothing writes the two older markers any more | the same two modules; `server/retire_legacy_state.py` reads the two older markers | yes | idempotency markers: restore them together with the data they guard; the two older ones only matter while a per-frame copy still exists |
@@ -1420,8 +1458,9 @@ is deliberate and is the policy, not separate code.
   nullable diagnostic columns to `device_health` and creates `device_events`
   with a unique index that keeps one row per distinct event per UTC day; it
   only adds, so the previous release still runs on a migrated file (its
-  insert leaves the new columns empty). The next `history.db` step will be
-  step 4. A new file is created with incremental
+  insert leaves the new columns empty). Step 4 drops the route request
+  counters of older releases, which live in `metrics.db` now. A new file is
+  created with incremental
   auto-vacuum, so deleted raw rows can be handed back to the disk; an older
   file is converted once by the nightly job.
 
@@ -1431,8 +1470,15 @@ version number, no file mode and no access rule. The schema steps since then
 are ordinary steps of this mechanism: step 5 of `fleet.db`
 (`sessions-user-principal-only`, `server/fleet_db_migrations.py`) rebuilds `sessions`
 so that `principal` can only be `'user'` and `user_id` is `NOT NULL`, and
-deletes any `legacy-admin` rows (all expired; the count is printed).
-`history.db` is at `user_version` 3.
+deletes any `legacy-admin` rows (all expired; the count is printed). Step 6
+(`claim-token-and-names`) adds the nullable `pending_devices.claim_sha256`
+column of the getting-started claim and the `users.first_name` and
+`users.last_name` columns; step 7 (`audit-redaction-of-deleted-users`)
+replaces the `audit_log` update trigger so that deleting an account may
+replace the person's address with the redaction label and nothing else;
+step 8 (`feedback-and-prompts`) creates the `feedback` and
+`feedback_prompts` tables. `fleet.db` is at `user_version` 8 and
+`history.db` at `user_version` 4.
 
 The module also has a read-only command, `python3 -m server.sqlite_migrations
 report --state-dir <state-root>`. It prints one line per database
@@ -1452,10 +1498,12 @@ The owner approved the retirement of the rollback-era copies on 2026-11-28
 items G1, G2, G3, G5 and G6; G4 `wake_epochs` was decided KEEP). Code
 for each approved item is on main; no production data is changed by a
 release itself, and deploys stay manual. The one consequence that matters:
-**the previous release cannot run on the current state.** It refuses a
-`fleet.db` at schema 5 as newer than it supports, and it still reads files
-the current release no longer keeps in step. Recovery is the nightly backup
-(see `deploy/README.md`, "Schema v5 and rollback").
+**the previous release cannot run on the current state.** A release built
+for an older schema refuses the current `fleet.db` (schema 8) as newer than
+it supports, and a release from before schema 5 still reads files the
+current release no longer keeps in step. Recovery is the nightly backup
+(see `deploy/README.md`, "Schema v5 and rollback" and the schema sections
+after it).
 
 1. **Legacy identity mirror: retired.** The enrolment-secret hash and the
    device token live in `fleet.db` only (`devices`, `pending_devices`). The
@@ -1525,16 +1573,17 @@ legacy files register, and, for per-frame copies, unless the matching
 older marker file exists in the state root. Running it again with nothing
 left prints `nothing to do`. The directory is in the nightly backup.
 
-### Schema 5 and the previous release
+### The current schema and the previous release
 
-`fleet.db` at `user_version` 5 cannot be opened by the previous release
-(schema 4 code): it refuses the file with `FleetDbTooNew` ("newer than
-supported") and never writes it. The previous release also expects the
+`fleet.db` at the current `user_version` (8) cannot be opened by a release
+built for an older schema: it refuses the file with `FleetDbTooNew` ("newer
+than supported") and never writes it. Every step since 5 has this effect on
+the release before it, and a release from before schema 5 also expects the
 legacy files and per-frame copies the current release no longer maintains.
-So once the schema step has run, putting the previous release back is not a
-supported rollback: the way back is to restore the nightly backup taken
-before the deploy (a schema 4 file) together with the previous release, and
-lose what was written since. `deploy/activate.sh` takes that backup and runs
+So once a schema step has run, putting the previous release back is not a
+supported rollback: the way back is to restore the backup taken before the
+deploy (a file at the previous schema) together with the previous release,
+and lose what was written since. `deploy/activate.sh` takes that backup and runs
 the migration before the swap, after the Caddy validation and the staging of
 the units, so that only the move of the staged files, `daemon-reload`,
 `enable`, the swap and the restarts can still fail behind it; its automatic
@@ -1564,9 +1613,14 @@ Its lists are an allow-list: an entry that is neither included nor in
   the Caddy configuration and certificates are not under the state root and
   are never archived; regenerable or short-lived state (last row of the
   table above) is skipped because the next poll rebuilds it or it expires.
-- **One noted gap.** `check_interval_experiment.json` is not
+- **Noted gaps.** `check_interval_experiment.json` is not
   archived; it expires within 72 hours and is re-created with
-  `python3 -m server.check_interval set`.
+  `python3 -m server.check_interval set`. The per-frame files
+  `fast_checkins.json`, `wizard.json`, `wifi_setup_request.json`,
+  `wifi_setup_handed.json`, `wifi_setup_result.json` and
+  `update_result.json` are neither in `DEVICE_INCLUDE_FILES` nor in
+  `KNOWN_EXCLUDED`: a restore starts without them, and every nightly run
+  reports each one as drift.
 
 ### Connections and locking
 
@@ -1609,7 +1663,7 @@ These are choices, not omissions:
 - **One view.** The firmware and the server have no notion of "which view":
   the RER (Orly-Ville) view and the physical button that would switch views
   were dropped from the project on 2026-10-28
-  (`.planning/workstreams/v1-2/REQUIREMENTS.md`, "Out of Scope"). Nothing in
+  (`.planning/PROJECT.md`, "Out of Scope"). Nothing in
   the firmware or server branches on a view.
 - **No render-age stamp on the panel.** The device shows whatever the server
   last rendered, with no indication of how old that render is. This is an

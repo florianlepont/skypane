@@ -12,23 +12,28 @@ on, Paris-Orly's runway 3 — right now.**
 </p>
 
 SkyPane is a personal hobby project. A small cloud server watches free,
-public ADS-B data for the aircraft using Orly's runway 3, works out who it
-is and where it's going, and renders a 1200×1600 image for a 13.3" E Ink
-Spectra 6 panel. A battery-powered ESP32-S3 behind the glass wakes up,
-downloads the new image if it changed, redraws, and goes back to deep
-sleep.
+public ADS-B data for the aircraft using a runway near each frame (Orly's
+runway 3 first), works out who it is and where it's going, and renders an
+image for the frame's E Ink Spectra 6 panel: 1200×1600 on the 13.3" frame,
+800×480 on the 7.3" frame. A battery-powered ESP32-S3 behind the glass
+wakes up, downloads the new image if it changed, redraws, and goes back to
+deep sleep.
 
 ## Status
 
-Working and running on real hardware, one frame on one wall. It's not a
+Working and running on real hardware: the owner's frames and a small
+fleet of frames lent or given to invited testers, all served by one server.
+Each frame has an owner, a place in France and its own detection settings;
+an administrator Console prepares new frames over USB, publishes firmware
+releases and reads the testers' feedback, and a getting-started wizard
+takes a tester from the box to their own picture. It's not a commercial
 product and not packaged for anyone else to deploy — but the code, the
 hardware notes and the design decisions are all here if you want to build
 something similar.
 
-What v1 does **not** do yet: the RER (Orly-Ville) next-departures view, a
-"leave by" cue, and the physical button that would switch between views.
-These were the original idea and are planned for v2 (see
-`.planning/REQUIREMENTS.md`).
+The frame has one view, the aircraft. The RER (Orly-Ville) next-departures
+view and the physical button that would have switched views were dropped
+from the project on 2026-10-28 (`.planning/PROJECT.md`, "Out of Scope").
 
 ## How it works
 
@@ -38,7 +43,7 @@ These were the original idea and are planned for v2 (see
                      ├──▶ │ poll loop (every 30 s)               │
  route lookup ───────┘    │   detect → enrich → render panel     │
  (adsbdb.com)             │ device server  (HTTPS, via Caddy)    │ ◀── frame wakes,
-                          │ companion web app (password-gated)   │     polls, sleeps
+                          │ companion web app (Auth0 sign-in)    │     polls, sleeps
                           └──────────────────────────────────────┘
 ```
 
@@ -60,7 +65,7 @@ These were the original idea and are planned for v2 (see
 |---|---|
 | `server/` | The render pipeline: ADS-B detection, route enrichment, panel rendering and the poll loop. See `server/README.md`. |
 | `firmware/` | ESP32-S3 firmware (ESP-IDF, C). Derived from [FlightPortrait](https://github.com/flightportrait/frame) — see `firmware/VENDOR.md`. |
-| `companion/` | A small password-protected web app (stdlib only, English or French UI) to see what the frame is showing, change its look, and check its health. |
+| `companion/` | The web app (stdlib only, Auth0 sign-in for invited people, English or French UI): owners and co-managers see what each frame is showing, change its look and place, check its health and send feedback; the getting-started wizard claims a new frame; the administrator Console prepares frames, manages people and firmware releases, and reads feedback. People can delete their own account. |
 | `deploy/` | Provisioning scripts, systemd units and the runbook for the always-on VPS. See `deploy/README.md`. |
 | `stub-server/` | The device-protocol server (`byos_server.py`): `deploy/skypane-byos.service` runs it in production, and it also runs locally for firmware bring-up. |
 | `scripts/` | Project tooling and the CI gates: the comment-history, SPDX-header and function-size checks, the test-shard planner, the attribution check, the exposure scan, firmware release helpers and the multi-site replay tools. |
@@ -75,11 +80,18 @@ The root `conftest.py` is collected before any test file and wires `test-support
 
 ## Hardware
 
-A Seeed **XIAO ePaper DIY Kit EE02** (XIAO ESP32-S3 Plus + 13.3" E Ink
-Spectra 6 panel, 1200×1600, six colours) and a 3.7 V LiPo pack — about
-€210 including VAT and shipping. `hardware/BOM.md` has the full list,
-including a warning about battery connector polarity (reversed polarity
-destroys the board).
+Two hardware types are supported, both Seeed kits built on the XIAO
+ESP32-S3 Plus with an E Ink Spectra 6 panel (six colours) and a 3.7 V LiPo
+pack:
+
+- the **XIAO ePaper DIY Kit EE02** with the 13.3" panel (1200×1600), the
+  owner's wall frame, about €210 including VAT and shipping;
+- the **XIAO ePaper DIY Kit EE04** with the 7.3" panel (800×480), the
+  testers' frame, in a printed tray behind an IKEA frame, about €73 per
+  frame.
+
+`hardware/BOM.md` has the full lists, including a warning about battery
+connector polarity (reversed polarity destroys the board).
 
 One bring-up gotcha worth knowing before you flash anything: after each
 wake cycle the board disappears from the USB device list within seconds.
@@ -155,44 +167,52 @@ own — every build is identical for every device:
 firmware/build.sh
 ```
 
-Flashing is a separate, host-native step (`firmware/flash.sh`) because
-Docker's USB passthrough is unreliable on macOS. After flashing, provision
-the device with its Wi-Fi SSID/password and the server's API base —
-written directly into its own `secret` NVS partition over USB, never
-compiled in:
+A new frame is normally prepared from the administrator Console, in the
+browser, over USB (`deploy/README.md`, "Preparing a frame from the
+console"): it writes the firmware, an enrolment secret and the server's
+address, and no network. The frame's owner then sets the Wi-Fi network on
+the frame's own setup page: at first power-on, or later on request from the
+companion, the frame opens its own access point, and the network name and
+password typed there are kept in the frame's main NVS namespace.
+
+For bench work, flashing is a separate, host-native step
+(`firmware/flash.sh`) because Docker's USB passthrough is unreliable on
+macOS, and `firmware/provision.sh` writes a Wi-Fi network and the server's
+API base into the frame's `secret` NVS partition over USB, never compiled
+in:
 
 ```bash
 firmware/provision.sh <serial-port> --wifi-ssid <ssid> --api-base <url>
 ```
 
-### Second board
+### The 7.3" frame (EE04)
 
-A second hardware type is supported: the Seeed XIAO ePaper EE04 (XIAO
-ESP32-S3 Plus with a 7.3" E Ink Spectra 6 panel, 800x480). It uses a
-different panel driver and layout but the same server, protocol, signing
-key and companion. Build it with the board selector, which writes to its
-own directory:
+The EE04 frame (XIAO ESP32-S3 Plus with a 7.3" E Ink Spectra 6 panel,
+800x480) is the testers' frame. It uses a different panel driver and
+layout but the same server, protocol, signing key and companion. Build it
+with the board selector, which writes to its own directory:
 
 ```bash
 SKYPANE_BOARD=second firmware/build.sh
 ```
 
-`SKYPANE_BOARD` defaults to `ee02`, the first hardware type. CI builds the second
-board in a separate job and checks the result against the board. In
-production the type is closed by default: the server only offers it when
-the owner sets `SKYPANE_ENABLE_SECOND_HARDWARE=1` in the production env
-file, and only the owner does that (`deploy/README.md`, "Lifting the
-second-hardware switch"). The values of this board are partly provisional
-until the owner's bench measurements land. The build, provisioning,
-flashing and enrolment procedure is in
-`hardware/SECOND-HARDWARE-SUPPORT.md`.
+`SKYPANE_BOARD` defaults to `ee02`. CI builds the EE04 image in a separate
+job and checks the result against the board. The server offers the type
+only while `SKYPANE_ENABLE_SECOND_HARDWARE=1` is set in the production env
+file, which only the owner sets (`deploy/README.md`, "Lifting the
+second-hardware switch"). Its battery capacity is the owner-stated nominal
+value of the pack, not a measurement (`hardware/BOM.md`, "Battery pack per
+hardware type"). The bench build, provisioning, flashing and enrolment
+procedure is in `hardware/SECOND-HARDWARE-SUPPORT.md`.
 
 ## Deployment
 
 In production, the poll loop, the device server and the companion app run
-as separate systemd services on a small VPS, behind Caddy for TLS. CI
-deploys on every push to `main`, after a manual approval. The runbook is
-in `deploy/README.md`.
+as separate systemd services on a small VPS, behind Caddy for TLS. A push
+to `main` runs CI but deploys nothing: the owner starts each deploy by hand
+(the `workflow_dispatch` workflow `.github/workflows/deploy.yml`), and it
+deploys only the tip of `main` after a green CI run. The runbook is in
+`deploy/README.md`.
 
 ## Data sources
 
