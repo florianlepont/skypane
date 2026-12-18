@@ -23,6 +23,7 @@ import pytest
 
 import companion_app_server
 from companion import app, auth
+from companion.pages import airlines_page
 from server import device_config
 
 EVIL_ORIGIN = "https://evil.example"
@@ -102,7 +103,7 @@ _EXACT_POST_ROUTES = (
     app.THEME_ROUTE,
     app.LANG_ROUTE,
     app.LOGOUT_ROUTE,
-    app.airlines_page.RESOLVE_ROUTE,
+    airlines_page.RESOLVE_ROUTE,
     app.RULES_ADD_ROUTE,
     app.CALENDAR_DISCONNECT_ROUTE,
     app.CALENDAR_CONNECT_ROUTE,
@@ -115,8 +116,8 @@ _EXACT_POST_ROUTES = (
 # prefix/suffix constants do_POST() itself compares against — never a
 # hardcoded literal path.
 _PREFIX_ROUTE_EXAMPLES = (
-    app.airlines_page.MANUAL_DELETE_ROUTE_PREFIX + "AFR"
-    + app.airlines_page.MANUAL_DELETE_ROUTE_SUFFIX,
+    airlines_page.MANUAL_DELETE_ROUTE_PREFIX + "AFR"
+    + airlines_page.MANUAL_DELETE_ROUTE_SUFFIX,
     app.ILLUSTRATION_IMAGE_ROUTE_PREFIX + "AFR" + ".png",
     app.RULES_DELETE_ROUTE_PREFIX + "airline/AFR" + app.RULES_DELETE_ROUTE_SUFFIX,
 )

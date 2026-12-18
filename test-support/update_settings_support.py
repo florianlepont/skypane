@@ -99,16 +99,6 @@ class Rig:
         if critical:
             firmware_registry.set_critical(self.state_dir, version, True, hardware_type=LEGACY)
 
-    def stored_result(self, kind, version, at="2026-12-01T10:01:00+00:00"):
-        """A last installation result in the type document, as the poll
-        reconcile writes it."""
-        with open(self.registry_path()) as fh:
-            document = json.load(fh)
-        document["policy"]["last_result"][OWNED_MAC] = {
-            "kind": kind, "version": version, "at": at}
-        atomic_io.atomic_write(self.registry_path(), json.dumps(document))
-
-
 def event(seq, token, version):
     return {
         "seq": seq, "at": "2026-12-01T10:%02d:00+00:00" % seq, "kind": "result",

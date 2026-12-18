@@ -1280,15 +1280,6 @@ a:hover {
   inset: -12px;
 }
 
-/* A native <input type="range">: the browser supplies the track, thumb,
- * drag and keyboard model; the global input/select rule already supplies
- * the 44px floor and styling. width: 100% is the one geometry
- * declaration — the range's intrinsic width is ~129px in this engine,
- * far too narrow for its 60..3600 band. */
-.wake-slider {
-  margin-top: var(--space-sm);
-}
-
 .mobile-nav__link {
   display: flex;
   align-items: center;
@@ -1450,28 +1441,6 @@ select.visually-hidden {
 .theme-status:focus-within {
   border-color: transparent;
   box-shadow: var(--shadow-card-hover);
-}
-
-.theme-status__row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.theme-swatch {
-  display: inline-flex;
-  gap: var(--space-xs);
-}
-
-/* The fill is an inline style carrying a raw e-ink palette value — the
- * one colour in this file the stylesheet cannot reason about. The
- * hairline keeps a chip visible if its palette entry is near-white. */
-.theme-swatch__chip {
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  display: inline-block;
 }
 
 /* Each link is a 44px row, so the rows touch instead of adding a gap. */
@@ -2224,8 +2193,6 @@ select.visually-hidden {
 
 .fleet-group .page-section,
 .fleet-group .theme-status,
-.fleet-group .data-card,
-.fleet-group .data-cards,
 .fleet-group .empty-state,
 .fleet-group .health-rows,
 .fleet-group .toast--docked,
@@ -3310,7 +3277,6 @@ table.data-table--flights .cell-inline-sep {
 
 /* A compact empty state that sits directly in a page column rather than inside a
  * card or row keeps the card's inner padding so it does not touch the viewport edge. */
-.status-page > .empty-state--compact,
 .page-content > .empty-state--compact {
   padding: var(--space-md);
 }
@@ -3579,21 +3545,6 @@ details[open] > summary::before {
 .battery-trend-section > p.text-body {
   margin: 0 0 var(--space-sm);
 }
-
-/* The unidentified-airlines strip: an auto-fill grid with a 200px column
- * floor, collapsing to fewer columns automatically with no extra
- * breakpoints. */
-.illustration-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--space-lg);
-}
-@media (max-width: 959.98px) {
-  .illustration-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 
 /* Hairline-at-rest, shadow-on-hover — do not restore a resting shadow. */
 .airline-card {
@@ -3916,15 +3867,6 @@ a.airline-card {
   box-shadow: none;
 }
 
-/* One elevation rule on this page: a hairline at rest and nothing else.
- * The unresolved-prefix card keeps its filter and links, but the
- * hover reveal that suits a browsable card is noise on a status page,
- * and it made neighbouring cards look inconsistent. */
-.status-page .page-section:hover,
-.status-page .page-section:focus-within {
-  border-color: var(--color-border);
-  box-shadow: none;
-}
 @media (min-width: 960px) {
   .dashboard-shell {
     display: grid;
@@ -4590,10 +4532,6 @@ html:not(.map-ready) .place-details__close {
 }
 
 /* 3. Home page --------------------------------------------------------- */
-.home-section {
-  margin-bottom: var(--space-lg);
-}
-
 .stat-tile__gauge {
   display: flex;
   align-items: center;
@@ -5021,15 +4959,6 @@ html:not(.map-ready) .place-details__close {
   transform: translate(-50%, -50%);
 }
 
-/* Without the battery dial (a plain user's Home) the status zone and the
- * switches share the row. */
-
-.quick-actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
 .quick-action--on {
   border-left-color: var(--color-status-ok);
 }
@@ -5229,26 +5158,6 @@ button.switch:active .switch__thumb {
   }
 }
 
-
-.now-showing {
-  margin: 0;
-}
-
-.now-showing__image {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-image-backdrop);
-  max-width: 360px;
-  margin: 0 auto var(--space-sm);
-}
-
-.now-showing__caption {
-  text-align: center;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
 
 input[name="radius_km"] {
   width: 8ch;

@@ -70,12 +70,6 @@ def shown_value_html(text):
     return wrap_html("span", "fleet-tile__shown", escape(text), ' aria-hidden="true" data-shown-value')
 
 
-def brief_html(message):
-    """The short, one-line description of a setting, shown in the middle column of its row in
-    place of the longer sentence (which a phone and a personal page keep)."""
-    return wrap_html("span", "fleet-tile__brief", escape(i18n.t(message)))
-
-
 def row_icon_html(icon_id):
     """A decorative 14px icon before a key-value row's label, or "" when `icon_id` is not a
     sprite symbol. The row's label stays its accessible name."""

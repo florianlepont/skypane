@@ -44,10 +44,7 @@ from companion.static_serving import (  # noqa: E402
     gallery_bytes,  # noqa: F401
 )
 from companion.pages import (  # noqa: E402
-    # airlines_page is unused by this module's own code; kept so
-    # companion/test_post_origin.py's app.airlines_page.* route reads
-    # keep resolving.
-    airlines_page,  # noqa: F401
+    airlines_page,
     config_page,
     detection_page,
     home_feedback,

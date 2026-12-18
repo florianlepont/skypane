@@ -528,29 +528,6 @@ def discard_aside(moved: tuple[str, str] | None) -> None:
         _LOG.warning("could not delete %s after commit: %s", moved[1], exc.__class__.__name__)
 
 
-def _reset_directory(
-    root: str, state_path: str, hardware_type: str, environ: Mapping[str, str] | None
-) -> tuple[str, str] | None:
-    """Move the old directory aside and seed a fresh one; verify the panel."""
-    profile = hardware.get_profile(hardware_type, environ)
-    moved = move_aside(root, state_path)
-    try:
-        directory = device_dirs.provision_device_dir(
-            root, state_path[len(device_dirs.DEVICES_DIRNAME) + 1:],
-            profile.width, profile.height,
-        )
-        panel = os.path.join(directory, device_dirs.PANEL_FILENAME)
-        if (
-            not os.path.isfile(panel)
-            or os.path.getsize(panel) != (profile.width // 2) * profile.height
-        ):
-            raise OpsError("fresh panel image missing or the wrong size")
-    except BaseException:
-        restore_aside(moved)
-        raise
-    return moved
-
-
 @contextlib.contextmanager
 def transaction_keeping_directory(
     conn: sqlite3.Connection, moved: list[tuple[str, str] | None]

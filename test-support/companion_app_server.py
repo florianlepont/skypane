@@ -360,11 +360,6 @@ def _served_css(server, route):
     return body.decode("utf-8")
 
 
-def served_core_stylesheet(server):
-    """GET the core stylesheet (the one every page links) and return its text."""
-    return _served_css(server, _STYLE_ROUTE)
-
-
 def served_stylesheet(server):
     """The app's whole served stylesheet: the core sheet followed by every
     area sheet, each fetched from its route (200, text/css). Rule-level

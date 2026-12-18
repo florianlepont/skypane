@@ -169,30 +169,9 @@ def test_description_column_is_the_only_muted_column(tmp_path, css_text):
                 "a second muted value/token is the thing this stylesheet's own comments forbid")
 
 
-def test_data_cards_toggle_contract_and_untouched_rules(css_text):
-    """The .data-cards mobile toggle contract exists at both breakpoints, .data-card__label
-    mirrors .data-table th's label tier by value, .data-table-wrap's scroll-edge shadow stays
-    intact, and the three literal selectors this harness indexes by elsewhere are all still
-    present"""
-    base_decls = declarations_for(css_text, ".data-cards ~ .data-table-wrap")
-    assert base_decls.get("display") == "none", (
-        "expected the base .data-cards ~ .data-table-wrap rule to hide the desktop table")
-
-    media = ("@media (min-width: 960px)",)
-    hide_cards_decls = declarations_for(css_text, ".data-cards", at_rules=media)
-    assert hide_cards_decls.get("display") == "none", (
-        "expected the >=960px .data-cards rule to hide the mobile card list")
-    show_table_decls = declarations_for(css_text, ".data-cards ~ .data-table-wrap", at_rules=media)
-    assert show_table_decls.get("display") == "block", (
-        "expected the >=960px .data-cards ~ .data-table-wrap rule to reveal the desktop table")
-
-    label_decls = declarations_for(css_text, ".data-card__label")
-    th_decls = declarations_for(css_text, ".data-table th")
-    for prop in ("font-size", "color"):
-        assert label_decls.get(prop) == th_decls.get(prop), (
-            "expected .data-card__label's %r declaration to be string-equal to .data-table "
-            "th's, got %r vs %r" % (prop, label_decls.get(prop), th_decls.get(prop)))
-
+def test_data_table_scroll_edge_and_pinned_selectors_stay_intact(css_text):
+    """.data-table-wrap's scroll-edge shadow stays intact, and the three literal selectors
+    this harness indexes by elsewhere are all still present"""
     wrap_decls = declarations_for(css_text, ".data-table-wrap")
     assert "background-attachment" in wrap_decls, (
         "expected .data-table-wrap's scroll-edge shadow to remain intact")

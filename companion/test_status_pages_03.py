@@ -1086,7 +1086,7 @@ def test_stat_tile_caption_joins_the_unified_label_voice(css_text):
     declarations, the shared h1/h2/h3/legend/.text-heading serif rule keeps its regular weight, and
     the token table reads 14/16/22px"""
     # The caption converges, together with .data-table th,
-    # .data-card__label, .filter-bar__count, .banner__pill and
+    # .filter-bar__count, .banner__pill and
     # .airline-card__chip, on the one unified label voice: sans, 12px,
     # semibold, uppercase, 0.06em tracking.
     caption_decls = declarations_for(css_text, ".stat-tile__caption")

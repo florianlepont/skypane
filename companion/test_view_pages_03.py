@@ -244,22 +244,6 @@ def test_airlines_filter_bar_has_no_manual_resolution_control(tmp_path, served_c
     assert "airline-card__chip" not in rendered and "airline-card__chip" not in rendered_fr
 
 
-def test_airlines_grid_is_two_fixed_columns_below_960px(served_css):
-    """below 960px .illustration-grid takes a FIXED repeat(2, minmax(0, 1fr)) template — two
-    cards per row with a zero column minimum — while the desktop auto-fill idiom above 960px
-    is left untouched"""
-    declaration = declarations_for(
-        served_css, ".illustration-grid", at_rules=("@media (max-width: 959.98px)",))
-    assert declaration, (
-        "expected a sub-960px .illustration-grid rule giving the grid a fixed template")
-    assert declaration.get("grid-template-columns") == "repeat(2, minmax(0, 1fr))", (
-        "expected exactly two columns with a zero minimum, got %r" % (declaration,))
-
-    base = declarations_for(served_css, ".illustration-grid")
-    assert "auto-fill" in base.get("grid-template-columns", ""), (
-        "expected the desktop auto-fill idiom to be left alone above 960px, got %r" % (base,))
-
-
 def test_unresolved_link_absent_for_resolved_airline(tmp_path):
     """a formatted row with a resolved airline produces a Flight cell (desktop) and a phone
     card (mobile) carrying neither a one-hop resolve link nor the retired two-hop Health
