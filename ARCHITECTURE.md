@@ -1226,7 +1226,8 @@ refreshes them every 10 s instead of 30 s.
 | State | Check-in every | Notes |
 |-------|----------------|-------|
 | Normal | saved interval (5 min by default) | |
-| Reactive or wizard window | 15 s for 10 min | at most about 40 wakes, ~20 mAh |
+| Reactive window | 15 s for 10 min | at most about 40 wakes, ~20 mAh |
+| Wizard window | 3 s for 10 min | at most about 200 short wakes, ends at the first picture |
 | Display off | 15 min | the reactive window still applies |
 | Battery low | saved interval | no reactive window |
 | Battery empty | 1 h | |
