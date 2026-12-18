@@ -56,7 +56,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 74.2: Per-Frame Screen Calibration** (INSERTED) - Each frame keeps its own visible window behind its mat, set from a calibration screen during preparation and adjustable from the console, so text is never cut by the mat. (completed 2026-12-14)
 - [x] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [x] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked. (completed 2026-12-16; the HORS LIGNE screen fix ships in fw-v1.2.9)
-- [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A person who receives a frame goes from the box to the first plane with a phone only: a welcome QR code on the frame, email of the account the administrator invited, switch on, Wi-Fi, place, look, first image; the first invited person to sign in from that code owns the frame.
+- [x] **Phase 77: Getting-Started Wizard and Gift Frames** - A person who receives a frame goes from the box to the first plane with a phone only: a welcome QR code on the frame, email of the account the administrator invited, switch on, Wi-Fi, place, look, first image; the first invited person to sign in from that code owns the frame. (completed 2026-12-18)
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** (MOVED to v1.5 by the owner on 2026-12-16, with field battery data from the frames' telemetry; see SEED-019) - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
 - [x] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 14px text), while the personal pages and the phone layout stay exactly as they are.
 - [x] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
@@ -346,17 +346,17 @@ Plans:
 **Not in this phase**: the photo-mode steps (mode, orientation, first photos), which belong to v1.4; the step registry only has to accept them later without a rewrite.
 **Must not break**: the pairing page and its rules, the access matrix, the design system (`sketch-findings-skypane`).
 **Research**: standard patterns (existing settings forms and the existing two-step pairing page).
-**Plans:** 0/8 plans complete (6 waves)
+**Plans:** 8/8 plans complete (6 waves)
 
 Plans:
-- [ ] 77-01-PLAN.md — Claim token written at preparation (hash on the server), first and last names on accounts (wave 1)
-- [ ] 77-02-PLAN.md — Welcome entry: landing page, token cookie, short code, throttle (wave 2)
-- [ ] 77-03-PLAN.md — Email check against invited accounts, sign-in, claim at first sign-in (wave 3)
-- [ ] 77-04-PLAN.md — Wizard shell, step registry, switch-on and Wi-Fi steps (wave 4)
-- [ ] 77-05-PLAN.md — Place, look and first image steps (wave 5)
-- [ ] 77-06-PLAN.md — Fast first contact, server only (wave 4)
-- [ ] 77-07-PLAN.md — Firmware: welcome screen and power-on into setup, release after fw-v1.2.7 (wave 5, checkpoint)
-- [ ] 77-08-PLAN.md — Owner rehearsal and verification (wave 6, checkpoint)
+- [x] 77-01-PLAN.md — Claim token written at preparation (hash on the server), first and last names on accounts (wave 1)
+- [x] 77-02-PLAN.md — Welcome entry: landing page, token cookie, short code, throttle (wave 2)
+- [x] 77-03-PLAN.md — Email check against invited accounts, sign-in, claim at first sign-in (wave 3)
+- [x] 77-04-PLAN.md — Wizard shell, step registry, switch-on and Wi-Fi steps (wave 4)
+- [x] 77-05-PLAN.md — Place, look and first image steps (wave 5)
+- [x] 77-06-PLAN.md — Fast first contact, server only (wave 4)
+- [x] 77-07-PLAN.md — Firmware: welcome screen and power-on into setup, release after fw-v1.2.7 (wave 5, checkpoint)
+- [x] 77-08-PLAN.md — Owner rehearsal and verification (wave 6, checkpoint)
 **Plans**: TBD
 **UI hint**: yes
 
@@ -604,7 +604,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 74.2. Per-Frame Screen Calibration | v1.3 | 15/15 | Complete    | 2026-12-14 |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 6/6 | Complete | 2026-12-11 |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 9/9 | Complete | 2026-12-16 |
-| 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
+| 77. Getting-Started Wizard and Gift Frames | v1.3 | 8/8 | Complete | 2026-12-18 |
 | 78. Battery Reference and Validation per Hardware Type | v1.5 | 0/TBD | Moved to v1.5 | - |
 | 79. Flat Console (Sidebar Layout) | v1.3 | 11/11 | Complete | 2026-12-14 |
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |

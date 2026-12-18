@@ -12,7 +12,7 @@ key-files:
   - firmware/main/wifi_setup.c
   - firmware/main/wifi.c
   - companion/static/frame-prep/nvs-image.js
-status: partial
+status: complete
 pull_request: 1097, 1098
 commits: 07e10a8, 6819b7b
 completed: 2026-12-16
