@@ -232,7 +232,7 @@ def test_images_hold_their_place_before_they_arrive(new_context, server):
                 page = context.new_page()
                 _login(page, server.base_url())
                 held = []
-                page.route(url_glob, lambda route, held=held: held.append(route))
+                page.route(url_glob, held.append)
                 page.goto(server.url(route_path), wait_until="domcontentloaded")
                 for opener in openers:
                     page.click(opener)
