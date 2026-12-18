@@ -6,7 +6,7 @@
 - [ ] **v1.1 — Battery and Companion!** — Phases 44–47.2, tracked in the root `.planning/ROADMAP.md`. Phase 47.1 (wake-energy instrumentation and the baseline of the live frame) is open and is not touched by this roadmap.
 - [ ] **v1.2 — Fleet platform** — Phases 48–70, workstream `v1-2`. Phase 67.1 (second audit) is still to come there; Phase 70.1 belongs to v1.4.
 - [ ] **v1.3 — Ready to give** — Phases 71–85 (this workstream, `v1-3`; Phase 78 moved to v1.5). A frame can be prepared, handed to a relative and run in another home: update policy, remote diagnostics, Wi-Fi setup without a cable, a getting-started wizard, frame preparation from the admin console, beta-tester telemetry and feedback, and a closing audit before the frames leave.
-- [ ] **v1.4 — Photo** — planned, opened later (SEED-013 items 1, 2, 3 and 5, SEED-016, SEED-023 with Phase 70.1).
+- [ ] **v1.4 — Photo** — opened 2026-12-18, Phases 87–94, workstream `v1-4` (SEED-013 items 1, 2, 3 and 5, SEED-023; SEED-016 moved out).
 
 ## Overview
 

@@ -94,11 +94,45 @@ Runs in a workstream (`v1-4`) beside the last phases of v1.3 (84, 85). Phase num
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| PROF-01 | Phase 88 | Pending |
+| PROF-02 | Phase 88 | Pending |
+| PROF-03 | Phase 91 | Pending |
+| PROF-04 | Phase 88 | Pending |
+| PHOTO-01 | Phase 91 | Pending |
+| PHOTO-02 | Phase 89 | Pending |
+| PHOTO-03 | Phase 87 | Pending |
+| PHOTO-04 | Phase 91 | Pending |
+| PHOTO-05 | Phase 89 | Pending |
+| FIT-01 | Phase 87 | Pending |
+| FIT-02 | Phase 91 | Pending |
+| FIT-03 | Phase 87 | Pending |
+| FIT-04 | Phase 87 | Pending |
+| ORI-01 | Phase 91 | Pending |
+| ORI-02 | Phase 90 | Pending |
+| ROT-01 | Phase 91 | Pending |
+| ROT-02 | Phase 90 | Pending |
+| ROT-03 | Phase 90 | Pending |
+| ROT-04 | Phase 90 | Pending |
+| EMPTY-01 | Phase 90 | Pending |
+| ART-01 | Phase 92 | Pending |
+| ART-02 | Phase 92 | Pending |
+| ART-03 | Phase 92 | Pending |
+| ART-04 | Phase 92 | Pending |
+| PRIV-01 | Phase 89 | Pending |
+| PRIV-02 | Phase 89 | Pending |
+| PRIV-03 | Phase 89 | Pending |
+| PRIV-04 | Phase 89 | Pending |
+| PRIV-05 | Phase 89 | Pending |
+| WIZ-01 | Phase 93 | Pending |
+| WIZ-02 | Phase 93 | Pending |
+| PRV-01 | Phase 94 | Pending |
+| PRV-03 | Phase 94 | Pending |
 
 **Coverage:**
 - v1.4 requirements: 33 total
-- Mapped to phases: 0 (filled by the roadmap)
+- Mapped to phases: 33
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-18*
-*Last updated: 2026-12-18 after the owner's scoping and research*
+*Last updated: 2026-12-18 after the roadmap (Phases 87–94)*
