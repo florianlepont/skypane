@@ -58,6 +58,8 @@ MESSAGES = {
     "flights.info_folded": "Un avion vu deux fois de suite n’apparaît qu’une fois.",
     "flights.matches_none": "Aucun vol ne correspond",
     "flights.count_many": "%d vols",
+    "flights.count_since": "%d vols depuis le %s",
+    "flights.count_today": "%d vols aujourd’hui",
     "flights.count_one": "1 vol",
     "flights.count_none": "Aucun vol",
 

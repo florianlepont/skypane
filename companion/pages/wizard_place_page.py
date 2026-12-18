@@ -22,7 +22,7 @@ and ids come from the server's catalogue or were checked by the caller.
 """
 import json
 
-from companion import i18n, layout, prefs
+from companion import airport_names, detection_summary, i18n, layout, prefs
 from companion.pages import wizard_place_art as art, wizard_shell
 from companion.ui import base as ui_base
 from server import airports, detection
@@ -212,7 +212,8 @@ def render_radius(ui_theme, back_href, lat, lon, label, radius_km=RADIUS_DEFAULT
 
 
 def _airport_row(airport, shown):
-    search = " ".join((airport.icao, airport.iata, airport.name, airport.municipality))
+    name = airport_names.display_name(airport)
+    search = " ".join((airport.icao, airport.iata, airport.name, name, airport.municipality))
     return (
         '<a class="wizard-row" href="%s?airport=%s" data-search="%s"%s>'
         '<span class="wizard-row__chip">%s</span><span class="wizard-row__words">'
@@ -220,7 +221,7 @@ def _airport_row(airport, shown):
         '%s</span></a>'
     ) % (
         RUNWAY_ROUTE, airport.icao, layout.escape_html(search), "" if shown else " hidden",
-        layout.escape_html(airport.iata or airport.icao), layout.escape_html(airport.name),
+        layout.escape_html(airport.iata or airport.icao), layout.escape_html(name),
         layout.escape_html(airport.municipality), _CHEVRON)
 
 
@@ -252,6 +253,17 @@ def _runway_lines(airport):
         for runway in airport.runways], separators=(",", ":"))
 
 
+def _runway_label(airport, runway):
+    """The runway's designator, followed by the name Home and Location give
+    it when it has one ("07/25 · Runway 3")."""
+    number = detection_summary.LEGACY_PILL_NUMBER.get(
+        detection_summary.display_id_for(airport.icao, runway.designator))
+    if not number:
+        return runway.designator
+    return "%s \u00b7 %s" % (
+        runway.designator, i18n.t(detection_summary.LEGACY_PILL) % {"number": number})
+
+
 def render_runway(ui_theme, back_href, airport, chosen, error=None):
     """Which runway: the airport's map with its runways and one button per
     runway, `chosen` checked."""
@@ -260,7 +272,7 @@ def render_runway(ui_theme, back_href, airport, chosen, error=None):
         '<span>%s</span></label>' % (
             layout.escape_html(runway.designator),
             " checked" if runway.designator == chosen else "",
-            layout.escape_html(runway.designator))
+            layout.escape_html(_runway_label(airport, runway)))
         for runway in airport.runways)
     inner = '%s<fieldset class="wizard-chips"><legend class="visually-hidden">%s</legend>%s' \
         '</fieldset>' % (_hidden("mode", detection.RUNWAY_MODE) + _hidden("airport", airport.icao),
@@ -268,6 +280,6 @@ def render_runway(ui_theme, back_href, airport, chosen, error=None):
     body = _map_html(
         kind="runway", lat="%.6f" % airport.lat, lon="%.6f" % airport.lon,
         runways=_runway_lines(airport)) + _sheet(
-            RUNWAY_TITLE, i18n.t(RUNWAY_LINE) % airport.name, inner, error)
+            RUNWAY_TITLE, i18n.t(RUNWAY_LINE) % airport_names.display_name(airport), inner, error)
     return _doc(RUNWAY_TITLE, body, ui_theme, back_href, scripts=MAP_SCRIPTS,
                 styles=MAP_STYLES, shell_class="wizard-shell--map")

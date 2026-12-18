@@ -86,7 +86,7 @@ def test_the_step_opens_on_the_choice_around_me_first(rig):
     assert status == 303 and headers["Location"] == place_page.PLACE_ROUTE
     status, _h, page = _get(rig, place_page.PLACE_ROUTE, session)
     assert status == 200 and page.select_one("h1").text() == "Which planes?"
-    assert page.select_one(".wizard-step-no").text() == "Step 7 of 9"
+    assert page.select_one(".wizard-step-no").text() == "Step 7 of 10"
     assert page.select_one("a.wizard-back").attrs["href"] == "/start/frame-name"
     cards = page.select("a.wizard-choice")
     assert [c.attrs["href"] for c in cards] == [place_page.NEAR_ROUTE, place_page.AIRPORT_ROUTE]
@@ -193,3 +193,29 @@ def test_french_choice_page(rig):
     assert page.select_one("h1").text().replace("\u00a0", " ") == "Quels avions afficher ?"
     assert [b.text() for b in page.select(".wizard-choice b")] == [
         "Ceux autour de moi", "Ceux d’un aéroport"]
+
+
+def test_the_runway_chips_name_the_runway_as_home_and_location_do(rig):
+    session, _device, _directory = _claimed(rig)
+    _s, _h, page = _get(rig, place_page.RUNWAY_ROUTE + "?airport=LFPO", session)
+    assert [c.text() for c in page.select(".wizard-chip span")] == [
+        "02/20 \u00b7 Runway 2", "06/24 \u00b7 Runway 4", "07/25 \u00b7 Runway 3"]
+    _s, _h, page = _get(rig, place_page.RUNWAY_ROUTE + "?airport=LFPG", session)
+    assert all("Runway" not in c.text() for c in page.select(".wizard-chip span"))
+
+
+def test_airport_names_are_french_on_a_french_page(rig):
+    session, _device, _directory = _claimed(rig)
+    french = session + "; sp_ui_lang=fr"
+    _s, _h, body = http_request(rig.server.url(place_page.AIRPORT_ROUTE + "?q=orly"), cookie=french)
+    page = parse_html(body.decode("utf-8"))
+    shown = [row for row in page.select("a.wizard-row") if "hidden" not in row.attrs]
+    assert shown[0].select_one("b").text() == "Aéroport de Paris-Orly"
+    _s, _h, body = http_request(
+        rig.server.url(place_page.RUNWAY_ROUTE + "?airport=LFPO"), cookie=french)
+    page = parse_html(body.decode("utf-8"))
+    assert "Aéroport de Paris-Orly" in page.select_one(".wizard-sheet__head p").text()
+    assert [c.text() for c in page.select(".wizard-chip span")][-1] == "07/25 \u00b7 Piste 3"
+    _s, _h, page = _get(rig, place_page.AIRPORT_ROUTE + "?q=orly", session)
+    shown = [row for row in page.select("a.wizard-row") if "hidden" not in row.attrs]
+    assert shown[0].select_one("b").text() == "Paris-Orly Airport"

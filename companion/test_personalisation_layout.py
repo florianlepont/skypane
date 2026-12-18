@@ -25,11 +25,12 @@ from server.pairing import pairings
 from server.plane import colour_rules
 
 PAIRING_IDS = ("grey", "blue_light", "red_light", "yellow_light", "white")
+# The same names as the wizard's style step.
 LAYOUT_CARD_NAMES = {
-    "en": ["Classic", "A: nose and tail", "B: whole aircraft",
-           "C: lettering on top, aircraft at the bottom", "A with diagonal band"],
-    "fr": ["Classique", "A : nez et queue", "B : avion entier",
-           "C : lettres en haut, avion en bas", "A avec bande diagonale"],
+    "en": ["Classic", "Nose and tail", "Whole aircraft", "Letters on top",
+           "Nose and tail, diagonal band"],
+    "fr": ["Classique", "Nez et queue", "Avion entier", "Lettres en haut",
+           "Nez et queue, bande diagonale"],
 }
 
 

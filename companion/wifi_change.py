@@ -153,6 +153,8 @@ def _base_view(ctx, device, facts):
     if versions.has_capability(facts.get("running_version"), wifi_setup_request.CAPABILITY):
         return card.View(
             device.id, card.STATE_READY, next_clock, back_clock=handed[1] if handed else "")
+    if not facts.get("running_version"):
+        return card.View(device.id, card.STATE_UNREPORTED, next_clock)
     return card.View(device.id, card.STATE_UNSUPPORTED, next_clock)
 
 

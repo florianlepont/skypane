@@ -74,7 +74,7 @@ def test_the_step_follows_the_name_step_and_offers_the_first_name(rig):
     assert page.select_one("h1").text() == "Frame name"
     assert page.select_one('input[name="name"]').attrs["value"] == "Camille's frame"
     assert page.select_one("a.wizard-back").attrs["href"] == "/start/name"
-    assert page.select_one(".wizard-step-no").text() == "Step 6 of 9"
+    assert page.select_one(".wizard-step-no").text() == "Step 6 of 10"
 
 
 def test_the_name_is_saved_to_this_frame_and_the_wizard_moves_on(rig):
@@ -113,4 +113,4 @@ def test_the_page_speaks_french(rig):
     _s, _h, page = _get(rig, session, "; sp_ui_lang=fr")
     assert page.select_one("h1").text() == "Le nom du cadre"
     assert page.select_one('input[name="name"]').attrs["value"] == "Cadre de Camille"
-    assert page.select_one(".wizard-step-no").text() == "Étape 6 sur 9"
+    assert page.select_one(".wizard-step-no").text() == "Étape 6 sur 10"

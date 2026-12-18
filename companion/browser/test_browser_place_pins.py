@@ -9,7 +9,7 @@ address is looked up once and listed, and the list is a keyboard-operable listbo
 import animation_settle
 import pytest
 
-from companion import auth
+from companion import airport_names, auth
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login)
 from place_map_support import (
@@ -212,22 +212,24 @@ def test_my_position_after_an_airport_pick_stops_naming_the_airport(
         page.wait_for_function(CLEAR_PIN, timeout=10000)
         dot = page.evaluate(CLEAR_PIN)
         chosen = airports.find_airport(dot["icao"])
+        # The page names the airport in its own language.
+        name = airport_names.french_name(chosen.name) if lang == "fr" else chosen.name
         page.mouse.click(dot["x"], dot["y"])
-        page.wait_for_function(STATUS_IS, arg=chosen.name, timeout=10000)
+        page.wait_for_function(STATUS_IS, arg=name, timeout=10000)
         page.wait_for_function(
-            "name => document.getElementById('place-label').value === name", arg=chosen.name,
+            "name => document.getElementById('place-label').value === name", arg=name,
             timeout=5000)
         page.click(AREA)
         page.wait_for_function(
             "() => document.querySelectorAll('#place-map .place-dot').length === 0", timeout=5000)
-        page.wait_for_function(STATUS_LACKS, arg=chosen.name, timeout=5000)
+        page.wait_for_function(STATUS_LACKS, arg=name, timeout=5000)
         page.wait_for_function(IDLE, timeout=10000)
         before = page.input_value("#place-lat")
         box = page.evaluate(CLEAR_BOX)
         page.mouse.click(box["x"] + box["width"] * 0.3, box["y"] + box["height"] * 0.3)
         page.wait_for_function(
             "v => document.getElementById('place-lat').value !== v", arg=before, timeout=5000)
-        page.wait_for_function(STATUS_LACKS, arg=chosen.name, timeout=5000)
+        page.wait_for_function(STATUS_LACKS, arg=name, timeout=5000)
         page.locator(SAVE).wait_for(state="visible", timeout=5000)
         with page.expect_navigation():
             page.click(SAVE)
@@ -237,8 +239,8 @@ def test_my_position_after_an_airport_pick_stops_naming_the_airport(
             ".some((t) => t.textContent.includes(text))", arg=follows, timeout=5000)
         toast = " ".join(page.locator(".toast").all_text_contents())
         assert follows in toast, toast
-        assert chosen.name not in toast, toast
+        assert name not in toast, toast
     finally:
         context.close()
     assert stored(server)["mode"] == "position"
-    assert saved_place(server)["name"] != chosen.name
+    assert saved_place(server)["name"] != name

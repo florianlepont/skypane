@@ -87,6 +87,13 @@ def test_position_mode_names_the_place_and_the_radius(rig):
     assert "icon-locate" in card
 
 
+def test_a_place_named_in_lower_case_still_starts_the_pill_with_a_capital(rig):
+    # The wizard names a place found from the phone "votre position".
+    rig.place("votre position")
+    rig.configure({"mode": "position", "radius_km": 5})
+    assert _text(rig.card()) == "Votre position · 5 km radius"
+
+
 def test_runway_mode_names_the_airport_and_the_runway(rig):
     rig.configure({"mode": "runway", "airport": "LFPG", "runway": "08L/26R"})
     assert _text(rig.card()) == "CDG · runway 08L/26R"

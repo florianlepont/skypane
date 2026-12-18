@@ -104,7 +104,7 @@ def _frame_html(row, state_dir, gallery_entries):
 
 
 def _tile_html(row, now, state_dir, gallery_entries):
-    callsign = row.get("callsign") or row.get("hex") or "—"
+    callsign = flight_card.shown_callsign(row.get("callsign")) or row.get("hex") or "—"
     direction = _DIRECTION_TEXTS.get(row.get("confirmed_state"))
     detail = " · ".join(part for part in (
         i18n.t(direction) if direction else "", _age_text(row.get("ts"), now)) if part)

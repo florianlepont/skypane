@@ -3,6 +3,8 @@
 stored twice read as one flight, and the route fallback wording.
 Page modules cannot import each other, which is why these helpers live here.
 """
+import re
+
 import companion.i18n as i18n
 import companion.layout as layout
 from server.plane import render as panel_render
@@ -17,6 +19,20 @@ ILLUSTRATION_ROUTE_PREFIX = "/illustration/"
 # drifts between the panel and the companion.
 ROUTE_FALLBACK_TEXT = i18n.msg("flights.route_unavailable", "Route unavailable")
 assert ROUTE_FALLBACK_TEXT == panel_render.ROUTE_FALLBACK_TEXT
+
+
+# A call sign that is an aircraft registration of a one-letter country prefix
+# (France, the UK, Germany, Italy) followed by four letters: the frame's
+# picture writes it with its hyphen ("F-HANN"), so the pages do too.
+_REGISTRATION_RE = re.compile(r"^([FGDI])([A-Z]{4})$")
+
+
+def shown_callsign(callsign):
+    """`callsign` as the pages show it: a registration gets its hyphen back,
+    anything else is unchanged ("" for none)."""
+    text = (callsign or "").strip()
+    match = _REGISTRATION_RE.match(text)
+    return "%s-%s" % match.groups() if match else text
 
 
 def _pass_key(row):

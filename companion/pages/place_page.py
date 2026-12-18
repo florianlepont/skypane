@@ -36,7 +36,7 @@ import unicodedata
 from typing import cast
 from urllib.parse import urlencode
 
-from companion import device_scope, i18n, layout, page_context, prefs
+from companion import airport_names, device_scope, i18n, layout, page_context, prefs
 from companion.detection_summary import (
     LEGACY_PILL, LEGACY_PILL_NUMBER, display_id_for, is_fail_safe)
 from companion.layout import escape_html
@@ -320,7 +320,8 @@ class _View:
         lat, lon, label = "", "", ""
         if self.query_airport is not None and self._airport_pin_wanted():
             airport = self.query_airport
-            lat, lon, label = _coord(airport.lat), _coord(airport.lon), airport.name
+            lat, lon, label = (
+                _coord(airport.lat), _coord(airport.lon), airport_names.display_name(airport))
         elif self.place is not None:
             lat, lon = _coord(self.place["latitude"]), _coord(self.place["longitude"])
             label = self.place["name"]
@@ -422,7 +423,8 @@ def _airports_json():
     search term that filters the list. It is the only copy of the catalogue on
     the page: the list is filled from it (place-airport-list.js)."""
     rows = [
-        [a.icao, a.iata, a.name, a.municipality, round(a.lat, 4), round(a.lon, 4)]
+        [a.icao, a.iata, airport_names.display_name(a), a.municipality, round(a.lat, 4),
+         round(a.lon, 4)]
         for a in _sorted_airports(airports.load_catalogue().values())]
     return json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
 
@@ -585,7 +587,8 @@ def _float_html():
 
 def _airport_row_html(view, airport):
     haystack = _fold(" ".join(
-        (airport.name, airport.municipality, airport.icao, airport.iata)))
+        (airport.name, airport_names.display_name(airport), airport.municipality, airport.icao,
+         airport.iata)))
     current = (
         ' %s="%s"' % (CURRENT_BADGE_ATTR, escape_html(i18n.t(CURRENT_BADGE_LABEL)))
         if airport.icao == view.saved_airport and view.saved_mode == dp.MODE_RUNWAY
@@ -598,7 +601,8 @@ def _airport_row_html(view, airport):
         '<span class="place-airport__meta text-label"%s>%s</span></a></li>'
     ) % (
         escape_html(haystack), escape_html(href), escape_html(airport.icao),
-        escape_html(airport.name), current, escape_html(dp.airport_codes(airport)))
+        escape_html(airport_names.display_name(airport)), current,
+        escape_html(dp.airport_codes(airport)))
 
 
 def _sorted_airports(found):
@@ -802,7 +806,8 @@ def _runways_inner_html(view):
         '<input type="hidden" name="airport" value="%s" form="%s">'
         '<p class="place-hint text-label section-caption">%s</p>'
     ) % (
-        escape_html(airport.name), escape_html(airport.name), _codes_html(airport),
+        escape_html(airport_names.display_name(airport)),
+        escape_html(airport_names.display_name(airport)), _codes_html(airport),
         escape_html(i18n.t(RUNWAY_LABEL)), cards,
         _field_error_html(errors, "runway", "place-runway"),
         escape_html(airport.icao), dp.FORM_ID, escape_html(hint)

@@ -140,6 +140,13 @@ def test_pill_invitation_and_sheet_fit_on_phone_and_desktop(
                              FIELD), where
         for selector in (FIELD, SEND, CLOSE, CAPTION_LINK):
             assert_hit_target(page, selector, where)
+        # Each answer of the sheet keeps its word on one line, in French too.
+        lines = page.evaluate("""s => [...document.querySelectorAll(s)].map((b) => {
+          const range = document.createRange();
+          range.selectNodeContents(b);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        })""", SHEET + " .modal__actions > *")
+        assert lines and all(n == 1 for n in lines), (where, lines)
         _contrast_ok(page, (SHEET + " label", SHEET + " .feedback-field__caption",
                             SHEET + " .modal__title"), where)
         assert page.evaluate(
