@@ -95,5 +95,5 @@ Compiled from sections/ on 2026-12-18; the section files are the source of truth
 ## Triage
 
 - 2026-12-18: owner chose "fix everything before 25 December" for every medium and low row (firmware medium/low stay `v1.5: D-08`). Rows keep outcome `to fix`.
-- D-16 holds for Phase 85: pending owner answer.
-- Prose-only doc fixes without a test: pending owner answer.
+- D-16 holds for Phase 85: yes, 2026-12-18.
+- Prose-only doc fixes without a test: yes, owner decision 2026-12-18.
