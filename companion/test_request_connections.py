@@ -92,8 +92,8 @@ def test_a_database_fault_attempts_the_connection_exactly_once_per_request(
         app_server_in_process, monkeypatch):
     """a database that cannot be opened (sqlite3.connect raising) is attempted exactly once for
     the whole request, however many of page_context()'s own call sites read the database; do not assert the
-    response status here (the lazy-context plan makes this degrade to a normal 200, this plan
-    only proves there is no retry storm)"""
+    response status here (the lazy page context degrades this to a normal 200; this test only
+    proves there is no retry storm)"""
     server = app_server_in_process
     session = login(server)  # succeeds before the fault is injected
 

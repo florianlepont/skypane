@@ -106,6 +106,30 @@ def test_phase_word_pattern_positive():
     assert "phase-word" in _hit_names(text)
 
 
+@pytest.mark.parametrize("text", [
+    "untouched by this plan; migrated later",
+    "a later phase must not be told",
+    "This phase's own convention",
+    "the schema-once guard from plan 03",
+    "phase 16's parser",
+])
+def test_plan_phrase_pattern_positive(text):
+    assert "plan-phrase" in _hit_names(text)
+
+
+@pytest.mark.parametrize("text", [
+    "the next fp_panel_guard_plan() call answers",
+    "a flight plan and a floor plan",
+    "the phase of the moon",
+])
+def test_plan_phrase_negative_not_flagged(text):
+    assert "plan-phrase" not in _hit_names(text)
+
+
+def test_doc_mode_skips_plan_phrase():
+    assert cch.find_pattern_hits("an earlier plan of this log", doc=True) == []
+
+
 def test_planning_path_pattern_positive():
     text = "# see .planning/audits/2026-09-23-code-audit.md"
     assert "planning-path" in _hit_names(text)

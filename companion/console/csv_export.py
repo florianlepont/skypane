@@ -30,6 +30,7 @@ import time
 from urllib.parse import urlsplit
 
 from companion import audit, health_csv, route_types
+from companion.console import export
 from companion.pages import fleet_frames_list, retours_page
 from server import feedback, fleet_db
 
@@ -45,7 +46,6 @@ FEEDBACK_HEADER = (
 )
 
 _CSV = "text/csv; charset=utf-8"
-_PLAIN = "text/plain; charset=utf-8"
 _FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 _BAD_REQUEST_BODY = b"This download takes no parameter\n"
 _UNAVAILABLE_BODY = b"Download unavailable\n"
@@ -110,17 +110,6 @@ def feedback_rows(state_dir, now):
         conn.close()
 
 
-def _send_plain(h, code, body):
-    h.send_response(code)
-    h.send_header("Content-Type", _PLAIN)
-    h.send_header("Content-Length", str(len(body)))
-    h.send_header("Cache-Control", "no-store")
-    h._send_hardening_headers()
-    h.end_headers()
-    if h.command != "HEAD":
-        h.wfile.write(body)
-
-
 def _record(h, action, scope, count):
     """Write the audit row of one download; raises on failure."""
     conn = fleet_db.connect(h.args.state_dir, create=False)
@@ -148,14 +137,14 @@ def _send_csv(h, filename, body):
 def _download(h, action, scope, prefix, header, read_rows):
     """Refuse a query, build the body, audit a GET, then send the file."""
     if urlsplit(h.path).query:
-        return _send_plain(h, 400, _BAD_REQUEST_BODY)
+        return export.send_plain(h, 400, _BAD_REQUEST_BODY)
     now = time.time()
     try:
         rows = read_rows(now)
         if h.command != "HEAD":
             _record(h, action, scope, len(rows))
     except _STORAGE_ERRORS:
-        return _send_plain(h, 503, _UNAVAILABLE_BODY)
+        return export.send_plain(h, 503, _UNAVAILABLE_BODY)
     day = datetime.datetime.fromtimestamp(now, health_csv.PARIS).date().isoformat()
     return _send_csv(h, "%s-%s.csv" % (prefix, day), render(header, rows))
 

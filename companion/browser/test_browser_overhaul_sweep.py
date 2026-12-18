@@ -1109,7 +1109,7 @@ _CONTROLS = """
 
 _NESTED_GLASS = """
 () => {
-  const surface = '.group, .page-section, .data-table-wrap, .data-card, .history-card, .empty-state';
+  const surface = '.group, .page-section, .data-table-wrap, .history-card, .empty-state';
   const visible = (e) => {
     const c = getComputedStyle(e);
     const alpha = (c.backgroundColor.match(/[\\d.]+/g) || []).length === 4

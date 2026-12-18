@@ -15,8 +15,9 @@ import collections
 PagePolicy = collections.namedtuple("PagePolicy", "content_security_policy permissions_policy")
 
 # No 'unsafe-inline' on script-src (no inline <script> anywhere); style-src
-# allows 'unsafe-inline' solely for theme-swatch `style="background:..."`
-# attributes sourced from the fixed THEMES registry, never user input.
+# allows 'unsafe-inline' solely for server-built `style="..."` attributes
+# (gauge widths, bar segments, preview ratios) whose values are numbers the
+# server computes, never user input.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; img-src 'self' data:; "
     "style-src 'self' 'unsafe-inline'; script-src 'self'; "

@@ -36,22 +36,6 @@
   white-space: normal;
 }
 
-.fleet-group ul.data-cards {
-  padding: 0;
-  list-style: none;
-}
-
-.fleet-group .data-cards > .data-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 54px;
-}
-
-.fleet-group .data-card + .data-card {
-  border-top: 1px solid var(--glass-hairline);
-}
-
 .fleet-group .theme-status + .theme-status {
   margin-top: var(--space-md);
   padding-top: var(--space-md);
@@ -62,18 +46,6 @@
   .fleet-block--wide {
     grid-column: 1 / -1;
   }}
-
-/* Console forms (the fleet forms): a text input or
- * select never grows past its card, whatever its longest option or value. */
-.fleet-confirm__form input,
-.fleet-confirm__form select {
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.fleet-confirm__form > p {
-  min-width: 0;
-}
 
 .copy-btn__label {
   display: none;
@@ -281,15 +253,6 @@
   .audit-event__outcome {
     justify-self: start;
   }}
-
-/* A version identifier beside its icon keeps the icon inline with it and
- * wraps as a unit, never mid-token. */
-.data-cards .cell-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  flex-wrap: wrap;
-}
 
 /* The Update panel: one card (headline, version, release note, the one
  * action) and a Versions label over a card of flat rows, each row a status
@@ -1102,78 +1065,6 @@ div.update-item__summary {
   width: 100%;
 }
 
-/* Renders INSIDE an existing .page-section card, unlike .history-card
- * which sits on the page background — so .data-card carries no fill,
- * radius or shadow, only the row-hairline .data-table td already uses.
- * .data-card__desc repeats the 70% muted literal rather than joining
- * .data-table td.desc's list: test_status_pages.py pins that exact string. */
-.data-cards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-/* A list with no desktop table sibling stays a list at every width; the
- * extra class outranks the >=960px rule that hides .data-cards. */
-.data-cards.data-cards--standalone {
-  display: block;
-}
-
-.data-card {
-  padding: var(--space-sm) 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.data-card:last-child {
-  border-bottom: none;
-}
-
-.data-card__primary {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-sm);
-  justify-content: space-between;
-}
-
-.data-card__value {
-  margin-left: auto;
-}
-
-/* The identifying text may shrink and wrap so a long second line cannot
- * push the status pill past the card edge on a narrow phone. */
-.data-card__primary > :first-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* Mirrors .data-table th's own label tier by VALUE, not selector — a
- * harness check pins these two font-size declarations string-equal, so
- * they must always move together. */
-.data-card__label {
-  font-size: 12px;
-  font-weight: var(--weight-semibold);
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
-.data-card__secondary {
-  margin-top: var(--space-xs);
-  display: flex;
-  gap: var(--space-sm);
-}
-
-.data-card__desc {
-  margin: var(--space-xs) 0 0;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
-.data-card__details {
-  margin-top: var(--space-sm);
-}
-
-.data-card__action {
-  margin-top: var(--space-xs);
-}
-
 /* The Battery row: a header with the name and the charging pill, a hero
  * (gauge, status pill, voltage, last reading), the chart and a full-width
  * readings disclosure, each section divided by a hairline and padded to
@@ -1525,16 +1416,6 @@ div.update-item__summary {
 .sys-card > .route-bar {
   margin: var(--space-sm) var(--space-md) var(--space-md);
 }
-
-@media (min-width: 960px) {
-
-  .data-cards {
-    display: none;
-  }
-
-  .data-cards ~ .data-table-wrap {
-    display: block;
-  }}
 
 /* Access: the owner and each co-manager are rows of one glass group (a
  * frame's Frame settings page, the Fleet Access section); a long address wraps inside its own box instead of widening the page. */

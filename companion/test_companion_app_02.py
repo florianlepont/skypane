@@ -817,8 +817,8 @@ def test_theme_preview_cached_bytes_live_event_keyed_by_id(tmp_path):
 
 
 # ==========================================================================
-# Section 2.6: companion/app.py's _illustration_filenames() (phase 13 plan
-# Task 1) — pure in-process module checks against the widened
+# Section 2.6: companion/app.py's _illustration_filenames() — pure
+# in-process module checks against the widened
 # per-request union helper, no subprocess needed.
 # ==========================================================================
 
@@ -944,8 +944,7 @@ def test_flash_manual_keys_complete_and_byte_identical(tmp_path):
         "an unknown key must not touch state_dir either")
 
     # Every other FLASH_MESSAGES value carries no runtime placeholder
-    # except the deliberately-interpolated keys (
-    # plan 04 Task 2 Task 2).
+    # except the deliberately-interpolated keys below.
     interpolated_keys = (
         app_module.FLASH_KEY_RULE_REPLACED,
         app_module.FLASH_KEY_CALENDAR_CONNECTED, app_module.FLASH_KEY_CALENDAR_CONNECT_OK,
@@ -1013,9 +1012,8 @@ def test_page_context_supplies_resolve_prefix_and_manual_resolutions(tmp_path):
 # helper. Both are PORTED, narrowed to companion/draw.py's own emitters
 # (rubric S: rewritten as a behaviour test over the markup those emitters
 # actually return, consolidated into one test since they inspect the same
-# sample markup for two related properties) — see this plan's SUMMARY for
-# the narrowing this drops (companion/pages/*.py's own literal SVG markup
-# is not scanned here).
+# sample markup for two related properties); companion/pages/*.py's own
+# literal SVG markup is not scanned here.
 # ==========================================================================
 
 
@@ -1247,7 +1245,7 @@ def test_draw_module_imports_no_page_and_no_server():
 def test_draw_module_emits_no_script_and_no_external_reference():
     """every companion/draw.py emitter returns complete markup with no script tag, no
     external reference and no inline style, and refuses an attribute carrying one — the
-    no-JS floor is why this phase server-renders its SVG"""
+    no-JS floor is why the companion server-renders its SVG"""
     samples = [
         draw.rect(draw.DRAWING_AXIS_CLASS, 0, "100%", 1, 4),
         draw.line(draw.DRAWING_LINE_CLASS, "0.00%", "1.00%", "2.00%", "3.00%"),

@@ -1460,7 +1460,7 @@ def test_quiet_hours_exit_from_held_branch_repaints(tmp_path, clock):
         with open(os.path.join(qh_dir, "panel.bin"), "rb") as fh:
             after_bytes = fh.read()
         if after_bytes == quiet_bytes:
-            pytest.fail("panel.bin is still the QUIET HOURS bytes after the window ended - the stale-image bug this plan exists to prevent")
+            pytest.fail("panel.bin is still the QUIET HOURS bytes after the window ended - the stale-image bug the window end exists to prevent")
         on_disk = state_store.load_poll_state(qh_dir)
         if on_disk.get("hold_state") is not None:
             pytest.fail("poll_state.json's hold_state is %r after window exit, expected None" % (on_disk.get("hold_state"),))
@@ -2537,7 +2537,7 @@ def test_throttled_cycles_never_rewrite_the_registry_file(tmp_path, clock):
 
 
 def test_feature_off_leaves_every_pre_phase_behaviour_unchanged(tmp_path, clock):
-    """with no calendar configured, a matching-rule cycle, an arrivals-override cycle and a plain base-theme cycle all report exactly what they reported before this phase - an explicit regression fence"""
+    """with no calendar configured, a matching-rule cycle, an arrivals-override cycle and a plain base-theme cycle all report exactly what they report without the calendar feature - an explicit regression fence"""
     off_rule_dir = _mkdir(tmp_path, "cal-off-rule")
     off_arr_dir = _mkdir(tmp_path, "cal-off-arr")
     off_base_dir = _mkdir(tmp_path, "cal-off-base")
@@ -2547,7 +2547,7 @@ def test_feature_off_leaves_every_pre_phase_behaviour_unchanged(tmp_path, clock)
         rule_result = poll_cycle.run_once(snapshot=_snapshot("cal0015", "OFF1111", CLIMB), state_dir=off_rule_dir, geofence=GEOFENCE_PATH)
         if rule_result.get("effective_theme") != "black":
             pytest.fail("with no calendar configured, a matching-rule cycle reported effective_theme=%r, "
-                "expected the rule's own theme 'black' unchanged from Phase 15"
+                "expected the rule's own theme 'black', as without the calendar feature"
                 % (rule_result.get("effective_theme"),))
 
         device_config.save_device_config(off_arr_dir, theme_arriving="yellow")
@@ -2562,7 +2562,7 @@ def test_feature_off_leaves_every_pre_phase_behaviour_unchanged(tmp_path, clock)
         base_result = poll_cycle.run_once(snapshot=_snapshot("cal0017", "OFF3333", CLIMB), state_dir=off_base_dir, geofence=GEOFENCE_PATH)
         if base_result.get("effective_theme") != "white":
             pytest.fail("with no calendar configured and no rule, a plain detection reported "
-                "effective_theme=%r, expected the base theme 'white' unchanged from Phase 15"
+                "effective_theme=%r, expected the base theme 'white', as without the calendar feature"
                 % (base_result.get("effective_theme"),))
         return
     finally:
@@ -3232,7 +3232,7 @@ def test_main_exits_one_when_any_frame_failed_or_was_busy(tmp_path, monkeypatch,
         result = _fleet_outcomes(
             fleet_cycle.DeviceOutcome("frame1", status, "frame-detail", "frame-trace\n"),
             fleet_cycle.DeviceOutcome("frame2", "ok"))
-        monkeypatch.setattr(poll_loop, "run_fleet", lambda *args, **kwargs: result)
+        monkeypatch.setattr(poll_loop, "run_fleet", lambda *args, result=result, **kwargs: result)
         assert poll_loop.main(["--state-dir", str(tmp_path), "--geofence", GEOFENCE_PATH]) == 1
         assert "frame-detail" in capsys.readouterr().out
 

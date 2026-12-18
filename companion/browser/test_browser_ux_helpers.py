@@ -1144,8 +1144,8 @@ def _hit_area(page, selector, max_expand=64):
     if error == "no-box":
         raise AssertionError(
             "_hit_area: %r renders with a zero-size box %r, so there is no "
-            "hit area to measure at all — the Phase 22 P0 shape exactly (a "
-            "control rendered and unpressable)" % (selector, seen["visual"]))
+            "hit area to measure at all (a control rendered and "
+            "unpressable)" % (selector, seen["visual"]))
     if error == "off-screen":
         raise AssertionError(
             "_hit_area: %r's centre lies outside the viewport, so the browser "
@@ -1448,7 +1448,7 @@ def _in_both_themes(page):
 
 
 # The 360px body-overflow measurement is `_assert_no_page_overflow()` above; every control
-# plan in this phase calls it directly. A second overflow helper would be a third convention in
+# check calls it directly. A second overflow helper would be a third convention in
 # one file about what "the page" means, which is how checks come to disagree.
 
 

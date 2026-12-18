@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Self-tests for efficiency_probe.py: prove the PROBE MECHANICS work -
 each counter counts what it says it counts and restores what it patches
-- never today's inefficiency numbers. A later plan in this phase changes
-those numbers; these tests must stay green before and after every one of
-them.
+- never today's inefficiency numbers, which change as the code does;
+these tests stay green whatever those numbers are.
 """
 import os
 import sqlite3

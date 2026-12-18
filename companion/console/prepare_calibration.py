@@ -18,7 +18,6 @@ Security invariants:
   ends the calibration screen in one transaction.
 """
 import time
-import uuid
 
 from companion import audit, route_types
 from companion.console import prepare
@@ -63,14 +62,6 @@ class _Frame:
 
     def takes_window(self):
         return self.profile is not None and frame_window.takes_window(self.profile)
-
-
-def _label_id(text):
-    """`text` when it is a lower-case canonical UUID, else None."""
-    try:
-        return text if str(uuid.UUID(text)) == text else None
-    except ValueError:
-        return None
 
 
 def _find(conn, label):
@@ -122,7 +113,7 @@ def _state_answer(h, label):
 def _read_form(h):
     """(label id, action, form), or None for a request that is not well formed."""
     form = None if h.form_has_repeated_names() else prepare.read_fields(h, REQUIRED, FIELDS)
-    label = None if form is None else _label_id(form["label_id"])
+    label = None if form is None else prepare.label_id(form["label_id"])
     action = None if form is None else form["action"]
     if label is None or action not in _ACTIONS:
         return None
@@ -212,7 +203,7 @@ def _action_answer(h):
 
 
 def handle_state(h, m):
-    label = _label_id(m.captured)
+    label = prepare.label_id(m.captured)
     if label is None:
         return prepare.serve(
             h, lambda: prepare.Answer(400, prepare.INVALID, True), THROTTLE)

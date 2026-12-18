@@ -64,6 +64,13 @@ PATTERNS = [
     ("ui-spec-id", re.compile(r"\b\d{2}(?:\.\d+){2,}-\d{2}\b")),
     ("quick-task", re.compile(r"\b\d{6}-[a-z0-9]{3}\b")),
     ("phase-word", re.compile(r"\bPhase \d+\b")),
+    # A code comment that narrates the work that wrote it (the plan or phase
+    # it came from, by number or by "this"/"a later") instead of saying what
+    # the code does. Not applied to Markdown, where a log may tell history.
+    ("plan-phrase", re.compile(
+        r"\b(?:[Tt]his|[Tt]hat|[Aa] later|[Aa]n earlier|[Tt]he next|[Tt]he previous"
+        r"|[Aa] previous|[Aa] future|[Tt]his same) (?:plan|phase)\b"
+        r"|\bphase \d+(?:'s| plan)\b|\bplan \d{2}\b")),
     ("planning-path", re.compile(r"\.planning/")),
     ("bare-plan-id", re.compile(
         r"\b(?:plan|Plan) \d{1,3}-\d{2}[a-z]?\b"
@@ -74,7 +81,7 @@ PATTERNS = [
 
 # Patterns that do not apply to Markdown: documents may point at a file under
 # the planning directory, and a vendor part number is not a finding id.
-DOC_SKIPPED_PATTERNS = {"planning-path", "finding-id"}
+DOC_SKIPPED_PATTERNS = {"planning-path", "finding-id", "plan-phrase"}
 
 # A pointer to a file under the planning directory (the whole path, so the
 # plan-file name inside it is not read as a history id either).

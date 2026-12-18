@@ -5,9 +5,8 @@
 either child and zero lost updates.
 
 This is a REGRESSION test against the pre-`poll_cycle_lock()` code shape (a
-fixed `poll_state.json.tmp` name, no cross-process lock): its RED run
-(getattr-fallback shim now removed, recorded in the plan's own SUMMARY
-instead) reproduced the bug this plan fixes - 4 of 5 runs failed with
+fixed `poll_state.json.tmp` name, no cross-process lock): against that
+shape it reproduced the bug the lock fixes - 4 of 5 runs failed with
 FileNotFoundError on the shared poll_state.json.tmp, one happened to pass.
 """
 import os

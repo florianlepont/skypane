@@ -372,9 +372,3 @@ def frame_parts(state_dir, now, period=None):
         return "", items_html(diag, now)
     return period_caption_html(summary, chosen), (
         counts_items_html(summary) + items_html(diag, now, alone=False))
-
-
-def frame_items_html(state_dir, now, period=None):
-    """The rows for the frame whose state directory is `state_dir`, the
-    counts over `period` first (nothing is read for a plain user)."""
-    return frame_parts(state_dir, now, period)[1]

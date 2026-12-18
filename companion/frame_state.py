@@ -25,9 +25,8 @@ STATE_UNKNOWN = "unknown"
 #
 # `%s` placeholders only, never f-strings or `.format()`, matching every
 # other catalogue in this codebase. HEADLINE_DUE/HEADLINE_LATE are owned
-# by companion/i18n_fr/home.py's catalogue (untouched by this plan;
-# migrated later); HEADLINE_HELD is owned by this module's own
-# companion/i18n_fr/frame_state.py catalogue, migrated alongside it.
+# by companion/i18n_fr/home.py's catalogue; HEADLINE_HELD is owned by this
+# module's own companion/i18n_fr/frame_state.py catalogue.
 
 # The `%s` of HEADLINE_DUE is a relative countdown ("in 4 min"), not a clock.
 HEADLINE_DUE = i18n.msg("home.next_update", "Next refresh %s")
@@ -41,9 +40,8 @@ HEADLINE_LATE = i18n.msg(
 #
 # One computed sentence in exactly three branches, replacing every
 # hard-coded per-control latency caption this codebase used to carry.
-# DELAY_UNKNOWN is owned by companion/i18n_fr/display.py's catalogue
-# (untouched by this plan; migrated later); DELAY_DUE/DELAY_HELD are
-# owned by this module's own catalogue.
+# DELAY_UNKNOWN is owned by companion/i18n_fr/display.py's catalogue;
+# DELAY_DUE/DELAY_HELD are owned by this module's own catalogue.
 
 DELAY_DUE = i18n.msg(
     "frame_state.applies_at_the_next_wake_around",

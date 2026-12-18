@@ -19,7 +19,7 @@ import os
 import time
 from typing import NamedTuple
 
-from server import wifi_setup_result
+from server import atomic_io, wifi_setup_result
 from server.atomic_io import atomic_write
 from server.firmware import versions
 
@@ -126,11 +126,7 @@ def setup_open(state_dir: str, last_check_in: float, now: float) -> bool:
 
 def cancel(state_dir: str) -> bool:
     """Removes the pending request. True when there was one."""
-    try:
-        os.unlink(_path(state_dir))
-    except FileNotFoundError:
-        return False
-    return True
+    return atomic_io.remove_file(_path(state_dir))
 
 
 def take(state_dir: str, fw_version: object, now: float | None = None) -> bool:

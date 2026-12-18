@@ -69,8 +69,6 @@ _ALL_FRAMES = i18n.msg("retours.all_frames", "All frames")
 _FRAME_FILTER = i18n.msg("retours.frame_filter", "Frame")
 _UNAVAILABLE = i18n.msg(
     "retours.unavailable", "Feedback unavailable right now. Reload the page.")
-_TODAY = i18n.msg("admin_lifecycle.day_today", "Today")
-_YESTERDAY = i18n.msg("admin_lifecycle.day_yesterday", "Yesterday")
 _OLDER = i18n.msg("admin_lifecycle.older", "Older")
 _NEWER = i18n.msg("admin_lifecycle.newer", "Newer")
 _PAGER_LABEL = i18n.msg("retours.pages", "Feedback pages")
@@ -165,15 +163,6 @@ def _local(epoch):
         ui_time.display_zone())
 
 
-def _day_label(day, today):
-    date = "%d %s" % (day.day, ui_time.month_abbr(day.month))
-    if day == today:
-        return "%s · %s" % (i18n.t(_TODAY), date)
-    if day == today - datetime.timedelta(days=1):
-        return "%s · %s" % (i18n.t(_YESTERDAY), date)
-    return date if day.year == today.year else "%s %d" % (date, day.year)
-
-
 def _date_text(epoch):
     """"17 Dec 2026, 14:32" in the display zone."""
     moment = _local(epoch)
@@ -205,7 +194,7 @@ def _rows_html(view):
         row_day = _local(row.created_at).date()
         if row_day != day:
             day, index = row_day, 0
-            parts.append('<li class="retours-day">%s</li>' % _esc(_day_label(day, today)))
+            parts.append('<li class="retours-day">%s</li>' % _esc(ui_time.day_label(day, today)))
         parts.append(row_html(row, view.now, index % 2 == 0, row.id == view.current_id))
         index += 1
     return '<ul class="group retours-list" aria-label="%s">%s</ul>' % (

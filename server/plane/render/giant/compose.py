@@ -61,9 +61,13 @@ def band_mask(size: Size) -> Image.Image:
     return mask
 
 
-def _lettering_box(size: Size, shrink: bool) -> Box:
+def lettering_box(size: Size, shrink: bool,
+                  box_frac: Tuple[float, float, float, float] = LETTERING_BOX_FRAC) -> Box:
+    """Pixel box of the lettering block, from `box_frac` (fractions of width,
+    height, width, height); `shrink` keeps the top and cuts the height to the
+    squeezed-block share."""
     w, h = size
-    x0, y0, x1, y1 = LETTERING_BOX_FRAC
+    x0, y0, x1, y1 = box_frac
     top, bottom = round(y0 * h), round(y1 * h)
     if shrink:
         bottom = top + round((bottom - top) * SHRINK_BLOCK_FRAC)
@@ -278,7 +282,7 @@ def _compose(size: Size, flight: object, state: str, route: object, pairing: Pai
         canvas.paste(ink_index(pairing.lettering_ink), (0, 0), band)
     result, is_airline = lettering_split(route, state, flight=flight)
     lettering.paint_lines(
-        canvas, result.lines, _lettering_box(size, result.shrink_block),
+        canvas, result.lines, lettering_box(size, result.shrink_block),
         ink_index(pairing.lettering_ink), band,
         field_pattern(pairing, size) if band is not None else None)
     path = _aircraft_path(flight, route, state_dir)

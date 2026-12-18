@@ -415,7 +415,7 @@ def test_the_floor_saves_to_disk_with_scripts_blocked_after_the_gate_simplifies(
         if not submit.is_visible():
             raise AssertionError(
                 "the fallback submit rendered but is not VISIBLE with scripts blocked "
-                "after the save - this is precisely the shape Phase 22's P0 took")
+                "after the save, so a script-free save cannot be made")
 
 
 def test_the_bar_settles_the_field_disk_agree_and_the_bar_hides(new_context, make_app_server):

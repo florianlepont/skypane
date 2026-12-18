@@ -340,7 +340,7 @@ def test_attempt_table_thread_safety():
             for _ in range(200):
                 attempt_id, _ = table.create("/")
                 table.pop(attempt_id)
-        except Exception as exc:  # noqa: BLE001 - surfaced by the assert below
+        except Exception as exc:  # surfaced by the assert below
             failures.append(exc)
 
     threads = [threading.Thread(target=worker) for _ in range(8)]

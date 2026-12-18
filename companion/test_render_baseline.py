@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Rendered-HTML and unauthenticated-response equality against the
 committed baseline (`companion/testdata/render_baseline.json`) — the
-"no rendered-output change" proof this behaviour-preserving refactor
-phase is verified against, and the route-gate baseline a later plan's
-route-table test compares against.
+"no rendered-output change" proof a behaviour-preserving refactor is
+verified against, and the route-gate baseline the route-table test
+compares against.
 
 Both tests share `companion_render_snapshot`'s own capture/freeze
 machinery with the CLI that generated the committed baseline (never a

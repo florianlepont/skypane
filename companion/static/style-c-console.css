@@ -12,8 +12,7 @@
 }
 
 .fleet-group__item .page-section,
-.fleet-group__item .theme-status,
-.fleet-group__item .data-card {
+.fleet-group__item .theme-status {
   padding: 0;
 }
 
@@ -59,10 +58,6 @@ html.js-early .dirty-bar[data-dirty-wait] {
 
 .audit-event details[open] > summary .audit-event__chevron {
   transform: rotate(-90deg);
-}
-
-.data-cards ~ .data-table-wrap {
-  display: none;
 }
 
 /* The area under the line fades out downwards: a mask on the nested layer,

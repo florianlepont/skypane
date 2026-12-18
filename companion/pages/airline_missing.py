@@ -12,7 +12,6 @@ through `escape_html`.
 import companion.i18n as i18n
 import companion.layout as layout
 from companion.layout import escape_html
-from companion.pages import airline_families
 from server.plane import enrich, illustrations, manual_resolutions
 
 ADD_TEXT = i18n.msg("airlines.missing_add", "Illustration")
@@ -61,10 +60,6 @@ def promoted(state_dir, registry, taken):
         if illustrations.has_pictures(key, state_dir):
             found[name] = prefix
     return found
-
-
-def _family_label(sub):
-    return airline_families.family_label(sub["slug"]) or sub["code"]
 
 
 def todo_items(row):

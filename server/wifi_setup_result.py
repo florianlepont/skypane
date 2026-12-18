@@ -16,6 +16,7 @@ import os
 import time
 from typing import NamedTuple
 
+from server import atomic_io
 from server.atomic_io import atomic_write
 
 FILE_NAME = "wifi_setup_result.json"
@@ -143,8 +144,4 @@ def site_state(result: Result | None, now: float | None = None) -> str | None:
 def clear(state_dir: str) -> bool:
     """Forgets the result (an acknowledgement, or a new request). True when
     there was one. Raises OSError when it cannot be removed."""
-    try:
-        os.unlink(_path(state_dir))
-    except FileNotFoundError:
-        return False
-    return True
+    return atomic_io.remove_file(_path(state_dir))

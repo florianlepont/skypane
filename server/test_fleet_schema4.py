@@ -106,7 +106,7 @@ def test_migrating_again_is_a_noop_and_concurrent_upgraders_agree(state_dir):
             barrier.wait()
             fleet_db.migrate_schema(c)
             versions.append(fleet_db.schema_version(c))
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             errors.append(exc)
         finally:
             c.close()

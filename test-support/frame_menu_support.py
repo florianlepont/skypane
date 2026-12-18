@@ -54,16 +54,3 @@ def open_menu(page):
 def close_menu_with_escape(page):
     page.keyboard.press("Escape")
     page.wait_for_function(MENU_IS_CLOSED)
-
-
-def click_add(page):
-    """Open the popover and choose its Add a frame row."""
-    open_menu(page)
-    page.locator(ADD).click()
-
-
-def click_add_without_script(page):
-    """Open the native disclosure and follow the Add a frame row (no waits that
-    need page script)."""
-    page.locator(BUTTON).click()
-    page.locator(ADD).click()

@@ -9,6 +9,7 @@ icon_html, LOCAL_TZ, the month-abbreviation tables) plus companion.i18n/
 companion.prefs; no import from ui_nav, ui_components, ui_shell or a page
 module.
 """
+import datetime as _dt
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -75,9 +76,7 @@ _AGE_UNIT_SUFFIX_FR = {
 
 # The four wordings relative_age_text()/relative_future_text() pass to
 # i18n.t_lang() below, hoisted from inline literals to module-level
-# Messages. Each id is owned by companion/i18n_fr/health.py's catalogue
-# (untouched by this plan; migrated later), so the id-with-no-BY_ID-entry
-# fallback keeps every one of these resolving until then.
+# Messages. Each id is owned by companion/i18n_fr/health.py's catalogue.
 _JUST_NOW_TEXT = i18n.msg("health.just_now", "just now")
 _AGO_TEXT = i18n.msg("health.ago", "%s ago")
 _IN_A_MOMENT_TEXT = i18n.msg("health.in_a_moment", "in a moment")
@@ -204,8 +203,7 @@ def duration_text(seconds, lang=None):
 RELATIVE_QUANTITY_MARK = "#"
 # Each of the eight bucket wordings below, plus RELATIVE_WAITING_TEXT,
 # is a Message: relative_copy_attrs() passes every one to i18n.t_lang(),
-# and every id is owned by companion/i18n_fr/health.py's catalogue
-# (untouched by this plan; migrated later).
+# and every id is owned by companion/i18n_fr/health.py's catalogue.
 RELATIVE_PAST_SECONDS_TEXT = i18n.msg("health.s_ago", "#s ago")
 RELATIVE_PAST_MINUTES_TEXT = i18n.msg("health.m_ago", "#m ago")
 RELATIVE_PAST_HOURS_TEXT = i18n.msg("health.h_ago", "#h ago")
@@ -570,3 +568,19 @@ def local_timestamp_html(ts, now_ts, fallback="", lang=None):
     return '<span class="tnum" title="%s">%s</span>' % (
         escape_html(local_clock_text(parsed, _FULL_TIMESTAMP_SENTINEL_NOW, lang=lang)),
         escape_html(local_clock_text(parsed, parse_iso(now_ts), lang=lang)))
+
+
+_DAY_TODAY_TEXT = i18n.msg("admin_lifecycle.day_today", "Today")
+_DAY_YESTERDAY_TEXT = i18n.msg("admin_lifecycle.day_yesterday", "Yesterday")
+
+
+def day_label(day, today):
+    """The heading of a day in a dated list: "Today · 11 Dec",
+    "Yesterday · 10 Dec", then "9 Dec" (with the year when it is not this
+    year). `day` and `today` are dates in the display zone."""
+    date = "%d %s" % (day.day, month_abbr(day.month))
+    if day == today:
+        return "%s · %s" % (i18n.t(_DAY_TODAY_TEXT), date)
+    if day == today - _dt.timedelta(days=1):
+        return "%s · %s" % (i18n.t(_DAY_YESTERDAY_TEXT), date)
+    return date if day.year == today.year else "%s %d" % (date, day.year)

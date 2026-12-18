@@ -36,7 +36,7 @@ def test_layout_renders_legally_with_lettering(layout, pairing):
     canvas = _render(layout, pairing)
     assert canvas.size == SIZE and canvas.mode == "P"
     assert_giant_palette(canvas, ink_index(PAIRINGS[pairing].field_ink))
-    box = compose._lettering_box(SIZE, False)
+    box = compose.lettering_box(SIZE, False)
     ink = ink_index(PAIRINGS[pairing].lettering_ink)
     region = canvas.crop(box).getcolors(maxcolors=256)
     assert any(value == ink and count > 1000 for count, value in region)

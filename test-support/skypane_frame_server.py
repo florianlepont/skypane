@@ -17,7 +17,7 @@ import time
 import urllib.error
 import urllib.request
 
-from skypane_test_support import child_env
+from skypane_test_support import child_env, read_text_or_empty
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
@@ -101,11 +101,7 @@ class FrameServer:
         raise RuntimeError("byos_server.py did not start:\n%s" % self.stdout_text())
 
     def stdout_text(self) -> str:
-        try:
-            with open(self.stdout_path) as fh:
-                return fh.read()
-        except OSError:
-            return ""
+        return read_text_or_empty(self.stdout_path)
 
     def stop(self) -> None:
         if self.proc is None:

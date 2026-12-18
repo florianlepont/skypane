@@ -294,7 +294,7 @@ def test_fleet_two_threads_migrating_one_fresh_file_both_succeed(tmp_path):
             barrier.wait()
             fleet_db.migrate_schema(conn)
             versions.append(_version(conn))
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             errors.append(exc)
         finally:
             conn.close()
@@ -672,7 +672,7 @@ def test_history_two_threads_opening_a_fresh_file_both_succeed(tmp_path):
             conn = _history_conn(tmp_path)
             versions.append(_version(conn))
             conn.close()
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             errors.append(exc)
 
     threads = [threading.Thread(target=run) for _ in range(2)]
@@ -764,7 +764,7 @@ def test_history_two_schema_runs_racing_on_separate_connections(tmp_path):
             conn.execute("PRAGMA busy_timeout=5000")
             barrier.wait()
             history_db.init_schema(conn)
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             errors.append(exc)
         finally:
             conn.close()

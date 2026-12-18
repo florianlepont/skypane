@@ -164,24 +164,24 @@ def test_filter_in_geofence_drops_out_of_bbox_and_positionless(geofence):
     assert {"39d300", "39dd01"} <= matched_hexes, "real in-bbox hexes missing from filtered result: %r" % matched_hexes
 
 
-def test_select_runway3_aircraft_picks_lowest_altitude(geofence):
-    """select_runway3_aircraft picks 39d300 (450ft beats 800ft)"""
+def test_select_aircraft_for_runway_picks_lowest_altitude(geofence):
+    """select_aircraft_for_runway picks 39d300 (450ft beats 800ft)"""
     fixture = load_fixture("geofence_multi_aircraft.json")
     winner = detect.select_aircraft_for_runway(fixture["ac"], geofence)
     assert winner is not None, "expected a winner, got None"
     assert winner["hex"] == "39d300", "expected hex 39d300 (450ft), got %r" % (winner["hex"],)
 
 
-def test_select_runway3_aircraft_on_ground_beats_airborne(geofence):
-    """select_runway3_aircraft: on-ground beats 800ft airborne"""
+def test_select_aircraft_for_runway_on_ground_beats_airborne(geofence):
+    """select_aircraft_for_runway: on-ground beats 800ft airborne"""
     fixture = load_fixture("geofence_on_ground.json")
     winner = detect.select_aircraft_for_runway(fixture["ac"], geofence)
     assert winner is not None, "expected a winner, got None"
     assert winner["hex"] == "3985a7", "expected hex 3985a7 (on-ground), got %r" % (winner["hex"],)
 
 
-def test_select_runway3_aircraft_empty_returns_none(geofence):
-    """select_runway3_aircraft returns None for an empty snapshot"""
+def test_select_aircraft_for_runway_empty_returns_none(geofence):
+    """select_aircraft_for_runway returns None for an empty snapshot"""
     fixture = load_fixture("geofence_empty.json")
     winner = detect.select_aircraft_for_runway(fixture["ac"], geofence)
     assert winner is None, "expected None for an empty geofence snapshot, got %r" % (winner,)
@@ -195,8 +195,8 @@ def test_selected_record_callsign_is_stripped(geofence):
     assert winner.get("callsign") == "TVF23WV", "expected stripped callsign 'TVF23WV', got %r" % (winner.get("callsign"),)
 
 
-def test_select_runway3_aircraft_deterministic_under_shuffle(geofence):
-    """select_runway3_aircraft is deterministic under input reordering"""
+def test_select_aircraft_for_runway_deterministic_under_shuffle(geofence):
+    """select_aircraft_for_runway is deterministic under input reordering"""
     fixture = load_fixture("geofence_multi_aircraft.json")
     aircraft = list(fixture["ac"])
     first = detect.select_aircraft_for_runway(aircraft, geofence)
@@ -210,7 +210,7 @@ def test_select_runway3_aircraft_deterministic_under_shuffle(geofence):
 
 
 def test_multi_aircraft_winner_has_aircraft_type(geofence):
-    """select_runway3_aircraft: multi-aircraft winner's aircraft_type is B738"""
+    """select_aircraft_for_runway: multi-aircraft winner's aircraft_type is B738"""
     fixture = load_fixture("geofence_multi_aircraft.json")
     winner = detect.select_aircraft_for_runway(fixture["ac"], geofence)
     assert winner is not None, "expected a winner"
@@ -218,7 +218,7 @@ def test_multi_aircraft_winner_has_aircraft_type(geofence):
 
 
 def test_on_ground_winner_has_aircraft_type(geofence):
-    """select_runway3_aircraft: on-ground winner's aircraft_type is A320"""
+    """select_aircraft_for_runway: on-ground winner's aircraft_type is A320"""
     fixture = load_fixture("geofence_on_ground.json")
     winner = detect.select_aircraft_for_runway(fixture["ac"], geofence)
     assert winner is not None, "expected a winner"
@@ -226,7 +226,7 @@ def test_on_ground_winner_has_aircraft_type(geofence):
 
 
 def test_no_type_key_yields_none(geofence):
-    """select_runway3_aircraft: a record with no t key yields aircraft_type None"""
+    """select_aircraft_for_runway: a record with no t key yields aircraft_type None"""
     fixture = load_fixture("geofence_multi_aircraft.json")
     winner_record = next(ac for ac in fixture["ac"] if ac["hex"] == "39d300")
     no_type_record = dict(winner_record)
@@ -239,7 +239,7 @@ def test_no_type_key_yields_none(geofence):
 
 
 def test_malformed_type_values_never_raise(geofence):
-    """select_runway3_aircraft: malformed type values all yield aircraft_type None without raising (ASVS V5)"""
+    """select_aircraft_for_runway: malformed type values all yield aircraft_type None without raising (ASVS V5)"""
     fixture = load_fixture("geofence_multi_aircraft.json")
     winner_record = next(ac for ac in fixture["ac"] if ac["hex"] == "39d300")
     malformed_values = ["", "   ", 738, ["A320"], "../../etc/passwd"]
@@ -276,7 +276,7 @@ def test_wrong_runway_fixture_reproduces_the_precondition(geofence):
 
 
 def test_wrong_runway_is_rejected(geofence):
-    """select_runway3_aircraft rejects the real runway-20 departure 39de4a (the reported false positive)"""
+    """select_aircraft_for_runway rejects the real runway-20 departure 39de4a (the reported false positive)"""
     # THE REGRESSION. hex 39de4a (TVF12ZW) was captured live on
     # 2026-08-27 being selected as "the aircraft using runway 3" while it
     # was actually departing runway 20 - climbing +2304 ft/min on track
@@ -287,7 +287,7 @@ def test_wrong_runway_is_rejected(geofence):
 
 
 def test_real_runway3_arrival_is_still_selected(geofence):
-    """select_runway3_aircraft still selects the real runway-25 arrival 347288 (no over-tightening)"""
+    """select_aircraft_for_runway still selects the real runway-25 arrival 347288 (no over-tightening)"""
     # The counter-example: the gate must not have been tightened into
     # rejecting genuine runway-3 traffic. hex 347288 (IBE05DP) was
     # captured in the same live window on final to runway 25.
@@ -947,7 +947,7 @@ def test_masking_fixture_reproduces_the_precondition(geofence):
 
 
 def test_taxiing_aircraft_no_longer_masks_real_runway3_traffic(geofence):
-    """select_runway3_aircraft: a taxiing aircraft off the pavement no longer masks a real runway-3 movement"""
+    """select_aircraft_for_runway: a taxiing aircraft off the pavement no longer masks a real runway-3 movement"""
     # THE REGRESSION. A stationary/taxiing aircraft 180m off runway 3's
     # centreline used to win selection over a real runway-3 arrival,
     # purely because effective_altitude_ft() scores every on-ground
@@ -1051,7 +1051,7 @@ def test_pavement_pair_reproduces_the_precondition(geofence):
 
 
 def test_selection_is_provider_independent(geofence):
-    """select_runway3_aircraft: two feeds differing only in seen_pos select the SAME aircraft"""
+    """select_aircraft_for_runway: two feeds differing only in seen_pos select the SAME aircraft"""
     # THE REGRESSION, part 1 - the tie-break itself. Two feeds handed the
     # same two real aircraft at the same positions must select the same
     # one. Pre-fix the arbiter was `seen_pos`, a per-provider staleness

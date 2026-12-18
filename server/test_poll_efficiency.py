@@ -22,8 +22,8 @@ runs inside one `history_db.connection_scope(state_dir)`, nested inside
     additional connection
 
 No test here asserts wall-clock timing - only counts
-(`efficiency_probe.count_db()`) and durable state, per this phase's own
-research-instrument convention.
+(`efficiency_probe.count_db()`) and durable state: wall-clock timings
+are too noisy to assert.
 """
 import os
 import sqlite3
@@ -143,7 +143,7 @@ def test_seven_research_branches_open_one_connection_and_commit_once(tmp_path, f
 
 def test_init_schema_runs_at_most_once_across_the_seven_branch_sequence(tmp_path, fake_providers):
     """All seven branches share the same `history.db` file identity - the
-    schema-once guard from plan 03 must not re-run it once per cycle.
+    schema-once guard must not re-run it once per cycle.
     """
     state_dir = str(tmp_path / "cycles-schema")
     results = _run_seven_branches(state_dir)
@@ -204,8 +204,8 @@ def test_history_write_failure_is_contained_and_the_whole_batch_rolls_back(tmp_p
 
 def test_run_once_nested_inside_an_active_connection_scope_opens_no_additional_connection(tmp_path):
     """A caller (e.g. a request dispatch) already inside `history_db.connection_scope(state_dir)` on
-    this thread, calling `run_once()`, reuses that same scope - re-entrant
-    per plan 03 - rather than opening a second connection.
+    this thread, calling `run_once()`, reuses that same scope - the scope
+    is re-entrant - rather than opening a second connection.
     """
     state_dir = str(tmp_path / "nested")
 

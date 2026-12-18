@@ -392,9 +392,7 @@ QUICK_STATE_OFF = "off"
 #
 # Each Message's id names the i18n_fr module that actually owns its
 # French translation today (health.py for "Screen", display.py for the
-# rest) — none of them is common.py/nav.py, and that catalogue stays
-# untouched by this plan; the id-with-no-BY_ID-entry fallback keeps
-# every one of these resolving until a later plan migrates that module.
+# rest) — none of them is common.py/nav.py.
 QUICK_ACTION_SCREEN_LABEL = i18n.msg("health.screen", "Screen")
 QUICK_ACTION_ON_TEXT = i18n.msg("display.on", "On")
 QUICK_ACTION_OFF_TEXT = i18n.msg("display.off", "Off")
@@ -470,7 +468,7 @@ SESSION_EXPIRED_TEMPLATE_ATTR = "data-session-expired-template"
 # replaces this old static caption. It survives as DELAY_UNKNOWN's own
 # wording (_FRAME_DELAY_UNKNOWN_TEXT below) and stays defined because
 # config_page.py still references it directly. Its id/English is owned
-# by display.py, which stays untouched by this plan.
+# by display.py's catalogue.
 QUICK_ACTION_APPLIES_SENTENCE = i18n.msg(
     "display.applies_the_next_time_the_frame_wakes_up",
     "Applies the next time the frame wakes up.")
@@ -489,9 +487,8 @@ FRAME_STRIP_HEADING = i18n.msg("home.frame", "Frame")
 # here is what companion/ui/components.py's frame_strip_html() actually
 # passes to i18n.t(). Kept byte-identical to their frame_state.py
 # counterparts. Two of the three headlines and the schedule-link text
-# below are owned by home.py's catalogue (untouched by this plan); the
-# held headline and both delay sentences are owned by frame_state.py's
-# own catalogue, migrated later in this same plan.
+# below are owned by home.py's catalogue; the held headline and both
+# delay sentences are owned by frame_state.py's own catalogue.
 _FRAME_HEADLINE_DUE_TEXT = i18n.msg("home.next_update", "Next refresh %s")
 _FRAME_HEADLINE_HELD_TEXT = i18n.msg(
     "frame_state.next_wake_around_quiet_hours",
@@ -1244,6 +1241,17 @@ def escaped_message(message):
     """The message in the visitor's language, HTML-escaped: the form a page
     writes into an element body or a quoted attribute."""
     return escape_html(i18n.t(message))
+
+
+def filled_message_html(message, *pieces_html):
+    """`message` (one "%s" per piece) in the visitor's language with each
+    placeholder replaced by an already-safe markup piece; the literal text
+    around the placeholders is escaped here."""
+    parts = i18n.t(message).split("%s")
+    html = escape_html(parts[0])
+    for piece_html, literal in zip(pieces_html, parts[1:]):
+        html += piece_html + escape_html(literal)
+    return html
 
 
 def icon_html(icon_id, size=20, extra_class=""):

@@ -865,7 +865,7 @@ def test_resolve_section_step_b_reachable_after_gap_cleared(tmp_path):
 
 def test_page_composition_order_matches_ui_spec(tmp_path):
     """the page's own top-to-bottom order is filter-bar, then
-    illustration-grid, then the shared dialog's opening tag, then its
+    airlines table, then the shared dialog's opening tag, then its
     closing tag, then (last) the resolve section's own back-link text -
     proving UI-SPEC's new page composition (resolve section moved to the
     bottom, behind the shared dialog) shipped for real"""
@@ -1025,7 +1025,7 @@ def test_phase14_task2_new_css_selectors_exhaustive(css_text):
 
     Dropped in place (rubric C): the legacy check also asserted that the
     served stylesheet's own header COMMENT (the exhaustive accent-
-    reservation list) mentions none of this plan's new selector names -
+    reservation list) mentions none of these selector names -
     a stylesheet comment carries no rendered behaviour (guard G1).
     """
     rules = css_rules(css_text)

@@ -253,7 +253,7 @@ def test_lookup_works_on_an_immutable_read_only_store(tmp_path):
         # session still resolves.
         rec = fs.lookup_session(reader, _h("t"), T0 + 600)
         assert rec is not None and rec.email == "a@example.com"
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.OperationalError):
             reader.execute("DELETE FROM sessions")
     finally:
         reader.close()
@@ -286,7 +286,7 @@ def test_sign_in_user_rolls_the_link_back_when_the_session_cannot_be_stored(conn
     uid = _user(conn)
     other = _user(conn, email="b@example.com")
     fs.create_session(conn, _h("taken"), user_id=other, principal="user", now=T0)
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         fs.sign_in_user(conn, ISS, "s1", "a@example.com", True, T0, _h("taken"))
     row = conn.execute("SELECT iss, sub FROM users WHERE id = ?", (uid,)).fetchone()
     assert (row["iss"], row["sub"]) == (None, None)

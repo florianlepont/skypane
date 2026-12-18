@@ -7,15 +7,11 @@ The measurement itself lives in `test-support/companion_structure.py`
 never `ast`/`inspect`/`tokenize`/`linecache` itself (companion/test_suite_guards.py
 rule G2) and never reads a source file as text (rule G3).
 
-Both ceilings below (`FILE_LINE_LIMIT`, `FUNCTION_LINE_LIMIT`) are now
-held with no allowlist standing in for work still owed: this phase's
-earlier plans shrank every oversized production file and split every
-overlong function, and this phase's own closing plan retired the two
-mid-phase allowances a still-in-progress snapshot once needed. The one
-file still over `FILE_LINE_LIMIT` is named, permanently, in
-`TRACKED_FILE_EXCEPTIONS` with a one-line reason; any other file or
-function crossing a ceiling from here on is a real, new offender this
-guard is meant to catch.
+Both ceilings below (`FILE_LINE_LIMIT`, `FUNCTION_LINE_LIMIT`) are held
+with no allowlist standing in for work still owed. The files allowed over
+`FILE_LINE_LIMIT` are named, permanently, in `TRACKED_FILE_EXCEPTIONS`
+with a one-line reason each; any other file or function crossing a
+ceiling is a real, new offender this guard is meant to catch.
 
 Companion test modules (`companion/test_*.py`) are outside the ceiling
 entirely: the audit findings this guard enforces scope to production
@@ -26,8 +22,8 @@ unrelated size discipline for test files does not belong in this guard.
 
 import companion_structure
 
-# Measured at this plan's base commit via companion_structure.oversized_files()
-# / long_functions() with the ceilings below. If a later run of the helper
+# Measured via companion_structure.oversized_files() / long_functions()
+# with the ceilings below. If a later run of the helper
 # disagrees with this file, trust the helper — it is the source of truth —
 # and update these sets, not the ceiling.
 FILE_LINE_LIMIT = 1500

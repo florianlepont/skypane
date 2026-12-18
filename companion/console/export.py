@@ -47,7 +47,8 @@ _UNAVAILABLE_BODY = b"History unavailable\n"
 _STORAGE_ERRORS = (sqlite3.Error, OSError, fleet_db.FleetDbError)
 
 
-def _send_plain(h, code, body):
+def send_plain(h, code, body):
+    """Answer `code` with the plain-text `body`, never cached (no body on HEAD)."""
     h.send_response(code)
     h.send_header("Content-Type", _PLAIN)
     h.send_header("Content-Length", str(len(body)))
@@ -170,15 +171,15 @@ def _write_stream(h, frames, selection):
 def handle_battery_history_get(h, m):
     selection = parse_selection(urlsplit(h.path).query)
     if selection is None:
-        return _send_plain(h, 400, _BAD_REQUEST_BODY)
+        return send_plain(h, 400, _BAD_REQUEST_BODY)
     try:
         frames = _chosen_frames(h, selection)
         if frames is not None and h.command != "HEAD":
             _record_read(h, selection)
     except _STORAGE_ERRORS:
-        return _send_plain(h, 503, _UNAVAILABLE_BODY)
+        return send_plain(h, 503, _UNAVAILABLE_BODY)
     if frames is None:
-        return _send_plain(h, 404, _UNKNOWN_FRAME_BODY)
+        return send_plain(h, 404, _UNKNOWN_FRAME_BODY)
     # The length is unknown up front, so the connection ends with the body.
     h.close_connection = True
     _send_stream_headers(h, selection)

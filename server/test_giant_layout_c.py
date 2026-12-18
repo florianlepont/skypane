@@ -41,7 +41,7 @@ def test_lettering_box_ends_above_the_aircraft(shrink):
     path = illustrations.select_illustration(ROUTE, "B738")
     content = aircraft.load_content(path, round(SIZE[0] * compose_c.AIRCRAFT_WIDTH_FRAC))
     top = round(SIZE[1] * compose_c.AIRCRAFT_CENTER_Y_FRAC) - content.size[1] // 2
-    bottom = compose_c.lettering_box(SIZE, shrink)[3]
+    bottom = compose.lettering_box(SIZE, shrink, compose_c.LETTERING_BOX_FRAC)[3]
     assert bottom + aircraft.halo_radius(SIZE) < top
     assert top + content.size[1] < round(SIZE[1] * compose.FLIGHT_TOP_FRAC)
 
@@ -49,7 +49,7 @@ def test_lettering_box_ends_above_the_aircraft(shrink):
 def test_lettering_ink_stays_in_the_upper_part():
     pairing = PAIRINGS["blue_light"]
     canvas = _render()
-    box = compose_c.lettering_box(SIZE, False)
+    box = compose.lettering_box(SIZE, False, compose_c.LETTERING_BOX_FRAC)
     ink = ink_index(pairing.lettering_ink)
     assert any(v == ink and n > 1000 for n, v in canvas.crop(box).getcolors(maxcolors=256))
     assert box[3] < SIZE[1] * 0.6

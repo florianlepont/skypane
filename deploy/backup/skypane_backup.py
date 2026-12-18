@@ -108,6 +108,17 @@ KNOWN_EXCLUDED = (
     "check_interval_experiment.json",
     # Cache of the rendered frame previews, rebuilt on demand.
     "frame_previews",
+    # Per-frame short-lived state: the reactive check-in window (minutes),
+    # a pending or just-handed "Change Wi-Fi" request, and the result bands
+    # of the last Wi-Fi setup and firmware installation (one picture within
+    # a day). A restore without them only shows a normal frame. The names
+    # are repeated from server/fast_checkins, server/wifi_setup_request,
+    # server/wifi_setup_result and server/update_result.
+    "fast_checkins.json",
+    "wifi_setup_request.json",
+    "wifi_setup_handed.json",
+    "wifi_setup_result.json",
+    "update_result.json",
 )
 
 # Per-device directories under <state>/devices/. This script is deliberately
@@ -122,6 +133,10 @@ DEVICE_INCLUDE_FILES = (
     "calendar_rules.json",
     "calendar_url.secret",
     "colour_rules.json",
+    # The getting-started wizard's progress and its end (server/wizard_state):
+    # without it a restored frame mid-wizard loses the wizard and its saved
+    # steps.
+    "wizard.json",
 )
 DEVICE_INCLUDE_DIRS = (
     "gallery",

@@ -638,7 +638,7 @@ def test_view_panel_attr_constants_all_classified():
 def test_panel_lookup_never_sets_image_src_to_empty_string(panel_lookup_js):
     """panel-lookup.js never sets image.src to the empty string anywhere in its
     comment-stripped source - /RESEARCH.md Pitfall 1's single riskiest line, the exact
-    cross-browser spurious-request bug this phase's imageless-open branch exists to avoid"""
+    cross-browser spurious-request bug the imageless-open branch exists to avoid"""
     stripped = vp.strip_js_line_and_block_comments(panel_lookup_js)
     assert 'image.src = ""' not in stripped, (
         'expected zero occurrences of image.src = "" in panel-lookup.js\'s comment-stripped '
@@ -751,8 +751,7 @@ def test_panel_lookup_prevent_default_once_correctly_positioned(panel_lookup_js)
 def test_panel_lookup_single_dialog_lookup_single_click_listener(panel_lookup_js):
     """panel-lookup.js still contains exactly one
     document.getElementById("panel-lookup-dialog") and exactly one
-    document.addEventListener("click", ...) - this plan extended the existing single mechanism
-    rather than adding a second one (own rejected alternative)"""
+    document.addEventListener("click", ...): one mechanism, never a second one"""
     dialog_count = panel_lookup_js.count('document.getElementById("panel-lookup-dialog")')
     click_count = panel_lookup_js.count('document.addEventListener("click"')
     assert dialog_count == 1, (

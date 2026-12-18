@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 
 from skypane_default_frame import frame_dir, seed_default_frame
-from skypane_test_support import REPO_ROOT, FakeProviders, child_env
+from skypane_test_support import REPO_ROOT, FakeProviders, child_env, read_text_or_empty
 
 TEST_ADMIN_EMAIL = "admin@example.test"
 # Placeholder Auth0 settings that let main() start without any identity
@@ -360,11 +360,6 @@ def _served_css(server, route):
     return body.decode("utf-8")
 
 
-def served_core_stylesheet(server):
-    """GET the core stylesheet (the one every page links) and return its text."""
-    return _served_css(server, _STYLE_ROUTE)
-
-
 def served_stylesheet(server):
     """The app's whole served stylesheet: the core sheet followed by every
     area sheet, each fetched from its route (200, text/css). Rule-level
@@ -529,11 +524,7 @@ class AppServer:
             pass  # already gone
 
     def read_stdout(self):
-        try:
-            with open(self.stdout_path) as fh:
-                return fh.read()
-        except OSError:
-            return ""
+        return read_text_or_empty(self.stdout_path)
 
     def fake_provider_calls(self):
         """The fake ADS-B/adsbdb providers' call log for THIS server's

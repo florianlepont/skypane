@@ -21,6 +21,7 @@ import companion.layout as layout
 from companion.ui import (
     components as ui_components, console_only, segmented as ui_segmented, time as ui_time)
 from companion.layout import csrf_field, escape_html
+from companion.ui.base import filled_message_html
 import companion.page_context as page_context
 import companion.wake as wake
 from server import hardware
@@ -295,18 +296,6 @@ def _mono_html(version):
     return '<span class="mono">%s</span>' % escape_html(version)
 
 
-def _fill_html(template, *pieces_html):
-    """`template` (an i18n Message with one "%s" per piece) with each
-    placeholder replaced by an already-safe markup piece; the literal
-    text around the placeholders is escaped here.
-    """
-    parts = i18n.t(template).split("%s")
-    html = escape_html(parts[0])
-    for piece_html, literal in zip(pieces_html, parts[1:]):
-        html += piece_html + escape_html(literal)
-    return html
-
-
 def _ago_html(ts, now):
     """A relative age (`<time data-relative>`) whose `title` is the full
     local date and time, or "" when `ts` is missing."""
@@ -504,7 +493,7 @@ def _cta_up_to_date(view, now):
                     if release.get("running")), {})
     installed_at = running.get("installed_now_at")
     if installed_at:
-        details.append(_fill_html(INSTALLED_AGO_TEMPLATE, _ago_html(installed_at, now)))
+        details.append(filled_message_html(INSTALLED_AGO_TEMPLATE, _ago_html(installed_at, now)))
     return (_CTA_TONE_OK, "icon-check", CTA_UP_TO_DATE_TEXT, details, "")
 
 
@@ -515,7 +504,7 @@ def _cta_available(release, now, type_html="", wake=("", False)):
         if release.get("critical") else "")
     details = [
         _mono_html(release["version"]) + " · "
-        + _fill_html(RELEASED_AGO_TEMPLATE, _ago_html(release.get("released_at"), now))
+        + filled_message_html(RELEASED_AGO_TEMPLATE, _ago_html(release.get("released_at"), now))
         + critical_html]
     note = _release_title(release)
     if note:
@@ -540,14 +529,14 @@ def _cta_for_state(view, releases, now, next_wake_text, wake_held):
         return (_CTA_TONE_NEUTRAL, "icon-info", CTA_SCHEDULED_TEXT,
                 [_mono_html(target), escape_html(sentence)], _cancel_form_html(view))
     if state == "in_progress" and target:
-        details = [_fill_html(CTA_INSTALLING_BODY_TEMPLATE, _mono_html(target))]
+        details = [filled_message_html(CTA_INSTALLING_BODY_TEMPLATE, _mono_html(target))]
         if state_ago:
             details.append(state_ago)
         return (_CTA_TONE_WARN, "icon-refresh", CTA_INSTALLING_TEXT, details, "")
     if state == "failed" and target:
-        details = [_fill_html(CTA_FAILED_BODY_TEMPLATE, _mono_html(target))]
+        details = [filled_message_html(CTA_FAILED_BODY_TEMPLATE, _mono_html(target))]
         if view.get("running_version"):
-            details.append(_fill_html(CTA_STAYS_ON_TEMPLATE, _mono_html(view["running_version"])))
+            details.append(filled_message_html(CTA_STAYS_ON_TEMPLATE, _mono_html(view["running_version"])))
         if state_ago:
             details.append(state_ago)
         retry = next((release for release in releases
@@ -600,7 +589,7 @@ def _console_running_row_html(view, now):
     running = next((release for release in view.get("releases") or []
                     if release.get("running")), {})
     installed_at = running.get("installed_now_at")
-    since = (" · " + _fill_html(INSTALLED_AGO_TEMPLATE, _ago_html(installed_at, now))
+    since = (" · " + filled_message_html(INSTALLED_AGO_TEMPLATE, _ago_html(installed_at, now))
              if installed_at else "")
     return console_only.wrap_html(
         "div", "update-cta__running",
@@ -709,7 +698,7 @@ def _history_facts(release, now):
     installed_at = release.get("installed_now_at") if release.get("running") else None
     facts = []
     if installed_at:
-        facts.append(_fill_html(INSTALLED_ON_TEMPLATE, layout.absolute_time_html(installed_at)))
+        facts.append(filled_message_html(INSTALLED_ON_TEMPLATE, layout.absolute_time_html(installed_at)))
     elif released_at:
         facts.append(layout.absolute_time_html(released_at))
     if released_at and not installed_at:

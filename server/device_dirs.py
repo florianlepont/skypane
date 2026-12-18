@@ -156,13 +156,6 @@ def wipe_device_dir(root: str, state_path: str) -> None:
         shutil.rmtree(directory)
 
 
-def devices_dir_exists(root: str) -> bool:
-    """True when `<root>/devices` exists in any form (even a dangling
-    symlink or an unreadable entry): the install has per-device state.
-    """
-    return os.path.lexists(os.path.join(root, DEVICES_DIRNAME))
-
-
 HISTORY_FILENAME = "history.db"
 
 

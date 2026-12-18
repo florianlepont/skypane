@@ -1219,21 +1219,57 @@ class TestDriftGuard:
         assert "not in include list: unclassified_state.json" in capsys.readouterr().out
 
     def test_every_persistent_filename_constant_is_backed_up_or_excluded(self):
-        from server import device_config, device_dirs, state_store
+        """Every state file name a top-level server module declares (a
+        `*_FILENAME`, `*FILE_NAME` or `*_NAME` constant naming a .json, .db,
+        .secret or .bin file) is archived or a known exclusion, so a new
+        per-frame file cannot silently miss the backup."""
+        import importlib
+        import re
 
+        # Kept under the pairing directory, which is excluded as a whole.
+        under_excluded_dir = {"fast_window.json"}
         found = []
-        for module in (device_dirs, state_store, device_config):
+        for path in sorted((_REPO_ROOT / "server").glob("*.py")):
+            if path.stem.startswith("test_") or path.stem == "conftest":
+                continue
+            module = importlib.import_module("server." + path.stem)
             for attr, value in vars(module).items():
-                if attr.endswith("_FILENAME") and isinstance(value, str):
+                if (re.search(r"(FILENAME|FILE_NAME|_NAME)$", attr) and isinstance(value, str)
+                        and re.fullmatch(r"[\w.-]+\.(json|db|secret|bin)", value)):
                     found.append((module.__name__, attr, value))
-        assert found
-        backed_up = set(skypane_backup.INCLUDE_FILES) | set(skypane_backup.DEVICE_INCLUDE_FILES)
+        assert ("server.wizard_state", "WIZARD_FILENAME", "wizard.json") in found
+        backed_up = (set(skypane_backup.INCLUDE_FILES) | set(skypane_backup.DEVICE_INCLUDE_FILES)
+                     | set(skypane_backup.SNAPSHOT_DBS))
         unclassified = sorted(
             "%s.%s = %r" % item
             for item in found
-            if item[2] not in backed_up and not skypane_backup._is_known_excluded(item[2])
+            if item[2] not in backed_up and item[2] not in under_excluded_dir
+            and not skypane_backup._is_known_excluded(item[2])
         )
         assert unclassified == []
+
+    def test_newer_per_frame_files_are_archived_or_skipped_without_drift(self, tmp_path, capsys):
+        from server import fast_checkins, update_result, wifi_setup_request, wifi_setup_result
+        from server import wizard_state
+
+        state_dir = tmp_path / "state"
+        _seed_minimal_state(state_dir)
+        ddir = _seed_device(state_dir)
+        skipped = (fast_checkins.FILENAME, wifi_setup_request.FILE_NAME,
+                   wifi_setup_request.HANDED_NAME, wifi_setup_result.FILE_NAME,
+                   update_result.FILE_NAME)
+        for name in skipped + (wizard_state.WIZARD_FILENAME,):
+            (ddir / name).write_text("{}")
+
+        rc, archive_dir = _run_backup(tmp_path)
+
+        assert rc == 0
+        members = _members(archive_dir / _archive_names(archive_dir)[0])
+        base = "devices/" + _DEV + "/"
+        assert base + wizard_state.WIZARD_FILENAME in members
+        for name in skipped:
+            assert base + name not in members
+        assert "not in include list" not in capsys.readouterr().out
 
 
 class TestRestoreThenMigrate:

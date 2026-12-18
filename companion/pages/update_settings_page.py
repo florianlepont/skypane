@@ -12,7 +12,7 @@ Frame settings until the owner installs it or switches automatic updates on.
 """
 from companion import i18n, layout
 from companion.ui import components as ui_components, console_only, groups as ui_groups
-from companion.ui.base import escape_html, icon_html
+from companion.ui.base import escape_html, filled_message_html, icon_html
 
 # The retired page address, which now redirects to Frame settings.
 UPDATE_SETTINGS_ROUTE = "/update-settings"
@@ -132,16 +132,6 @@ def _mono(version):
     return '<span class="mono">%s</span>' % escape_html(version)
 
 
-def _fill(template, *pieces_html):
-    """`template` with each "%s" replaced by an already-safe piece; the text
-    around the placeholders is escaped here."""
-    parts = i18n.t(template).split("%s")
-    html = escape_html(parts[0])
-    for piece_html, literal in zip(pieces_html, parts[1:]):
-        html += piece_html + escape_html(literal)
-    return html
-
-
 def _csrf_and_hidden(**fields):
     return "".join(
         '<input type="hidden" name="%s" value="%s">' % (escape_html(name), escape_html(value))
@@ -163,9 +153,9 @@ def _installed_row(facts):
     word, tone, dot = _RESULT_PILLS[result["kind"]]
     at_html = layout.absolute_time_html(result.get("at"))
     if result["kind"] == "installed":
-        detail_html = _fill(_DETAIL_INSTALLED, at_html)
+        detail_html = filled_message_html(_DETAIL_INSTALLED, at_html)
     else:
-        detail_html = _fill(_RESULT_DETAILS[result["kind"]], _mono(result["version"]), at_html)
+        detail_html = filled_message_html(_RESULT_DETAILS[result["kind"]], _mono(result["version"]), at_html)
     return ui_groups.row(
         i18n.t(_ROW_INSTALLED), detail_html=detail_html, extra_class=INSTALLED_CLASS,
         value_html=value_html + ui_components.pill_html(i18n.t(word), tone, dot_class=dot))

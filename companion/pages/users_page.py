@@ -375,11 +375,6 @@ def _post_form(row, suffix, css, inner_html):
             _esc(_action_path(row, suffix)), css, _ui().csrf_field(), inner_html))
 
 
-def _guard_ids(row):
-    return ["users-guard-%d-%s" % (row.user_id, name)
-            for name, on in (("self", row.is_self), ("last", row.is_last_admin)) if on]
-
-
 def _guard_html(row):
     notes = ""
     if row.is_self:

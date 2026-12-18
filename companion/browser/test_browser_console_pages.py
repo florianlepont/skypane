@@ -476,7 +476,7 @@ def test_a_phone_computes_the_same_with_and_without_the_console_lists_sheet(new_
     assert with_sheets == without
 
 
-# --- touch: the same drawing and invisible 44px hit areas, on every page of this plan ---------
+# --- touch: the same drawing and invisible 44px hit areas, on every Console page ------------
 
 _TOUCH_CONTROLS = (
     "main :is(button, .btn, a.pair-link, a.fleet-back, .console-back, "

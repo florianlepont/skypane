@@ -194,8 +194,6 @@ _COUNT_OF_ONE = i18n.msg("admin_lifecycle.one_event_of", "1 of %d events")
 _SEARCH_LABEL = i18n.msg("admin_lifecycle.search_events", "Search events")
 _SEARCH_PLACEHOLDER = i18n.msg(
     "admin_lifecycle.search_events_placeholder", "User, frame, action…")
-_TODAY = i18n.msg("admin_lifecycle.day_today", "Today")
-_YESTERDAY = i18n.msg("admin_lifecycle.day_yesterday", "Yesterday")
 _NO_MATCH_HEADING = i18n.msg("admin_lifecycle.no_event_matches_search", "No event matches “%s”")
 _NO_MATCH_BODY = i18n.msg(
     "admin_lifecycle.no_event_matches_search_body",
@@ -487,20 +485,9 @@ def _local_day(ts):
         ui_time.display_zone()).date()
 
 
-def _day_label(day, today):
-    """"Today · 11 Dec", "Yesterday · 10 Dec", then "9 Dec" (with the year when it
-    is not this year)."""
-    date = "%d %s" % (day.day, ui_time.month_abbr(day.month))
-    if day == today:
-        return "%s · %s" % (i18n.t(_TODAY), date)
-    if day == today - datetime.timedelta(days=1):
-        return "%s · %s" % (i18n.t(_YESTERDAY), date)
-    return date if day.year == today.year else "%s %d" % (date, day.year)
-
-
 def _day_heading_html(day, today):
     return '<li class="audit-day" %s>%s</li>' % (
-        console_only.CONSOLE_ONLY_ATTRS, _esc(_day_label(day, today)))
+        console_only.CONSOLE_ONLY_ATTRS, _esc(ui_time.day_label(day, today)))
 
 
 def _events_html(view):

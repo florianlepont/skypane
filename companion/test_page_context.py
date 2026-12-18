@@ -119,7 +119,7 @@ def test_page_context_getattr_keeps_a_raising_loader_pending_for_retry():
 
     ctx = page_context.PageContext({}, {"calendar_drift": _flaky_load})
     with pytest.raises(RuntimeError):
-        ctx.calendar_drift
+        _ = ctx.calendar_drift
     assert ctx.is_resolved("calendar_drift") is False, (
         "expected the field to remain a pending loader after the raise")
     assert ctx.calendar_drift == "computed on retry"
@@ -131,7 +131,7 @@ def test_page_context_undeclared_attribute_raises():
     silent None - a typo in a page module or a test's ctx now fails loudly"""
     ctx = page_context.PageContext({"state_dir": "state-dir-placeholder"}, {})
     with pytest.raises(AttributeError):
-        ctx.nonsense
+        _ = ctx.nonsense
 
 
 def test_coerce_returns_a_pagecontext_instance_unchanged():

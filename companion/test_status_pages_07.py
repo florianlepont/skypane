@@ -213,7 +213,7 @@ def test_style_css_carries_no_stray_comment_terminator(css_text):
     — the structural guard for a real parse-error class that drops whole rules while leaving the
     source text a string-comparison harness reads as correct.
 
-    Guards against a real defect this plan found and fixed: an earlier edit appended a note to an
+    Guards against a real defect: an edit once appended a note to an
     existing block comment AFTER that comment's own closing marker, leaving a terminator with no
     opener — everything from it to the next brace then parsed as part of the following selector,
     silently dropping the rule that follows. No parsed-rule assertion could see this: the file
@@ -598,8 +598,8 @@ def test_dot_modifier_classes_are_exactly_five_no_new_class_added(css_text):
     """style.css declares exactly the five .dot--* modifier classes (ok/warn/error/off/hollow) and no
     sixth — the structural replacement for the legacy check's own raw `css_source.count("dot--")
     == 9` sub-clause (this module's own docstring explains why: 5 of that count's 9 substring
-    occurrences are prose inside comments, and only 4 are real selectors). This plan adds no new
-    dot class, which is what the original pinned count was protecting."""
+    occurrences are prose inside comments, and only 4 are real selectors). No other dot class
+    exists, which is what the original pinned count was protecting."""
     dot_selector_re = re.compile(r"^\.dot--([a-z]+)$")
     found = set()
     for rule in css_rules(css_text):
@@ -609,7 +609,7 @@ def test_dot_modifier_classes_are_exactly_five_no_new_class_added(css_text):
                 found.add(match.group(1))
     assert found == {"ok", "warn", "error", "off", "hollow"}, (
         "expected exactly the five .dot--* modifier classes (ok/warn/error/off/hollow), got %r — a new "
-        "one appearing here means this plan (or a later one) added a dot class" % (found,))
+        "one appearing here means a dot class was added" % (found,))
 
 
 # =============================================================================
@@ -889,8 +889,8 @@ def test_freshness_js_breathes_only_from_the_loops_own_state(freshness_js, css_t
     for untouched in ("RETRY_BASE_MS", "RETRY_CEILING_MS = 600000",
                       "function failAndRetry()", "inFlight", "isEqualNode"):
         assert untouched in js, (
-            "expected 22-15's own %r to survive untouched — this plan adds the two things T13 "
-            "deliberately left for Phase 23 and re-implements none of it" % (untouched,))
+            "expected the retry and in-flight logic's %r to survive untouched: the live "
+            "refresh adds to it and re-implements none of it" % (untouched,))
     # The dot's own selector and class must agree with the Python that
     # renders the element and the CSS that animates it.
     assert health_page.REFRESH_LIVE_DOT_ATTR in js, (

@@ -71,7 +71,7 @@ def _run_cli(tag, image, out, repo, notes_md=None, extra=()):
 def two_release_repo(tmp_path):
     """Commits A (firmware/x), B (server/y), tag fw-v1.0.0, C
     (firmware/z "fix panel"), D (docs), E (firmware/w "add ota"), tag
-    fw-v1.1.0 -- the exact history this plan's behaviour block names.
+    fw-v1.1.0.
     """
     repo = _init_repo(tmp_path / "repo")
     _commit(repo, "firmware/x.c", "int x;\n", "add x")
