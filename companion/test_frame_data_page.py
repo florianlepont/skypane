@@ -521,12 +521,12 @@ def test_the_compliance_left_out_list_matches_the_field_use_table():
     assert listed == left_out
 
 
-def test_the_owners_legal_reading_of_feedback_is_an_open_checklist_item():
+def test_the_owners_legal_reading_of_feedback_is_a_recorded_checklist_item():
     checklist = _subsection("Before the first frame leaves home")
     items = [item for item in re.split(r"^- ", checklist, flags=re.M)[1:]
              if "CNIL/GDPR" in item]
     assert len(items) == 1
     item = " ".join(items[0].split())
-    assert item.startswith("[ ] ")
-    for words in ("tester feedback", "other households", "owner's decision"):
+    assert item.startswith("[x] ")
+    for words in ("tester feedback", "other households", "owner's decision", "Recorded"):
         assert words in item, words
