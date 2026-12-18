@@ -9,6 +9,7 @@ output is round-tripped through server.firmware.registry.publish_release
 to prove it is the real shape the registry expects.
 """
 import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -312,9 +313,36 @@ def test_a_release_whose_commits_are_all_housekeeping_has_no_notes(tmp_path):
     assert "No firmware/ changes recorded" in notes_md.read_text()
 
 
-def test_no_shell_true_in_the_script():
-    text = _SCRIPT.read_text()
-    assert "shell=True" not in text
+def _load_script():
+    spec = importlib.util.spec_from_file_location("fw_release_manifest", _SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_every_child_process_gets_an_argument_list_never_a_shell(
+        two_release_repo, tmp_path, monkeypatch):
+    """A full manifest-and-notes run hands every child process an argument
+    list with no shell: each spawn goes through `subprocess.Popen`, which
+    records it here before running it."""
+    spawned = []
+    real_init = subprocess.Popen.__init__
+
+    def recording_init(self, args, *rest, **kwargs):
+        spawned.append((args, kwargs.get("shell", False)))
+        real_init(self, args, *rest, **kwargs)
+
+    monkeypatch.setattr(subprocess.Popen, "__init__", recording_init)
+    image = _make_image(tmp_path / "skypane.bin")
+    out = tmp_path / "release.json"
+    argv = ["--tag", "fw-v1.1.0", "--image", str(image), "--out", str(out),
+            "--repo", str(two_release_repo), "--notes-md", str(tmp_path / "notes.md")]
+    assert _load_script().main(argv) == 0
+    assert json.loads(out.read_text())["notes"] == ["Add ota", "Fix panel"]
+    assert spawned, "the run spawned no git process"
+    for args, shell in spawned:
+        assert not shell, args
+        assert isinstance(args, (list, tuple)), args
 
 
 def test_manifest_declares_hardware_type_and_derived_build(two_release_repo, tmp_path):

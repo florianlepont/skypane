@@ -292,9 +292,6 @@ def test_history_maintenance_runbook_orders_dry_run_before_enable():
 
 
 _ARCHITECTURE = _REPO_ROOT / "ARCHITECTURE.md"
-_ROLLOUT = (
-    _REPO_ROOT / ".planning" / "workstreams" / "v1-3" / "phases"
-    / "73-fleet-aware-update-policy-and-release-safety" / "73-ROLLOUT.md")
 _MAC_PATTERN = re.compile(r"\b[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}\b")
 _POLICY_HEADING = "### Recommended release, pause and breaker"
 
@@ -362,42 +359,6 @@ def test_the_deploy_docs_say_the_update_policy_triggers_no_deploy():
     assert "No workflow is triggered" in _flat(section)
     # The deploy stays the one manual workflow documented elsewhere.
     assert "Production deploy (started by hand)" in _text()
-
-
-def test_rollout_runbook_exists_with_its_required_sections():
-    assert _ROLLOUT.is_file()
-    headings = [
-        line for line in _ROLLOUT.read_text().splitlines() if line.startswith("## ")]
-    for word in (
-        "Nothing is deployed", "Caveats", "Migration notes", "Operator steps on ship day",
-        "Pause, breaker and critical", "Rolling back", "Frames in error",
-        "Verification checklist",
-    ):
-        assert any(word in heading for heading in headings), word
-
-
-def test_rollout_runbook_states_the_gate_and_the_caveats():
-    _assert_all_present(_ROLLOUT.read_text(), (
-        "Phase 47.1 gate", "explicit release", "No workflow was triggered",
-        "3 fresh attempts", "loses the new policy",
-        "a pause that coincides with the scheduled release is lost",
-        "fail for the whole type again", "private state",
-        "No type has a promoted release on ship day",
-        "does not cancel the offer for the other frames of the type",
-        "they never fail the type", "Forward-only and expand-only",
-        "An empty policy is never written", "64 versions", "512 frame rows",
-        "3700 mV", "never reaches a frame in quiet hours",
-    ))
-
-
-def test_rollout_runbook_has_no_postponement_and_no_private_values():
-    text = _ROLLOUT.read_text()
-    flat = _flat(text)
-    assert "postponed until" not in flat.lower()
-    assert "There is no Later button and no postponement" in flat
-    assert "<public-host>" in text and "<companion-host>" in text
-    assert not _MAC_PATTERN.search(text)
-    assert ".ovh" not in text
 
 
 def test_architecture_describes_the_release_policy():

@@ -225,28 +225,23 @@ def test_report_top_prints_markdown_table_sorted_by_size_descending(tmp_path, ca
 # stdlib-only, same convention as test_check_comment_history's own guard
 # ---------------------------------------------------------------------------
 
-def test_stdlib_only_imports():
-    import ast as _ast
-
-    with open(TOOL_PATH) as fh:
-        tree = _ast.parse(fh.read())
-    third_party = []
-    for node in _ast.walk(tree):
-        if isinstance(node, _ast.Import):
-            names = [n.name.split(".")[0] for n in node.names]
-        elif isinstance(node, _ast.ImportFrom) and node.level == 0:
-            names = [node.module.split(".")[0]] if node.module else []
-        else:
-            continue
-        for name in names:
-            if name in sys.builtin_module_names:
-                continue
-            spec = importlib.util.find_spec(name)
-            if spec is None or spec.origin is None:
-                continue
-            if "site-packages" in spec.origin or "dist-packages" in spec.origin:
-                third_party.append(name)
-    assert third_party == [], "non-stdlib imports found: %r" % third_party
+def test_runs_on_a_bare_stdlib_interpreter(tmp_path):
+    """The tool needs nothing beyond the standard library: both
+    subcommands run to a verdict under `-I -S`, which hides site-packages,
+    so any third-party import (at load or inside a subcommand) would fail
+    them."""
+    (tmp_path / "m.py").write_text("def f():\n    a = 1\n    b = 2\n    return a + b\n")
+    bare = [sys.executable, "-I", "-S", TOOL_PATH]
+    within = subprocess.run(bare + ["check", "--max", "80", str(tmp_path)],
+                            capture_output=True, text=True)
+    assert within.returncode == 0, within.stdout + within.stderr
+    over = subprocess.run(bare + ["check", "--max", "2", str(tmp_path)],
+                          capture_output=True, text=True)
+    assert over.returncode == 1, over.stdout + over.stderr
+    assert "m.py" in over.stdout
+    report = subprocess.run(bare + ["report", "--top", "1", str(tmp_path)],
+                            capture_output=True, text=True)
+    assert report.returncode == 0, report.stdout + report.stderr
 
 
 # ---------------------------------------------------------------------------
