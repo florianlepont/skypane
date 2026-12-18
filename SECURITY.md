@@ -52,3 +52,10 @@ something that looks like a real secret, please report it as above.
 The security audit, the rotation steps for each credential, the smallest
 token scopes, and the remaining risks and follow-ups are in
 `.planning/workstreams/v1-2/phases/66-security-audit/66-AUDIT.md`.
+
+The owner command endpoint (`skypane-ops`, see "Owner command endpoint" in
+`deploy/README.md`) is a deliberate residual risk: its bearer token is as
+powerful as the owner's SSH key, outside the reviewer-gated deploy path. It
+is kept off between operator sessions, its token is rotated after each
+session, and its journal records who ran a command and how it ended but
+never the command text or output.

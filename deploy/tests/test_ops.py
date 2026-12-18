@@ -2,6 +2,7 @@
 """deploy/tests/test_ops.py -- the owner command endpoint, exercised over a
 real loopback HTTP server running real commands as the test user."""
 
+import hashlib
 import json
 import sys
 import threading
@@ -138,3 +139,19 @@ def test_read_token_requires_the_minimum_length(tmp_path):
 def test_main_refuses_to_start_without_a_token(tmp_path, capsys):
     assert skypane_ops.main(["--token-file", str(tmp_path / "missing")]) == 1
     assert "not starting" in capsys.readouterr().err
+
+
+def test_the_journal_line_names_the_run_without_the_command_text(ops_url, capsys):
+    command = "echo journal-marker-7f3a; exit 2"
+    status, result = _call(ops_url, "/api/ops/exec", {"command": command})
+    assert status == 200 and result["exit_code"] == 2
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()
+             if line.startswith("{")]
+    assert len(lines) == 1
+    entry = lines[0]
+    assert "journal-marker-7f3a" not in json.dumps(entry)
+    assert "command" not in entry
+    assert entry["event"] == "exec" and entry["exit_code"] == 2
+    assert entry["command_chars"] == len(command)
+    assert entry["command_sha256"] == hashlib.sha256(command.encode()).hexdigest()[:16]
+    assert isinstance(entry["duration_s"], float) and entry["timed_out"] is False

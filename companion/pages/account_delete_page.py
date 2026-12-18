@@ -34,6 +34,7 @@ DONE_LINE = i18n.msg(
     "account_delete.done_line", "Your data is erased. Thank you for trying SkyPane.")
 DONE_BACKUPS = i18n.msg(
     "account_delete.done_backups", "The server's backups erase themselves within 14 days.")
+CONTINUE_TO = i18n.msg("account_delete.continue_to", "the deleted account page")
 FLASH_FAILED = "account_delete_failed"
 FLASH_FAILED_TEXT = i18n.msg(
     "account_delete.failed",

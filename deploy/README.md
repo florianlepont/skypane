@@ -1965,8 +1965,22 @@ skips it by name. Timeouts go up to 900 s, and each output is capped at
 2 MiB. At most four commands run at once, and a timeout kills the whole
 process group. Ten failed attempts in a minute block a client for the rest
 of that minute. Each run writes one JSON line to the journal (client, exit
-code, duration and the first 300 characters of the command), never the
-output: `journalctl -u skypane-ops`.
+code, duration, the command's length and the first 16 hex characters of its
+SHA-256), never the command text or its output: `journalctl -u skypane-ops`.
+
+### Operating rules
+
+The endpoint sits outside the reviewer-gated deploy path, behind one bearer
+token. The owner keeps it running so that Claude sessions can operate the
+VPS; the residual risk is a stolen token, so:
+
+- Rotate the token (see "Rotate or revoke" below) whenever it may have
+  leaked, and at least when a person who held it no longer should.
+- To close the path entirely between operator sessions, disable it
+  (`sudo systemctl disable --now skypane-ops`) and enable it again when needed.
+- Never put a secret in command text or stdin: the command reaches the VPS
+  shell and the operator's own transcript. Read secrets on the VPS from
+  their files instead (`sudo cat` piped into the command that needs them).
 
 ### Turn it on (once, over SSH)
 
@@ -1995,7 +2009,8 @@ command it is running, detach the restart:
 
 ### Rotate or revoke
 
-To rotate, write a new token into `/etc/skypane/ops-token`, run
+To rotate, write a new token into `/etc/skypane/ops-token` (the same
+`token_urlsafe(48)` command as above, over SSH), run
 `sudo systemctl restart skypane-ops` and update the network secret. To
 revoke, run `sudo systemctl disable --now skypane-ops` and delete the file.
 Caddy then answers 502 on `/api/ops/`.
