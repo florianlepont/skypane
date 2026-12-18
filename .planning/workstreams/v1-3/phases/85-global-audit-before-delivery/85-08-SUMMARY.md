@@ -46,9 +46,7 @@ completed: 2026-12-18
 
 **All 16 remaining code rows fixed (#1171, #1172), ruff and mypy gates tightened to the measured state, and the register closed with 60 fixed, 1 kept, 1 to v1.4 and 11 to v1.5.**
 
-Status: complete; the run id of the final deploy of #1171 and #1172 is
-filled in at closure (`Final deploy: run PENDING` in sections/code.md and in
-the closing note of 85-AUDIT.md).
+Status: complete; #1171 and #1172 deployed in run 50307498155.
 
 ## Performance
 
@@ -80,8 +78,8 @@ the closing note of 85-AUDIT.md).
 
 ## Final deploy
 
-Deploy run: PENDING (the run that contains #1171 and #1172; recorded by the
-main session at closure).
+Deploy run: 50307498155 (main 0124e7b, contains #1171 and #1172), success,
+2026-12-18 13:44 UTC, approved by the owner.
 
 ## Deviations from Plan
 

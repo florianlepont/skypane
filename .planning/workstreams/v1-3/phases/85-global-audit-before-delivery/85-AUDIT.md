@@ -135,7 +135,7 @@ fixed and deployed or green on main. No row is `to fix` and none is `held`.
 - Code, 17 fixed: CODE-01 by #1163; CODE-02..09 and CODE-11..17 by #1171;
   CODE-10 by #1172 (the behaviour-over-source guard now covers every test
   root; the owner chose to do it now).
-- Final deploy of #1171 and #1172: run PENDING.
+- Final deploy of #1171 and #1172: run 50307498155 (main 0124e7b), success, 2026-12-18 13:44 UTC, approved by the owner.
 
 **Gates** (before, after): mypy files 106, 352 modules; ruff rule set E4,
 E7, E9, F, plus B017, B018, B023 and RUF100 (E402 declared external, 517

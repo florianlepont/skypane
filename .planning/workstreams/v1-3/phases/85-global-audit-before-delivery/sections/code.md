@@ -251,7 +251,7 @@ Measured on 2026-12-18 on branch `claude/audit-tidy-1797594341` (base
 | function size | `--max 80`, largest 80 | `--max 80`, largest 80 (`companion/ui/shell.py` `page_shell`), so not lowered | `check_function_size.py report --top 5` |
 | file size outside the companion | no gate | 1500 lines, four named exceptions | `test-support/test_production_file_ceiling.py` |
 
-Final deploy: run PENDING (filled in at closure: the deploy run that contains #1171 and #1172, its date and conclusion).
+Final deploy: run 50307498155 (main 0124e7b), success, 2026-12-18 13:44 UTC, approved by the owner.
 
 ## Register
 

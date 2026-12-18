@@ -56,9 +56,9 @@ overrides_applied: 0
 | Critical/high rows not `fixed` or kept by the owner | 0 |
 | `scripts/check_comment_history.py check` | pass |
 
-## Open at closure
+## Final deploy
 
-- Final deploy of #1171 and #1172: run PENDING (recorded by the main session).
+- None. Final deploy of #1171 and #1172: run 50307498155 (main 0124e7b), success, 2026-12-18 13:44 UTC, approved by the owner.
 - Not in this phase (closing note): an outside penetration test before any
   commercial launch, an EE04 bench re-check of the firmware, a lawyer's review.
 
