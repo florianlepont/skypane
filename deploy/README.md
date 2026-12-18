@@ -1585,6 +1585,15 @@ dashboard:
 Without these the code page still shows, no code arrives, and every typed
 code is refused; nothing else changes.
 
+With the Email connection enabled on the Regular Web Application, Auth0 may
+also offer an e-mail code on its login page. To keep the login page as it
+is, create a separate Regular Web Application (for example "SkyPane codes",
+no callback URL), enable the Email connection on it instead of on the
+sign-in application, tick its **Passwordless OTP** grant, and set its
+credentials in `/opt/skypane/skypane.env` as
+`SKYPANE_AUTH0_CODE_CLIENT_ID` and `SKYPANE_AUTH0_CODE_CLIENT_SECRET`; the
+companion then mails and checks the codes with that application.
+
 ### Environment variables
 
 Set these in `/opt/skypane/skypane.env` (`root:root 0600`; the secret

@@ -255,3 +255,14 @@ def test_spent_codes_count_towards_the_address_throttle(rig):
         assert status == 303
     status, _h, body = post_email(rig.server, cookie, INVITED)
     assert status == 429 and b"Too many tries" in body
+
+
+def test_a_dedicated_code_application_mails_the_code_when_configured(rig, monkeypatch):
+    monkeypatch.setenv(welcome_email.CODE_CLIENT_ID_ENV, "code-app-id")
+    monkeypatch.setenv(welcome_email.CODE_CLIENT_SECRET_ENV, "code-app-secret-placeholder")
+    cookie = welcome_cookie(rig.server)
+    status, headers, _b = post_email(rig.server, cookie, INVITED)
+    assert status == 303 and headers["Location"] == "/welcome/code"
+    (start,) = rig.fake.passwordless_starts
+    assert start["client_id"] == "code-app-id"
+    assert start["client_secret"] == "code-app-secret-placeholder"

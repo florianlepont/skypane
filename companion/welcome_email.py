@@ -57,6 +57,8 @@ WIZARD_ROUTE = "/start"
 _EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 _STORE_ERRORS = (sqlite3.Error, fleet_db.FleetDbError, OSError)
 ACTION_FIRST_PASSWORD = "user.first_password"
+CODE_CLIENT_ID_ENV = "SKYPANE_AUTH0_CODE_CLIENT_ID"
+CODE_CLIENT_SECRET_ENV = "SKYPANE_AUTH0_CODE_CLIENT_SECRET"
 ACTION_CODE_IDENTITY = "user.code_identity_removed"
 
 LIMIT = 5
@@ -132,13 +134,22 @@ def _sign_in_link(address):
 
 
 def _app_client(h):
-    """The sign-in application's credentials, or None without Auth0."""
+    """The application that mails and checks the codes, or None without
+    Auth0. A dedicated Auth0 application named by CODE_CLIENT_ID_ENV and
+    CODE_CLIENT_SECRET_ENV is used when both are set, so the e-mail code
+    connection need not be enabled on the sign-in application (where Auth0
+    would also offer it on the login page); otherwise the sign-in
+    application's own credentials."""
     try:
         cfg = h._auth0_config()
     except oidc.Auth0ConfigError:
         return None
     if cfg is None:
         return None
+    client_id = os.environ.get(CODE_CLIENT_ID_ENV, "").strip()
+    secret = os.environ.get(CODE_CLIENT_SECRET_ENV, "").strip()
+    if client_id and secret:
+        return auth0_management.AppClient(cfg.base_url, client_id, secret)
     return auth0_management.AppClient(cfg.base_url, cfg.client_id, cfg.client_secret)
 
 
