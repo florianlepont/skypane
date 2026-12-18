@@ -312,7 +312,7 @@ def test_a_very_long_airline_name_keeps_the_page_and_distinct_dialogs(rig):
 def test_the_page_is_french_with_french_strings(rig):
     rig.seed_history()
     body = rig.page(lang="fr")
-    for text in (">Airlines</h1>", "encore 1 pour le badge 5",
+    for text in (">Airlines</h1>", "Encore 1 pour le badge 5",
                  "Les compagnies vues par votre cadre", "Vue 12 fois", "Vue une fois",
                  "Habituelle", "Occasionnelle", "Nouveau",
                  "Première observation", "Appliquer", "Les plus vues"):
@@ -347,7 +347,7 @@ def test_the_badge_goal_follows_the_number_of_airlines_the_frame_saw(rig):
     body = _text(_main(rig.page("owner")))
     assert "4 more for the 5 badge" in body and "1 of 1 airlines" in body
     fr = _text(_main(rig.page("owner", lang="fr")))
-    assert "encore 4 pour le badge 5" in fr
+    assert "Encore 4 pour le badge 5" in fr
     for page in (body, fr):
         assert "of %d" % len(CURATED) not in page and "sur %d" % len(CURATED) not in page
 

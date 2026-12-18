@@ -108,6 +108,7 @@ MESSAGES = {
     "home.strip_heading": "Derniers vols",
     "home.strip_arrival": "Arrivée",
     "home.strip_departure": "Décollage",
+    "home.strip_age_days": "%d j",
 
     "home.stats_day": "Jour",
     "home.stats_week": "Semaine",

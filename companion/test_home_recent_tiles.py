@@ -229,6 +229,15 @@ def test_strip_in_french(tmp_path):
     assert "Voir tous les vols" in doc.select_one("a.home-strip__more").text()
 
 
+@pytest.mark.parametrize("lang, ages", (("en", ["3 h", "2 d"]), ("fr", ["3 h", "2 j"])))
+def test_strip_ages_speak_the_page_language(tmp_path, lang, ages):
+    """a tile's age uses the page's unit words, as the flight card's "il y a 2 j" does"""
+    rows = [_row(ts="2026-09-03T17:55:00+00:00"), _row(ts="2026-09-01T20:55:00+00:00")]
+    doc = _strip(rows, tmp_path, lang=lang)
+    assert [c.select_one("span").text().split(" · ")[-1]
+            for c in doc.select("figcaption")] == ages
+
+
 def test_strip_escapes_every_dynamic_part(tmp_path):
     """a hostile callsign, airline and gallery name reach the markup only as text"""
     hostile = '"><script>alert(1)</script>'

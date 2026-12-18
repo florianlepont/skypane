@@ -627,7 +627,7 @@ def test_the_new_pill_sits_in_the_card_corner_clear_of_the_picture_and_only_a_ne
 
 
 @pytest.mark.parametrize("lang,goal", [
-    ("en", "2 more for the 5 badge"), ("fr", "encore 2 pour le badge 5")])
+    ("en", "2 more for the 5 badge"), ("fr", "Encore 2 pour le badge 5")])
 def test_the_goal_reads_coherently_in_both_languages_and_no_total_is_shown(
         new_context, make_app_server, lang, goal):
     server = make_app_server(seed=_seed)

@@ -48,8 +48,12 @@ def direction_text(state):
     return _DIRECTION_TEXTS.get(state)
 
 
+# Minutes and hours read the same in both languages; days do not ("2 j").
+AGE_DAYS = i18n.msg("home.strip_age_days", "%d d")
+
+
 def _age_text(ts, now):
-    """"12 min", "3 h" or "2 d": the age is the same in both languages."""
+    """"12 min", "3 h" or "2 d" ("2 j" in French, as the flight card's "il y a 2 j")."""
     age = layout.age_seconds(ts, now)
     if age is None:
         return ""
@@ -58,7 +62,7 @@ def _age_text(ts, now):
         return "%d min" % (age // 60)
     if age < 86400:
         return "%d h" % (age // 3600)
-    return "%d d" % (age // 86400)
+    return i18n.t(AGE_DAYS) % (age // 86400)
 
 
 def picture_name(row, gallery_entries):
