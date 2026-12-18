@@ -8,7 +8,7 @@
  * everything a device remembers: the keys in the `skypane` namespace
  * on the default `nvs` partition, plus nine more in that namespace on
  * its own dedicated `secret` partition (see firmware/VENDOR.md for what
- * was removed and why). A later phase reintroducing provisioning must
+ * was removed and why). Any change reintroducing provisioning must
  * migrate this namespace in place, never rename it — a factory reset
  * wipes the default partition's namespace wholesale, silently orphaning
  * a renamed key. */

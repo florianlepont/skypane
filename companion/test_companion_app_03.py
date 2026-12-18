@@ -459,8 +459,8 @@ def test_submit_guard_script_serves_shared_disable_on_submit_guard(app03_server,
         "expected the guard to stand down when another listener cancelled the submission")
     for progress_word in ("Saving", "Enregistrement", "textContent"):
         assert progress_word not in text, (
-            "the guard must write only the `disabled` property — a progress label is D3, "
-            "Phase 23, and this file must not pre-empt it (found %r)" % (progress_word,))
+            "the guard must write only the `disabled` property — a progress label "
+            "belongs elsewhere (found %r)" % (progress_word,))
 
     # THE DISABLED APPEARANCE is the existing treatment, reused, never a new one: style.css
     # must still declare exactly the one button:disabled rule, ordered after the button:active

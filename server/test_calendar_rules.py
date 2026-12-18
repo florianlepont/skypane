@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Contract tests for server/plane/calendar_rules.py - phase 16's hand-rolled
+"""Contract tests for server/plane/calendar_rules.py - the hand-rolled
 RFC 5545 subset parser, its JSON registry, fetch hardening (SSRF/redirect/
 size/secret-leak guards), refresh orchestration, calendar-theme matching and
-the 0600 secret-file writer/accessor pair (phase 17).
+the 0600 secret-file writer/accessor pair.
 
 The only fixture beyond an in-memory tempdir is the committed redacted
 fixture server/fixtures/calendar_crewwebplus_redacted.ics - every calendar

@@ -97,7 +97,7 @@ def _ago_iso(seconds):
 
 def test_redirect_carries_four_hardening_headers(app04b_server):
     """a 303 redirect response (the unauthenticated bounce to /login) carries all four
-    hardening headers, including the CSP — before this plan redirect() sent none of them"""
+    hardening headers, including the CSP"""
     status, headers, _ = http_request(app04b_server.url("/display"))
     assert status == 303, "expected a 303 redirect, got %d" % status
     for header_name in (
@@ -563,8 +563,7 @@ def test_illustration_unauthenticated_redirects_to_login(app04b_server):
         "unauthenticated request must never return image bytes")
 
 
-# --- widened membership set: manual-resolution keys (phase 13 plan
-# Task 1). Both checks below get their own isolated,
+# --- widened membership set: manual-resolution keys. Both checks below get their own isolated,
 # function-scoped server rather than the module's shared one: they
 # write real files into illustration_overrides/, matching the plan's
 # own hotspot instruction. ---

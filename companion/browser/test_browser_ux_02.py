@@ -98,7 +98,7 @@ def test_both_dialogs_fade_in_and_leave_nothing_behind(new_context, server, rout
                 "opening (D3: both dialogs fade and zoom in via "
                 "@starting-style), got opacity %r with transition %r on %r "
                 "— a dialog already fully opaque two frames in is the "
-                "instant open this plan replaces"
+                "instant open the transition replaces"
                 % (route, opening["opacity"], opening["dur"], opening["props"]))
         page.wait_for_timeout(600)
         settled = page.evaluate(
@@ -232,7 +232,7 @@ def test_images_hold_their_place_before_they_arrive(new_context, server):
                 page = context.new_page()
                 _login(page, server.base_url())
                 held = []
-                page.route(url_glob, lambda route: held.append(route))
+                page.route(url_glob, lambda route, held=held: held.append(route))
                 page.goto(server.url(route_path), wait_until="domcontentloaded")
                 for opener in openers:
                     page.click(opener)

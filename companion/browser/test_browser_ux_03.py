@@ -681,7 +681,7 @@ def test_with_no_script_the_fallback_save_is_the_only_way(new_context, make_app_
                 raise AssertionError(
                     "lang=%s: a Display save did not persist through the "
                     "fallback Save with scripts blocked at 360px — expected "
-                    "theme %r, got %r. This is the P0 Phase 22 existed to fix"
+                    "theme %r, got %r: a script-free save must persist"
                     % (lang, target, saved))
 
 

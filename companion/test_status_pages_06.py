@@ -1025,7 +1025,7 @@ def test_phase14_task2_new_css_selectors_exhaustive(css_text):
 
     Dropped in place (rubric C): the legacy check also asserted that the
     served stylesheet's own header COMMENT (the exhaustive accent-
-    reservation list) mentions none of this plan's new selector names -
+    reservation list) mentions none of these selector names -
     a stylesheet comment carries no rendered behaviour (guard G1).
     """
     rules = css_rules(css_text)

@@ -61,7 +61,7 @@ def _rows(block, counts=False):
     for row in re.findall(r'<li class="row.*?</li>', block, re.S):
         if ("diag-count" in row.split(">", 1)[0]) != counts:
             continue
-        def part(name):
+        def part(name, row=row):
             found = re.search(
                 r'<span class="row__%s">(.*?)</span>(?=<|$)' % name, row, re.S)
             return re.sub(r"<[^>]+>", "", found.group(1)) if found else ""

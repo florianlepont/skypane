@@ -2644,7 +2644,7 @@ def test_non_band_theme_top_labels_are_unsplit():
 
 
 def test_default_theme_canvas_unchanged_by_band_port():
-    """the default (white) theme's canvas is byte-identical to before this phase (getdata()/getcolors() computed fresh, and 'white' itself is confirmed not a band theme)"""
+    """the default (white) theme's canvas is untouched by the band themes (getdata()/getcolors() computed fresh, and 'white' itself is confirmed not a band theme)"""
     if render.device_config.theme_is_band("white"):
         pytest.fail("'white' unexpectedly reports as a band theme - the default render path would be touched")
     default_canvas = render.build_canvas(TEST_FLIGHT, "departing", route=TEST_ROUTE)

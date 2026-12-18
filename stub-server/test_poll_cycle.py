@@ -26,9 +26,8 @@ The one remaining behaviour-parity check imports server.wake directly:
 read_battery_critical()'s two current copies (server.wake's own, and
 server.state_store's, which byos_server.py now uses) are not
 byte-identical (one references server.wake.BATTERY_CRITICAL_STATE_KEY,
-the other the literal string it equals) - a later plan switches
-server.wake onto server.state_store too, at which point this check can
-also become an identity check.
+the other the literal string it equals); once server.wake reads it
+through server.state_store too, this check can become an identity check.
 """
 import hashlib
 import importlib.util
@@ -730,9 +729,7 @@ def test_battery_critical_constant_parity(byos_module):
     """BATTERY_CRITICAL_SLEEP_S and BATTERY_CRITICAL_RECOVER_MV are the identical objects from
     server/device_policy.py (not merely equal). BATTERY_CRITICAL_SLEEP_S still matches
     server/device_config.py's own current value, read by attribute rather than as source text;
-    BATTERY_CRITICAL_RECOVER_MV still matches the developer-confirmed literal 3700 - never
-    server/poll_loop.py, which still keeps its own copy until a later plan switches it onto this
-    same shared module."""
+    BATTERY_CRITICAL_RECOVER_MV still matches the developer-confirmed literal 3700."""
     assert byos_module.BATTERY_CRITICAL_SLEEP_S is device_policy.BATTERY_CRITICAL_SLEEP_S
     assert byos_module.BATTERY_CRITICAL_RECOVER_MV is device_policy.BATTERY_CRITICAL_RECOVER_MV
 
@@ -851,7 +848,7 @@ def test_device_protocol_end_to_end_over_real_http(tmp_path):
         assert status == 200, "expected 200, got %d" % status
         obj = json.loads(body.decode())
         assert validate_display_response(obj), "response failed validate_display_response: %r" % (obj,)
-        assert obj.get("firmware") is None, "expected firmware:null in Phase 1, got %r" % (obj.get("firmware"),)
+        assert obj.get("firmware") is None, "expected firmware:null with no release offered, got %r" % (obj.get("firmware"),)
         assert obj.get("led_enabled") is True, "expected led_enabled:true, got %r" % (obj.get("led_enabled"),)
         image_hash_full = obj["image_hash"]
         image_url = obj["image_url"]

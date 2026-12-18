@@ -111,8 +111,7 @@ Subcommands:
                  shown a bad log has not been tested.
 
 Only argparse, datetime, hashlib, json, os, re, statistics, subprocess and
-sys are imported - no pip install, matching this phase's zero-external-install
-property. json parses from-history-db's JSON-Lines input and hashlib
+sys are imported - no pip install: the tool runs on any stock Python 3. json parses from-history-db's JSON-Lines input and hashlib
 fingerprints the raw export in run-report; sqlite3 is deliberately not
 imported here — history.db lives on the VPS and is read over SSH, never
 opened directly by this file.

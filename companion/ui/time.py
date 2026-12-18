@@ -76,9 +76,7 @@ _AGE_UNIT_SUFFIX_FR = {
 
 # The four wordings relative_age_text()/relative_future_text() pass to
 # i18n.t_lang() below, hoisted from inline literals to module-level
-# Messages. Each id is owned by companion/i18n_fr/health.py's catalogue
-# (untouched by this plan; migrated later), so the id-with-no-BY_ID-entry
-# fallback keeps every one of these resolving until then.
+# Messages. Each id is owned by companion/i18n_fr/health.py's catalogue.
 _JUST_NOW_TEXT = i18n.msg("health.just_now", "just now")
 _AGO_TEXT = i18n.msg("health.ago", "%s ago")
 _IN_A_MOMENT_TEXT = i18n.msg("health.in_a_moment", "in a moment")
@@ -205,8 +203,7 @@ def duration_text(seconds, lang=None):
 RELATIVE_QUANTITY_MARK = "#"
 # Each of the eight bucket wordings below, plus RELATIVE_WAITING_TEXT,
 # is a Message: relative_copy_attrs() passes every one to i18n.t_lang(),
-# and every id is owned by companion/i18n_fr/health.py's catalogue
-# (untouched by this plan; migrated later).
+# and every id is owned by companion/i18n_fr/health.py's catalogue.
 RELATIVE_PAST_SECONDS_TEXT = i18n.msg("health.s_ago", "#s ago")
 RELATIVE_PAST_MINUTES_TEXT = i18n.msg("health.m_ago", "#m ago")
 RELATIVE_PAST_HOURS_TEXT = i18n.msg("health.h_ago", "#h ago")

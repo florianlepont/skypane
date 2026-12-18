@@ -92,9 +92,8 @@ def test_handle_post_wake_interval_empty_or_absent_leaves_unchanged(tmp_path):
 
 
 def test_handle_post_no_errors_arg_returns_identical_flash_keys(tmp_path):
-    """handle_post(form, ctx) with no errors argument still returns exactly the same flash keys
-    it did before this plan, for both a representative valid save and a representative invalid
-    save"""
+    """handle_post(form, ctx) with no errors argument returns the expected flash keys, for both
+    a representative valid save and a representative invalid save"""
     ctx = {"state_dir": str(tmp_path)}
     valid_flash = config_page.handle_post({"theme": "white"}, ctx)
     assert valid_flash == config_page.FLASH_SAVED, (

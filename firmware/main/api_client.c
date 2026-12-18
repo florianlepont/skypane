@@ -446,8 +446,8 @@ open_again:
     maybe_save_tls_session();
     int n = esp_http_client_read_response(http, resp, RESP_MAX - 1);
     int status = esp_http_client_get_status_code(http);
-    /* Never close here on a successful read - that is what forced a
-     * fresh TCP+TLS connection per request before this plan. The handle
+    /* Never close here on a successful read: closing would force a
+     * fresh TCP+TLS connection for every request. The handle
      * stays open (even on a read failure below, which is never retried)
      * for the wake's next request or for fp_api_release()'s eventual
      * cleanup. */

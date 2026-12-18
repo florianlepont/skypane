@@ -115,8 +115,8 @@ def _freshness_db_signal(state_dir, want_pipeline_run, platform=True):
     them a new token for no visible reason.
 
     No third watermark from the per-wake-interval-change table: nothing
-    under companion/ may read it yet (a repo-wide guard test enforces
-    this - it accrues data for a later phase), so it can never be a
+    under companion/ may read it (a repo-wide guard test enforces
+    this), so it can never be a
     token input here either.
     """
     try:

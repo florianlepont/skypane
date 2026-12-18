@@ -75,7 +75,7 @@ def _rows(html):
     """[(classes, label, value, detail)] of every row in `html`."""
     found = []
     for row in re.findall(r'<li class="row.*?</li>', html, re.S):
-        def part(name):
+        def part(name, row=row):
             hit = re.search(r'<span class="row__%s">(.*?)</span>(?=<|$)' % name, row, re.S)
             return _text(hit.group(1)) if hit else ""
         classes = re.match(r'<li class="([^"]*)"', row).group(1)

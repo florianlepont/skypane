@@ -55,7 +55,7 @@ def _tiles(page):
     section = re.search(r'<ul class="fleet-tiles[^"]*">.*?</ul>', page, re.S).group(0)
     found = []
     for tile in re.findall(r'<(?:a|div) class="fleet-tile(?: [^"]*)?".*?</(?:a|div)>', section, re.S):
-        def part(name):
+        def part(name, tile=tile):
             m = re.search(r'<span class="fleet-tile__%s">(.*?)</span>(?=<)' % name, tile, re.S)
             return html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip() if m else ""
         found.append((

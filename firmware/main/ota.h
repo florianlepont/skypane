@@ -19,7 +19,7 @@
  * result token to report) lives in ota_policy.c — this file is glue
  * over esp_https_ota/esp_ota_ops plus the read-back hash check, it does
  * not re-derive any of those rules itself. state_machine.c/app_main.c
- * (a later plan) call these; this file makes no wake-loop decisions of
+ * call these; this file makes no wake-loop decisions of
  * its own about when to call them. */
 #pragma once
 

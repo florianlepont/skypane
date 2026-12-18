@@ -38,9 +38,9 @@ def test_the_ambient_loops_rest_after_a_minute_and_wake_on_a_touch(new_context, 
     page.locator("main").wait_for(state="visible")
     page.wait_for_function("() => document.readyState === 'complete'")
     try:
-        if not page.evaluate(
-                "() => !!document.querySelector('.home-state__dot--pulse')"):
-            pytest.skip("this Home state shows no ambient loop")
+        assert page.evaluate(
+            "() => !!document.querySelector('.home-state__dot--pulse')"), (
+            "the seeded Home must show the ambient loop this test measures")
         assert page.evaluate("() => document.documentElement.hasAttribute('data-ambient')") is False
         assert page.evaluate(RUNNING_LOOPS) > 0
         page.clock.fast_forward(61000)
@@ -142,8 +142,8 @@ def test_a_pull_drag_is_painted_at_most_once_per_frame(new_context, make_app_ser
     _login(page, server.base_url())
     page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_function("() => document.readyState === 'complete'")
-    if not page.locator(".history-cards").count():
-        pytest.skip("no flights list to pull")
+    assert page.locator(".history-cards").count(), (
+        "the seeded frame must have a flights list to pull")
     writes = page.evaluate("""async () => {
       const list = document.querySelector('.history-cards');
       let count = 0;

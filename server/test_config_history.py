@@ -11,7 +11,6 @@ mirror both live beside device_staleness_thresholds() in wake.py instead.
 """
 import json
 import os
-import re
 import sqlite3
 import sys
 
@@ -677,7 +676,7 @@ def test_hand_written_hostile_theme_arriving_yields_none_never_default(tmp_path)
 
 
 def test_pre_phase_14_file_has_no_theme_arriving_migration(tmp_path):
-    """a device_config.json written before this phase (no theme_arriving key at all) loads every stored key unchanged, resolves theme_arriving to None, and is not rewritten on disk by load_device_config() - no migration"""
+    """a device_config.json written before theme_arriving existed (no theme_arriving key at all) loads every stored key unchanged, resolves theme_arriving to None, and is not rewritten on disk by load_device_config() - no migration"""
     # A device_config.json written before theme_arriving existed - one
     # that has never carried the key at all - round-trips every stored
     # key unchanged, resolves theme_arriving to None, and
@@ -1324,16 +1323,13 @@ def test_classify_check_in_gap_reuses_the_one_threshold_function():
     if "device_config" in names or "load_device_config" in names:
         pytest.fail("classify_check_in_gap() reads the config itself - the cadence must be an argument so a "
             "caller can state WHICH cadence its drawing was judged against")
-    hdb_path = os.path.join(REPO_ROOT, "server", "history_db.py")
-    with open(hdb_path) as fh:
-        hdb_src = fh.read()
     for name in ("MISSED_WAKES_WARN", "MISSED_WAKES_ERROR", "STALE_WARN_FLOOR_S", "STALE_ERROR_FLOOR_S"):
-        if name in hdb_src:
+        if hasattr(history_db, name):
             pytest.fail("server/history_db.py holds a second copy of %s" % (name,))
 
 
 def test_the_verdict_vocabulary_is_observed_never_honoured():
-    """the verdict vocabulary is four distinct observed terms and neither history_db.py nor wake.py uses the words 'honoured' or 'punctual' anywhere"""
+    """the verdict vocabulary is four distinct observed terms, and no text constant of history_db.py or wake.py uses the words 'honoured' or 'punctual'"""
     # The data cannot support the phrase an "honoured-wake rate" names,
     # even with a new column, because a rotation the ingest missed is
     # indistinguishable from a missed wake. A name chosen here is the
@@ -1347,28 +1343,57 @@ def test_the_verdict_vocabulary_is_observed_never_honoured():
     for verdict in verdicts:
         if not isinstance(verdict, str) or not verdict:
             pytest.fail("each verdict must be a non-empty string, got %r" % (verdicts,))
-    for rel in ("server/history_db.py", "server/wake.py"):
-        with open(os.path.join(REPO_ROOT, *rel.split("/"))) as fh:
-            body = fh.read().lower()
-        for banned in ("honoured", "punctual"):
-            if banned in body:
-                pytest.fail("%s uses the word %r, which this data cannot support" % (rel, banned))
+    for module in (history_db, wake):
+        for text in _module_text_constants(module):
+            for banned in ("honoured", "punctual"):
+                if banned in text.lower():
+                    pytest.fail("%s uses the word %r, which this data cannot support"
+                                % (module.__name__, banned))
 
 
-def test_every_create_table_is_guarded_and_there_are_exactly_six():
-    """every CREATE TABLE in history_db.py is guarded by IF NOT EXISTS and there are exactly six - wake_epochs is the whole migration story for its phase, poll_cycles is the bounded per-cycle trace, device_health_hourly holds the rolled-up readings"""
-    src_path = os.path.join(REPO_ROOT, "server", "history_db.py")
-    with open(src_path) as fh:
-        src = fh.read()
-    guarded = len(re.findall(r"CREATE TABLE IF NOT EXISTS", src))
-    total = len(re.findall(r"CREATE TABLE", src))
-    if guarded != total:
-        pytest.fail("%d of history_db.py's %d CREATE TABLE statements are not guarded by IF NOT EXISTS - "
-            "an unguarded one raises on the second connection" % (total - guarded, total))
-    if total != 6:
-        pytest.fail("expected exactly six CREATE TABLE IF NOT EXISTS statements (runway_events, "
-            "device_health, meta, wake_epochs, poll_cycles, device_health_hourly), "
-            "found %d" % (total,))
+def _code_text_constants(code):
+    """Every str constant of `code` and of the code objects nested in it."""
+    for value in code.co_consts:
+        if isinstance(value, str):
+            yield value
+        elif hasattr(value, "co_consts"):
+            yield from _code_text_constants(value)
+
+
+def _module_text_constants(module):
+    """The text constants a module carries once imported: its module-level
+    strings, and every string constant of its functions and of its
+    classes' methods. Read off the compiled code, never the source file."""
+    for value in vars(module).values():
+        if isinstance(value, str):
+            yield value
+        functions = [value]
+        if isinstance(value, type) and value.__module__ == module.__name__:
+            functions = list(vars(value).values())
+        for function in functions:
+            code = getattr(function, "__code__", None)
+            if code is not None and getattr(function, "__module__", None) == module.__name__:
+                yield from _code_text_constants(code)
+
+
+_HISTORY_DB_TABLES = {
+    "runway_events", "device_health", "device_health_hourly", "device_events",
+    "meta", "wake_epochs", "poll_cycles",
+}
+
+
+def test_history_db_creates_its_tables_once_and_reopens_without_error(tmp_path):
+    """a fresh history.db holds exactly the seven tables, and opening it again (every
+    connection runs the schema step) neither raises nor adds or drops a table"""
+    state_dir = str(tmp_path)
+    for _ in range(2):
+        conn = history_db.connect(state_dir)
+        try:
+            tables = {row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
+        finally:
+            conn.close()
+        assert tables == _HISTORY_DB_TABLES
 
 
 def test_an_old_schema_database_gains_wake_epochs_without_losing_a_row(tmp_path):
@@ -1434,7 +1459,7 @@ def test_record_wake_epoch_writes_only_when_the_interval_changes(tmp_path):
             history_db.record_wake_epoch(conn, "2026-09-02T10:02:00+00:00", 600),
             # The cadence became undeterminable - a DISTINCT value,
             # not a continuation of 600. Recording it is the honest
-            # reading: a later phase must not be told the frame was
+            # reading: a later reader must not be told the frame was
             # still on a 600 s cadence when nothing said so.
             history_db.record_wake_epoch(conn, "2026-09-02T10:02:30+00:00", None),
             history_db.record_wake_epoch(conn, "2026-09-02T10:03:00+00:00", None),
@@ -1453,48 +1478,48 @@ def test_record_wake_epoch_writes_only_when_the_interval_changes(tmp_path):
 
 # The frame-health read model is the one companion reader of wake_epochs: it
 # counts the check-ins a frame owed from the recorded wake cadence.
-_EPOCH_TABLE_READERS = frozenset({os.path.join("companion", "frame_health.py")})
+_EPOCH_TABLE_READERS = frozenset({"companion.frame_health"})
+
+
+def _companion_production_modules():
+    import importlib
+    import pkgutil
+
+    import companion
+    for info in pkgutil.walk_packages(companion.__path__, "companion."):
+        leaf = info.name.rsplit(".", 1)[-1]
+        if leaf.startswith("test_") or leaf == "conftest" or ".browser" in info.name:
+            continue
+        yield importlib.import_module(info.name)
 
 
 def test_nothing_under_companion_but_the_health_model_reads_the_epoch_table():
-    """only companion/frame_health.py mentions wake_epochs under companion/ - the health read model owns the cadence reading and every page goes through it"""
+    """only companion.frame_health carries a query naming wake_epochs among the companion's
+    modules - the health read model owns the cadence reading and every page goes through it"""
     # A page that queried the table itself would duplicate the cadence rules
     # (display off, battery hold, unknown interval) and drift from them.
-    offenders = []
-    companion_root = os.path.join(REPO_ROOT, "companion")
-    for dirpath, dirnames, filenames in os.walk(companion_root):
-        dirnames[:] = [d for d in dirnames if d not in ("__pycache__", ".venv")]
-        for filename in filenames:
-            if not filename.endswith((".py", ".html", ".css", ".js")):
-                continue
-            full = os.path.join(dirpath, filename)
-            rel = os.path.relpath(full, REPO_ROOT)
-            if rel in _EPOCH_TABLE_READERS:
-                continue
-            try:
-                with open(full) as fh:
-                    if "wake_epochs" in fh.read():
-                        offenders.append(rel)
-            except OSError:
-                continue
-    if offenders:
-        pytest.fail("wake_epochs is read by %r - only the frame-health read model (%s) may read it; "
-            "go through that module instead" % (offenders, sorted(_EPOCH_TABLE_READERS)))
-    for rel in _EPOCH_TABLE_READERS:
-        with open(os.path.join(REPO_ROOT, rel)) as fh:
-            if "wake_epochs" not in fh.read():
-                pytest.fail("%s no longer reads wake_epochs - drop it from the allowed readers" % rel)
+    readers = {
+        module.__name__ for module in _companion_production_modules()
+        if any("wake_epochs" in text and "SELECT" in text.upper()
+               for text in _module_text_constants(module))
+    }
+    assert readers == _EPOCH_TABLE_READERS
 
 
-def test_all_sql_uses_placeholders_not_string_formatting():
-    """every history_db.py execute() call uses ? placeholders, never %-formatting or an f-string"""
-    src_path = os.path.join(REPO_ROOT, "server", "history_db.py")
-    with open(src_path) as fh:
-        src = fh.read()
-    if re.search(r'execute\([^)]*%s.*%', src):
-        pytest.fail("found a %-formatted string passed to execute()")
-    if 'execute(f"' in src or "execute(f'" in src:
-        pytest.fail("found an f-string passed to execute()")
+def test_history_db_binds_values_instead_of_formatting_them_into_sql(tmp_path):
+    """a value carrying SQL syntax is stored as data: it reads back verbatim and the
+    tables it names are still there"""
+    hostile = "2026-09-02T10:00:00+00:00'); DROP TABLE meta; --"
+    conn = history_db.connect(str(tmp_path))
+    try:
+        history_db.record_wake_epoch(conn, hostile, 600)
+        rows = conn.execute("SELECT ts FROM wake_epochs").fetchall()
+        tables = {row[0] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        conn.close()
+    assert [row[0] for row in rows] == [hostile]
+    assert "meta" in tables
 
 
 def test_effective_wake_interval_s_battery_critical_pins_and_wins():

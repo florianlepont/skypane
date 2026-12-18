@@ -122,7 +122,7 @@ _ILLUSTRATION_TARGETS = [
     ("LOT Polish Airlines", None, "D-03 baseline; [CITED: 03.1-RESEARCH.md]"),
     ("Air Caraïbes", None, "D-03 baseline, A350 primary (P-04); [CITED: 03.1-RESEARCH.md]"),
     ("French Bee", None, "D-03 baseline; [CITED: 03.1-RESEARCH.md]"),
-    # --- Step-C airlines newly live-resolved this phase ---
+    # --- Airlines resolved from live traffic, with a corrected name ---
     (
         "ASL Airlines France",
         None,

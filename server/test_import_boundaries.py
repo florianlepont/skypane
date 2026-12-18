@@ -81,8 +81,8 @@ def test_poll_loop_run_once_is_the_poll_cycle_object():
 
 def test_poll_loop_carries_none_of_the_transitional_or_removed_names():
     """poll_loop has no now_s/poll_cycle_lock/_save_to_gallery/write_panel_atomic
-    (this plan's own transitional bindings, now removed) and no load_poll_state
-    (moved to state_store well before this plan) - a caller must reach every one
+    (transitional bindings, now removed) and no load_poll_state (moved to
+    state_store) - a caller must reach every one
     of these through server.poll_cycle or server.state_store, never through
     server.poll_loop."""
     removed_names = (
