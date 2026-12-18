@@ -4,18 +4,18 @@ milestone: v1.3
 current_phase: 85
 current_phase_name: Global Audit Before Delivery
 current_plan: N/A
-status: executing
-stopped_at: Phase 77 complete; Phase 85 (global audit) in progress
-last_updated: "2026-12-18T09:30:00.000Z"
+status: Awaiting milestone close
+stopped_at: Phase 85 complete; every v1.3 phase is complete, milestone close next
+last_updated: "2026-12-18T15:00:00.000Z"
 last_activity: 2026-12-18
-last_activity_desc: Phase 77 (Getting-Started Wizard) verified on the owner bench and closed
+last_activity_desc: Phase 85 (Global Audit Before Delivery) verified and closed; final deploy of the tidiness PRs pending
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 17
-  completed_phases: 16
-  total_plans: 133
-  completed_plans: 124
-  percent: 71
+  completed_phases: 17
+  total_plans: 157
+  completed_plans: 157
+  percent: 100
 milestone_name: Ready to give
 ---
 
@@ -26,20 +26,20 @@ milestone_name: Ready to give
 See: .planning/PROJECT.md (updated 2026-10-28) and `.planning/workstreams/v1-3/ROADMAP.md`
 
 **Core value:** Glancing at the frame tells you, in real time, which plane is taking off or landing right now — while also being a satisfying ambient piece on the wall.
-**Current focus:** Phase 74 — Frame Preparation from the Admin Console (Phases 71, 72 and 73 are complete)
+**Current focus:** v1.3 milestone close (every phase is complete; Phase 78 moved to v1.5)
 
 ## Current Position
 
-Phase: 77 — Getting-Started Wizard and Gift Frames
-Plan: 8
-Status: Executing (EE04 bench of the frame pages, then fw-v1.2.9)
-Last activity: 2026-12-16 — Phase 76 complete (owner go); the HORS LIGNE screen fix reaches frames with fw-v1.2.9
+Phase: 85 — Global Audit Before Delivery (complete)
+Plan: 8 of 8
+Status: Every v1.3 phase is complete (Phases 71 to 77 and 79 to 86; Phase 78 moved to v1.5). Next: the final deploy of #1171 and #1172, then the milestone audit and close.
+Last activity: 2026-12-18 — Phase 85 closed: 73 findings, 60 fixed, 1 kept, 1 to v1.4, 11 to v1.5
 
-Progress: [███████░░░] 71%
+Progress: [██████████] 100%
 
 ## Progress
 
-**Phases Complete:** 3 of 9
+**Phases Complete:** 17 of 17
 **Current Plan:** N/A
 
 ## Performance Metrics
@@ -74,6 +74,7 @@ Progress: [███████░░░] 71%
 
 ### Decisions
 
+- [Phase 85]: closed 2026-12-18 (85-VERIFICATION.md, passed). Register 85-AUDIT.md: 73 findings, 60 fixed (#1163, #1165, #1166, #1167, #1169, #1171, #1172), UI-10 kept (not a defect), UX-10 to v1.4, UX-11, SEC-01 and FW-01..FW-09 to v1.5 (D-08). Security and UX/UI fixes deployed (runs 50279940933, 50293755676); the final deploy of #1171 and #1172 is recorded in sections/code.md.
 - Phase numbering continues from v1.2 (Phase 70); Phase 70.1 belongs to v1.4 and is not used here.
 - Owner request of 2026-12-16: two last phases close v1.3, Phase 84 (beta telemetry and tester feedback; the legal reading of telemetry about other households is still open) and Phase 85 (global audit: UX, UI, security, code, docs, firmware).
 - Owner decisions of 2026-12-16: frames are delivered on 2026-12-25. Phase 83 (reactive check-ins) is v1.3; Phase 78 (battery reference) moves to v1.5 to use field battery data from telemetry; staying connected in Wi-Fi light sleep is v1.5 work (SEED-025).

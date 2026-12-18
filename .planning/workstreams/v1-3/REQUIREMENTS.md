@@ -113,10 +113,10 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Global audit before delivery (owner request of 2026-12-16)
 
-- [ ] **AUD-01**: One audit register covers UX, UI, security, code quality and tidiness, architecture and docs, and firmware; each finding is fixed or kept with the owner's decision, and no critical or high finding stays open.
-- [ ] **AUD-02**: UX and UI are audited on the deployed site along the tester's real journey, phone and desktop, English and French, light and dark.
-- [ ] **AUD-03**: Security re-checks the Phase 66 areas against everything added since (Wi-Fi setup, wizard, frame preparation, calibration, reactive cadence, feedback, exports).
-- [ ] **AUD-04**: The code part ends with the CI gates green and tightened where possible, dead code removed, and a closing note on what goes to v1.4 or v1.5.
+- [x] **AUD-01**: One audit register covers UX, UI, security, code quality and tidiness, architecture and docs, and firmware; each finding is fixed or kept with the owner's decision, and no critical or high finding stays open.
+- [x] **AUD-02**: UX and UI are audited on the deployed site along the tester's real journey, phone and desktop, English and French, light and dark.
+- [x] **AUD-03**: Security re-checks the Phase 66 areas against everything added since (Wi-Fi setup, wizard, frame preparation, calibration, reactive cadence, feedback, exports).
+- [x] **AUD-04**: The code part ends with the CI gates green and tightened where possible, dead code removed, and a closing note on what goes to v1.4 or v1.5.
 
 ### Account and data deletion (owner request of 2026-12-16)
 
@@ -223,10 +223,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FBK-01 | Phase 84 | Complete |
 | FBK-02 | Phase 84 | Complete |
 | FBK-03 | Phase 84 | Complete |
-| AUD-01 | Phase 85 | Pending |
-| AUD-02 | Phase 85 | Pending |
-| AUD-03 | Phase 85 | Pending |
-| AUD-04 | Phase 85 | Pending |
+| AUD-01 | Phase 85 | Complete |
+| AUD-02 | Phase 85 | Complete |
+| AUD-03 | Phase 85 | Complete |
+| AUD-04 | Phase 85 | Complete |
 | DEL-01 | Phase 86 | Complete |
 | DEL-02 | Phase 86 | Complete |
 | DEL-03 | Phase 86 | Complete |
@@ -242,4 +242,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-12-18 after closing Phase 77*
+*Last updated: 2026-12-18 after closing Phase 85*
