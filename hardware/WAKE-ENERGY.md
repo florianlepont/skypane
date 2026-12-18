@@ -375,6 +375,47 @@ Limits of this evidence. Only the 7.3 inch frame was tested; the 13.3 inch frame
 
 **Release sequence.** The release is the owner's own action at every gate (tag, signing on the Mac, deploy, install). The 7.3 inch frame is installed first and the 13.3 inch frame only after three correct refreshes on the 7.3 inch frame on a day with the bundle on; each install time is read from the export and recorded, and opens that frame's window 3 h later. If anything is wrong on the glass, or a watchdog or panic reset appears, the 13.3 inch frame is not installed and the 7.3 inch frame goes back to the previous release. An explicit install is offered only when the battery reports at least 3700 mV, and the frame refuses an update at or below 3500 mV; a recharge is placed just before an install, never inside a window. The owner's steps, in plain French, are in WAKE-ENERGY-FR.md, "Partie D".
 
+### Bundle outcome
+
+Judged on 2026-12-18 with the data that existed, without a new measurement window, at the owner's request (the frames had to be ready for delivery, and the owner chose to conclude rather than measure again).
+
+**Why the windows are short.** Each frame's window runs on the bundle's release, fw-v1.2.3, from its install (plus the frame's first rows) to the next firmware release, fw-v1.2.6, installed on both frames on 2026-12-14 at about 06:27 UTC for unrelated work. Every later release also carried the alternating days, but each one changed other firmware too, so a window on fw-v1.2.3 alone is the only one the pre-fixed rule accepts. That gives about two and a half days per frame instead of the four usable 24 h blocks the rule needs.
+
+**13.3 inch frame** (`hardware/logs/bundle-frame-a-export.jsonl`, claim output `hardware/logs/bundle-frame-a-claim-output.txt`, report `bundle-frame-a-claim.json`). Interleaved form, window 2026-12-11 13:38 to 2026-12-14 06:27 UTC on fw-v1.2.3.
+
+- Redraw awake time: refused, 90 redraw wakes off and 63 on, at least 100 per arm needed.
+- Wi-Fi time: 273 wakes off and 223 on, both medians 1146 ms, shift 0 ms against a 50 ms threshold: not demonstrated.
+- Energy: refused, 3 usable 24 h blocks (4 needed), 1 usable block with the bundle on (2 needed).
+- Guard rails: failure share, new failure outcome, retry share, draw time (median 32629 ms off, 32634 ms on) and watchdog or panic restarts all `ok`; the owner's on-glass check (G4) passed on 2026-12-12; the CI of the release commit (G5) was green.
+- Global verdict, quoted: `bundle verdict: not demonstrated`.
+
+**7.3 inch frame** (`hardware/logs/bundle-frame-b-export.jsonl`, claim output `hardware/logs/bundle-frame-b-claim-output.txt`, report `bundle-frame-b-claim.json`). Interleaved form, window 2026-12-11 23:27 to 2026-12-14 06:28 UTC on fw-v1.2.3. The frame was flashed by cable on 2026-12-11 at about 23:27 for other work, which gave it a new identity on the server; its rows before that, and the identities it got later, are outside the window. The rows were read from that identity's own history file on the server, read-only, with the same eighteen keys as the export route, because the identity is no longer registered.
+
+- Redraw awake time: refused, 59 redraw wakes per arm, at least 100 needed.
+- Wi-Fi time: refused, 187 wakes off and 195 on, at least 200 needed.
+- Energy: refused, 2 usable 24 h blocks (4 needed), 1 per arm (2 needed).
+- Guard rails: all `ok` in the tool (draw time median 31166 ms off, 31181 ms on); G4 passed on 2026-12-12; G5 green.
+- Global verdict, quoted: `bundle verdict: refused` (exit status 2).
+
+**Facts outside the rule (descriptive only, not a verdict).** On the 13.3 inch frame, across all releases from 2026-12-11 13:38 to 2026-12-18 14:00 UTC (fw-v1.2.3 to fw-v1.2.10, each carrying the alternating days), the median redraw wake was 37.3 s on days with the bundle off (235 redraw wakes) and 36.2 s on days with it on (223), with median downloads of 3014 ms and 492 ms; the median Wi-Fi join was 1143 ms and 1144 ms. Those days mix several releases and changing settings, so they prove nothing under the claim rule; they only agree with what the bench showed, a shorter download and an unchanged picture and draw time. Component figures are facts of the bundle window and no effect is attributed to any one of the three changes.
+
+**Switch state that follows, and the owner's decision.** The pre-fixed rule switches the three changes off on a board without a demonstrated verdict. Neither verdict is `rejected`, no guard rail was breached and no mechanism was found bad, so no correction was needed. On 2026-12-18 the owner decided instead to record the outcome as inconclusive and keep the three changes on every day on both boards: the evidence shows no harm (picture, draw time, failures and restarts unchanged on both frames) and a download about five to six times shorter, and the frames were about to be delivered. This is a recorded departure from the rule, taken by the owner once the outcome was known; it is not a demonstrated saving.
+
+### Settle release
+
+The settle release is needed: both board defaults files on main carried the interleaved day switch.
+
+| Board | Change | Bundle verdict (committed output) | Final state |
+|-------|--------|-----------------------------------|-------------|
+| 13.3 inch (`sdkconfig.ee02.defaults`) | compressed image, Wi-Fi channel hint, reduced-clock panel wait | `not demonstrated` (`hardware/logs/bundle-frame-a-claim-output.txt`) | on every wake, by the owner's decision of 2026-12-18 |
+| 7.3 inch (`sdkconfig.second.defaults`) | the same three | `refused` (`hardware/logs/bundle-frame-b-claim-output.txt`) | on every wake, by the owner's decision of 2026-12-18 |
+| both | interleaved day switch | not a measured change | removed; the default (always) applies |
+| server | redraw period (check 5 min, redraw 1 h) | `demonstrated` on both frames, judged apart (`hardware/REDRAW-PERIOD.md`) | unchanged by this release |
+
+Panel-wait mechanism carried: the reduced clock (see "Bench outcome"). Light sleep is not carried.
+
+What the release changes on each board: the line `CONFIG_SKYPANE_LEVER_ARM_INTERLEAVED=y` is removed and the comment above the three change lines says they act on every wake. Nothing else in the firmware changes for this work. The extra redraw at every UTC midnight ends with the alternation. The release is cut from main and goes out as the next firmware version with whatever else main carries; the owner has asked that firmware releases go out once the CI is green, without a separate go.
+
 ## Claim tools
 
 Four tools judge the changes under the claim rules above. They use the standard library only, exit 0 for any verdict, 2 for a refusal and 1 for a usage error, and `--out` writes JSON that is byte-identical on two runs. Every voltage figure they print is a relative estimate, not a current measurement, and no tool gives a charge or capacity figure; durations are device-reported.
