@@ -44,7 +44,10 @@ KNOBS = (
     "mgmt_lookup_status",  # HTTP status for GET /api/v2/users-by-email
     "mgmt_lookup_body",    # raw body for GET /api/v2/users-by-email
     "mgmt_delay_s",        # sleep before answering any Management call
+    "passwordless_start_status",  # HTTP status for POST /passwordless/start
 )
+
+PASSWORDLESS_OTP_GRANT = "http://auth0.com/oauth/grant-type/passwordless/otp"
 
 MGMT_TOKEN = "fake-mgmt-access-token"
 
@@ -75,6 +78,12 @@ class FakeAuth0:
         self._port = None
         self._thread = None
         self.mgmt = None
+        # Passwordless e-mail codes: the JSON body of every start request,
+        # the last code mailed to each address, and the "email|..." users
+        # that a checked code signed in (until deleted).
+        self.passwordless_starts = []
+        self.sent_codes = {}
+        self.passwordless_users = {}
 
     # --- lifecycle ---
 
@@ -205,8 +214,52 @@ class FakeAuth0:
     def _back(self, extra):
         return self.redirect_uri + "?" + urllib.parse.urlencode(extra)
 
+    def _app_client_ok(self, form):
+        return form.get("client_id") == self.client_id and hmac.compare_digest(
+            str(form.get("client_secret", "")).encode("utf-8"),
+            self.client_secret.encode("utf-8"))
+
+    def passwordless_start(self, body):
+        """Return (status, body_text) for POST /passwordless/start: a new
+        six-digit code for the address, remembered in `sent_codes`."""
+        with self._lock:
+            self.passwordless_starts.append(dict(body))
+        status = self.knob("passwordless_start_status", 200)
+        if status != 200:
+            return status, json.dumps({"error": "bad.connection"})
+        if not self._app_client_ok(body) or body.get("connection") != "email" \
+                or body.get("send") != "code" or not body.get("email"):
+            return 400, json.dumps({"error": "bad.request"})
+        email = str(body["email"]).lower()
+        with self._lock:
+            self.sent_codes[email] = "%06d" % secrets.randbelow(10 ** 6)
+        return 200, json.dumps({"email": email, "email_verified": False})
+
+    def _passwordless_token(self, form):
+        """The passwordless OTP grant: the last code mailed to `username`,
+        once, in the "email" realm; an ID token for an "email|..." user."""
+        if not self._app_client_ok(form):
+            return 401, json.dumps({"error": "invalid_client"}), {}
+        email = str(form.get("username", "")).lower()
+        with self._lock:
+            good = (form.get("realm") == "email" and email in self.sent_codes
+                    and hmac.compare_digest(str(form.get("otp", "")).encode("utf-8"),
+                                            self.sent_codes[email].encode("utf-8")))
+            if not good:
+                return 403, json.dumps({"error": "invalid_grant"}), {}
+            del self.sent_codes[email]
+            sub = self.passwordless_users.get(email) or "email|" + secrets.token_hex(12)
+            self.passwordless_users[email] = sub
+        entry = {"nonce": "", "identity": {
+            "sub": sub, "email": email, "email_verified": True}}
+        return 200, json.dumps({
+            "access_token": "fake-access-token", "token_type": "Bearer",
+            "expires_in": 86400, "id_token": self._mint(entry)}), {}
+
     def token(self, form):
         """Return (status, body_text, extra_headers)."""
+        if form.get("grant_type") == PASSWORDLESS_OTP_GRANT:
+            return self._passwordless_token(form)
         if form.get("grant_type") == "client_credentials":
             if self.mgmt is None:
                 return 400, json.dumps({"error": "unsupported_grant_type"}), {}
@@ -367,6 +420,10 @@ class _Management:
             if known == user_id:
                 del self.users[email]
                 return 204, ""
+        for email, known in list(self.fake.passwordless_users.items()):
+            if known == user_id:
+                del self.fake.passwordless_users[email]
+                return 204, ""
         return 404, json.dumps({"error": "The user does not exist."})
 
     def by_email(self, path, params, bearer):
@@ -471,6 +528,23 @@ def _lookup(fake, handler, path, params):
     return status, text, {"Content-Type": "application/json"}
 
 
+def _post_answer(fake, path, form):
+    """(status, body, headers) for a POST outside the Management API: the
+    passwordless start, the token endpoint, or 404."""
+    json_type = {"Content-Type": "application/json"}
+    if path == "/passwordless/start":
+        fake.record("POST", path, {})
+        status, text = fake.passwordless_start(form)
+        return status, text, json_type
+    if path != "/oauth/token":
+        fake.record("POST", path, {})
+        return 404, "not found", {}
+    logged = {k: form[k] for k in ("grant_type", "client_id", "redirect_uri") if k in form}
+    fake.record("POST", path, logged)
+    status, body, headers = fake.token(form)
+    return status, body, dict(headers, **json_type)
+
+
 def _make_handler(fake):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -548,15 +622,6 @@ def _make_handler(fake):
             if parts.path.startswith("/api/v2/"):
                 self._management(parts.path, form)
                 return
-            if parts.path != "/oauth/token":
-                fake.record("POST", parts.path, {})
-                self._send(404, "not found")
-                return
-            logged = {k: form[k] for k in ("grant_type", "client_id",
-                                           "redirect_uri") if k in form}
-            fake.record("POST", parts.path, logged)
-            status, body, headers = fake.token(form)
-            headers = dict(headers, **{"Content-Type": "application/json"})
-            self._send(status, body, headers)
+            self._send(*_post_answer(fake, parts.path, form))
 
     return Handler

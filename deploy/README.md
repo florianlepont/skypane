@@ -1564,6 +1564,27 @@ In the owner's EU Auth0 tenant:
 4. On the database connection, **disable sign-ups**, and enable no social
    connection. People are invited from SkyPane, never self-registered.
 
+### E-mail codes on the getting-started pages (owner, once)
+
+The wizard's email step confirms the address with a six-digit code that
+Auth0 mails (Passwordless, code mode) before it offers the first-password
+link. The companion uses the Regular Web Application's own client id and
+secret for this; the Management application deletes the short-lived
+passwordless user each check leaves behind (`delete:users`, below). In the
+dashboard:
+
+1. Authentication > Passwordless > **Email**: turn it on, keep
+   **OTP Expiry** at 600 seconds and **OTP Length** at 6, and set the
+   message template to send the code (`{{ code }}`), not a magic link.
+2. On that Email connection's **Applications** tab, enable the SkyPane
+   Regular Web Application. Leave the connection's sign-ups allowed: each
+   check creates a passwordless user, which SkyPane deletes at once.
+3. On the Regular Web Application, Advanced Settings > **Grant Types**:
+   tick **Passwordless OTP** and save.
+
+Without these the code page still shows, no code arrives, and every typed
+code is refused; nothing else changes.
+
 ### Environment variables
 
 Set these in `/opt/skypane/skypane.env` (`root:root 0600`; the secret

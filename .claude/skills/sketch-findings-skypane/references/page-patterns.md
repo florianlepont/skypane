@@ -804,6 +804,18 @@ computed styles of the printed page with the Console sheets on and off.
   404 and the back link goes to the frame home, Account or sign-in as the caller needs. 403 and 500
   keep one line and a one-row glass `.error-actions` group.
 
+## Wizard code page (`pages/welcome_code_page.py`, route `/welcome/code`, `style.css`)
+
+- Step 4 of the getting-started wizard, after "Your email", in the same `wizard_shell` document:
+  title "Your code", one muted line "Sent to <address>.", then one `.wizard-card`.
+- The card: a decorative envelope (inline SVG, 112 by 72, a fixed light-sky body, a grey flap line
+  and a graphite pill of six white dots; the same colours in Light and Dark), the "6-digit code"
+  field (`.wizard-code__input`: centred, 22px, letter-spaced digits, error border when
+  `aria-invalid`), the primary Continue, then one row of two quiet ink-coloured underlined actions,
+  "Send the code again" (a form button drawn as a link) and "Use another address" (a link), each a
+  44px target, and the card's usual help footer.
+- The error sits under the field in `.field-error`; the typed code is never echoed back.
+
 ## Components page (`/components`, administrator)
 
 The living catalogue (`pages/components_page.py`): one section per family in every state,
