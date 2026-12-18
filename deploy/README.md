@@ -1971,12 +1971,13 @@ SHA-256), never the command text or its output: `journalctl -u skypane-ops`.
 ### Operating rules
 
 The endpoint sits outside the reviewer-gated deploy path, behind one bearer
-token, so it is used for one operator session at a time:
+token. The owner keeps it running so that Claude sessions can operate the
+VPS; the residual risk is a stolen token, so:
 
-- Enable it at the start of a session and disable it at the end
-  (`sudo systemctl disable --now skypane-ops`); it stays off otherwise.
-- Rotate the token after each session (see "Rotate or revoke" below), so a
-  token copied during a session is useless afterwards.
+- Rotate the token (see "Rotate or revoke" below) whenever it may have
+  leaked, and at least when a person who held it no longer should.
+- To close the path entirely between operator sessions, disable it
+  (`sudo systemctl disable --now skypane-ops`) and enable it again when needed.
 - Never put a secret in command text or stdin: the command reaches the VPS
   shell and the operator's own transcript. Read secrets on the VPS from
   their files instead (`sudo cat` piped into the command that needs them).
