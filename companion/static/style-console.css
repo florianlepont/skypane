@@ -579,6 +579,23 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     max-width: none;
   }
 
+  /* A frame in the Needs attention group: its reason takes a line of its own under the name,
+   * so a long reason is not cut beside a long name. The row grows to two lines. */
+  .dashboard-shell--console .group > .row.fleet-frame-row--attention > .row__main {
+    height: auto;
+    padding-block: var(--space-xs);
+  }
+
+  .dashboard-shell--console .fleet-frame-row--attention .row__text {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame-row--attention .row__detail {
+    flex: none;
+  }
+
   /* The status dot already says an Online frame is online, so its word is not drawn. It is
    * clipped like visually hidden text, never removed, so a screen reader still reads it. Every
    * other status keeps its visible word. */
@@ -1169,7 +1186,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   /* State values read the same on every row: the reading in ink and in the page's own face,
-   * its side note muted after a dot ("2 min ago · next wake 15:01", "just now · last run"). */
+   * its side note muted after a dot ("2 min ago · Next wake 15:01", "just now · Last run"). */
   .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__value .mono {
     font-family: inherit;
   }
@@ -1186,7 +1203,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__meta .fleet-stat > .fleet-stat__k {
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
-    text-transform: lowercase;
   }
 
   .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__meta .fleet-stat .time-value {

@@ -134,14 +134,14 @@ def test_the_connection_tile_states_the_last_and_next_connection_and_fits(
             assert line["x"] + line["width"] <= box["x"] + box["width"] + 0.5, (where, index, line, box)
             assert line["y"] + line["height"] <= box["y"] + box["height"] + 0.5, (where, index, line, box)
         words = ("Last check-in", "Next wake") if lang == "en" else ("", "Prochain réveil")
-        # The Console's State keys are set in lowercase, so the words compare case-blind.
+        # Each State key keeps its capital, as the row's own label does.
         first = lines.nth(0).inner_text()
         if lang == "en":
-            assert first.lower().startswith(words[0].lower()), where
+            assert first.startswith(words[0]), where
         else:
             # The tile's title already says "Dernier contact": its first line is the age alone.
             assert first.strip() and not first.startswith("Dernier contact"), (where, first)
-        assert lines.nth(1).inner_text().lower().startswith(words[1].lower()), where
+        assert lines.nth(1).inner_text().startswith(words[1]), where
     finally:
         context.close()
 

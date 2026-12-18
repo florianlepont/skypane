@@ -77,7 +77,7 @@ def test_one_missed_check_in_is_no_reason_two_are(tmp_path):
 def test_a_day_of_silence_counts_days_not_missed_check_ins(tmp_path):
     _frame(tmp_path)
     almost = NOW - timedelta(hours=23)
-    assert [r.code for r in _reasons(tmp_path, last_checkin=almost)] == [fa.MISSED]
+    assert _codes(_reasons(tmp_path, last_checkin=almost)) == [(fa.NO_CONTACT_HOURS, 23)]
     long_ago = NOW - timedelta(days=139, hours=5)
     assert _codes(_reasons(tmp_path, last_checkin=long_ago)) == [(fa.NO_CONTACT, 139)]
 
@@ -218,7 +218,8 @@ def test_several_reasons_come_in_priority_order_with_their_severity(tmp_path):
     health_seed.seed_event(
         tmp_path, NOW - timedelta(hours=2), history_diag.EVENT_FAILED_WAKE, "b")
     reasons = _reasons(tmp_path, last_checkin=NOW - timedelta(seconds=900), percent=10)
-    assert [r.code for r in reasons] == [c for c in fa.PRIORITY if c != fa.NO_CONTACT]
+    assert [r.code for r in reasons] == [
+        c for c in fa.PRIORITY if c not in (fa.NO_CONTACT, fa.NO_CONTACT_HOURS)]
     assert [r.severity for r in reasons] == ["error"] * 3 + ["warn"] * 3
     assert dict(_codes(reasons))[fa.MISSED] == 3
 
@@ -231,3 +232,13 @@ def test_an_unreadable_history_file_gives_no_reason(tmp_path):
 
 def test_a_missing_history_file_gives_no_reason(tmp_path):
     assert _reasons(tmp_path, percent=5) == ()
+
+
+def test_from_an_hour_of_silence_the_reason_counts_hours_not_missed_check_ins(tmp_path):
+    """a frame waking every 5 minutes, silent for 23 h, reads "No contact for 23 h", not 276
+    missed check-ins; under an hour the missed check-ins stay small and are counted"""
+    _frame(tmp_path)
+    minutes = NOW - timedelta(minutes=50)
+    assert [r.code for r in _reasons(tmp_path, last_checkin=minutes)] == [fa.MISSED]
+    hour = NOW - timedelta(minutes=61)
+    assert _codes(_reasons(tmp_path, last_checkin=hour)) == [(fa.NO_CONTACT_HOURS, 1)]

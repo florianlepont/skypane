@@ -200,12 +200,12 @@ def test_warning_text_the_typed_address_control_starts_empty_and_is_the_only_inp
     assert re.search(r'id="prepare-expected-row"[^>]*hidden', step)
 
 
-def test_warning_text_the_reset_control_is_the_one_primary_button_in_the_last_step(rig):
+def test_warning_text_the_reset_control_is_the_one_danger_button_in_the_last_step(rig):
     server, cookie = rig
     step = _steps(_page(server, cookie)[2])[2][2]
-    assert re.search(r'<button type="button" class="btn btn--primary" id="prepare-go" disabled>'
+    assert re.search(r'<button type="button" class="btn btn--danger" id="prepare-go" disabled>'
                      r'Reset this frame</button>', step)
-    assert "btn--danger" not in step
+    assert step.count("btn--danger") == 1 and "btn--primary" not in step
 
 
 def test_warning_text_the_matching_address_line_starts_hidden_beside_the_help(rig):

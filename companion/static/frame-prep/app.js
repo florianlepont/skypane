@@ -586,8 +586,11 @@ function start() {
     if (ui.status.textContent !== model.status) ui.status.textContent = model.status;
     // The finished panel and the progress block say what the status line says:
     // keep it for assistive technology only.
+    // Once the typed address matches, the reset's "check, type, reset" line has
+    // nothing left to ask: the match line and the button say it.
     ui.status.classList.toggle(
-      "visually-hidden", model.state === "done" || PROGRESS_STATES.has(model.state));
+      "visually-hidden", model.state === "done" || PROGRESS_STATES.has(model.state)
+        || (reset && model.state === "ready" && confirmed()));
     ui.summary.textContent = summaryText();
     ui.summaryCheck.textContent = fill(texts.summary_check, versionText());
     ui.recommended.hidden = !(ui.release.selectedOptions[0]

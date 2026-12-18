@@ -282,3 +282,18 @@ def test_a_message_sits_on_a_frame_page_margins(new_context, started, theme):
     for part in ("title", "first"):
         for side in ("left", "top", "width") if part == "first" else ("left", "top"):
             assert abs(found["frame"][part][side] - found["message"][part][side]) <= 1, found
+
+
+@pytest.mark.parametrize("theme,lang", [("light", "en"), ("dark", "fr")])
+def test_a_phone_message_header_gives_the_sender_line_the_full_width(
+        new_context, started, theme, lang):
+    server, _fleet, ids = started
+    with console_page(new_context, server, "/console/feedback/%d" % ids[0], PHONE, theme=theme,
+                      lang=lang) as page:
+        title = _box(page, ".retours-head__title")
+        caption = _box(page, ".retours-head__caption")
+        actions = _box(page, ".retours-head__actions")
+        line = page.locator(".retours-head__title").evaluate(
+            "e => parseFloat(getComputedStyle(e).lineHeight)")
+        assert title["height"] <= line * 1.5, "the sender's name is on one line"
+        assert actions["y"] >= caption["y"] + caption["height"] - 1, "the actions are below"

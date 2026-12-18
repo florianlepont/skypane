@@ -135,6 +135,29 @@ def test_the_label_fits_a_phone_screen_without_scrolling_sideways(new_context, r
     assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
 
 
+_LAST_LINE_WORDS = """() => {
+  const e = document.querySelector('.prepare-label__type');
+  const range = document.createRange(), node = e.firstChild, words = [];
+  let at = 0;
+  for (const word of node.textContent.split(' ')) {
+    range.setStart(node, at); range.setEnd(node, at + word.length);
+    words.push({word, top: Math.round(range.getBoundingClientRect().top)});
+    at += word.length + 1;
+  }
+  const last = Math.max(...words.map(w => w.top));
+  return {lines: new Set(words.map(w => w.top)).size,
+          last: words.filter(w => w.top === last).map(w => w.word)};
+}"""
+
+
+def test_the_hardware_name_never_leaves_one_word_alone_on_its_last_line(new_context, rig):
+    server, label_id = rig
+    page = _open(new_context, server, label_id, viewport={"width": 1440, "height": 900})
+    found = page.evaluate(_LAST_LINE_WORDS)
+    if found["lines"] > 1:
+        assert len(found["last"]) > 1, found
+
+
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_the_label_is_black_on_white_on_screen_in_every_theme(new_context, rig, theme):
     server, label_id = rig

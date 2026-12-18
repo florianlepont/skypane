@@ -1755,18 +1755,27 @@ a.pair-link--primary:hover {
   font-weight: var(--weight-semibold);
 }
 
-/* What a factory reset does: a quiet card, not an alarm. */
+/* What a factory reset does: the warning box, an amber edge and tint with the
+ * warning icon before its title. */
 .reset-notice {
   margin: var(--space-10) 0;
   padding: var(--space-12) var(--space-md);
-  border: 1px solid var(--color-border);
+  border: 1px solid color-mix(in srgb, var(--color-status-warn) 55%, var(--color-border));
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--color-text) 3%, transparent);
+  background: color-mix(in srgb, var(--color-status-warn) 9%, transparent);
 }
 
 .reset-notice__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
   margin: 0 0 var(--space-xs);
   font-weight: var(--weight-semibold);
+}
+
+.reset-notice__title svg {
+  flex: none;
+  color: color-mix(in srgb, var(--color-status-warn) 80%, var(--color-text));
 }
 
 .reset-notice__list {
@@ -1789,16 +1798,17 @@ a.pair-link--primary:hover {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--color-text) 45%, transparent);
+  background: color-mix(in srgb, var(--color-status-warn) 80%, var(--color-text));
   transform: translateY(-2px);
 }
 
-/* The address typed matches the chip's. */
+/* The address typed matches the chip's: the darker status green that reads
+ * 4.5:1 as text. */
 .reset-match {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--color-status-ok);
+  color: var(--color-status-ok-text);
 }
 
 .reset-match[hidden] {

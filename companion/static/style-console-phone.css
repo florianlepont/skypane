@@ -116,10 +116,13 @@
     border-radius: 0;
   }
 
+  /* The state goes under the name when the two do not fit on one line, so a waiting frame's
+   * state is read whole; a state longer than the row is still cut at its end. */
   .dashboard-shell--console .fleet-frame-row .row__text {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-6);
+    gap: 0 var(--space-6);
     overflow: hidden;
   }
 
@@ -130,7 +133,8 @@
   }
 
   .dashboard-shell--console .fleet-frame-row .row__detail {
-    flex: 1 1 0;
+    flex: 1 0 auto;
+    max-width: 100%;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1541,5 +1545,18 @@
 
   html:has(.dashboard-shell.dashboard-shell--console) .tab-bar .nav-notification--unread {
     background: var(--color-accent);
+  }
+}
+
+/* A feedback message's header: the sender, status, frame and date use the full width, and the
+ * Mark as done button and its menu sit on the line under them. */
+@media screen and (max-width: 959.98px) {
+  .dashboard-shell--console .retours-head {
+    flex-wrap: wrap;
+    row-gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .retours-head__text {
+    flex: 1 1 100%;
   }
 }
