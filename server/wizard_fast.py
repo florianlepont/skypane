@@ -18,8 +18,10 @@ window ends:
 - a claimed frame stops at once when its first picture after the wizard's
   choices was served, or when its wizard is finished.
 
-The numbers are the reactive window's (`server.fast_checkins`), and each
-completed wizard step arms that window too, so a long step restarts the
+The window's length is the reactive window's (`server.fast_checkins`); its
+sleep is shorter (`FAST_SLEEP_S`) because a panel redraw already takes about
+30 s and the owner is waiting in front of the frame. Each completed wizard
+step arms the reactive window too, so a long step restarts the
 fast check-ins at the frame's next check-in. The window shortens the
 frame's own cadence and the display-off cadence; the battery-empty hold and
 quiet hours are applied after it (stub-server/byos_server.py), so they still
@@ -34,7 +36,9 @@ import time
 
 from server import atomic_io, device_policy, wizard_state
 
-FAST_SLEEP_S = device_policy.FAST_CHECKIN_SLEEP_S
+# Seconds between check-ins while the wizard is open: 10 minutes at this pace
+# is at most about 200 short wakes.
+FAST_SLEEP_S = 3
 FAST_WINDOW_S = device_policy.FAST_CHECKIN_WINDOW_S
 WINDOW_FILENAME = "fast_window.json"
 
