@@ -548,7 +548,17 @@ Plans:
 
 **Decisions to take at discuss-phase**: the audit's order and depth per area, which model runs it (the UI/UX audit of 2026-12-14 is the format to reuse: register in a doc, fixes in grouped PRs), and whether it runs before 25 December or right after, given the delivery date.
 **Not in this phase**: new features, a redesign, a lawyer's review (the owner's own action).
-**Plans:** not planned yet
+**Plans:** 8 plans (5 waves)
+
+Plans:
+- [ ] 85-01-PLAN.md — Security re-check of the Phase 66 areas and every surface added since; held high/critical outside the repo (wave 1)
+- [ ] 85-02-PLAN.md — UX/UI walk: deployed site on the owner's Mac, local seeded copy for sign-up/wizard/preparation, frame screens from renders, iPhone confirmation; held items only outside the repo (wave 1, checkpoint)
+- [ ] 85-03-PLAN.md — Code quality with measured gate baseline, docs against code, firmware code reading; held items only outside the repo (wave 1)
+- [ ] 85-04-PLAN.md — Record every held item as a SEC- placeholder, compile 85-AUDIT.md, owner triage of medium/low rows, D-16 and prose-only doc exemption decisions (wave 2, checkpoint)
+- [ ] 85-05-PLAN.md — Security fixes: every held item (any area, firmware via signed release) on neutral PRs then deploy, medium/low grouped PR then owner-approved deploy (wave 3, checkpoint)
+- [ ] 85-06-PLAN.md — UX/UI fixes and visible security rows after owner-approved mockups, tester journey first, owner-approved deploy per batch (wave 4, checkpoint)
+- [ ] 85-07-PLAN.md — Docs fixes with consistency and served-page tests, 85-06 doc handovers; non-security high/critical firmware fixes and signed release (wave 4, checkpoint)
+- [ ] 85-08-PLAN.md — Doc handover pickup, code tidiness and dead code, gates tightened to the measured state (RUF100 enforced, E402 kept), final owner-approved deploy, final register and closing note (wave 5, checkpoint)
 
 ### Phase 86: Account and Data
 

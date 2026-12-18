@@ -28,13 +28,15 @@ Security invariants:
   guesses.
 - The child gets a fixed minimal environment, never this process's own,
   and runs in its own session so a timeout kills its whole process group.
-- Each run is logged to the journal with its client, exit code, duration
-  and the first COMMAND_LOG_CHARS characters of the command; output is
-  never logged.
+- Each run is logged to the journal with its client, exit code, duration,
+  the command's length and a short SHA-256 prefix of it (to match a run to
+  the operator's own record); neither the command text nor its output is
+  ever logged, so a value typed into a command never reaches the journal.
 - Stdlib only and no import from the rest of the repository, so it keeps
   working when a release is broken.
 """
 import argparse
+import hashlib
 import hmac
 import json
 import os
@@ -58,7 +60,8 @@ MAX_OUTPUT_BYTES = 2 * 1024 * 1024
 DEFAULT_TIMEOUT_S = 120
 MAX_TIMEOUT_S = 900
 MAX_CONCURRENT_RUNS = 4
-COMMAND_LOG_CHARS = 300
+# Hex characters of the command's SHA-256 written to the journal.
+COMMAND_HASH_CHARS = 16
 
 FAILURE_LIMIT = 10
 FAILURE_WINDOW_S = 60.0
@@ -149,6 +152,11 @@ def parse_exec_request(body: bytes) -> Tuple[Optional[Dict[str, Any]], str]:
     if not isinstance(stdin, str):
         return None, "stdin must be a string"
     return {"command": command, "timeout_s": timeout_s, "stdin": stdin}, ""
+
+
+def command_digest(command: str) -> str:
+    """The first COMMAND_HASH_CHARS hex characters of the command's SHA-256."""
+    return hashlib.sha256(command.encode("utf-8")).hexdigest()[:COMMAND_HASH_CHARS]
 
 
 def child_environment() -> Dict[str, str]:
@@ -297,7 +305,8 @@ class OpsHandler(BaseHTTPRequestHandler):
         print(json.dumps({
             "event": "exec", "client": self._client(), "exit_code": result["exit_code"],
             "timed_out": result["timed_out"], "duration_s": result["duration_s"],
-            "command": request["command"][:COMMAND_LOG_CHARS],
+            "command_chars": len(request["command"]),
+            "command_sha256": command_digest(request["command"]),
         }), flush=True)
         self._send_json(200, result)
 
