@@ -5,7 +5,7 @@ security reports are welcome and taken seriously.
 
 ## Reporting a vulnerability
 
-The repository is private, so there is no public issue tracker. Report
+The repository is public but has no public issue tracker. Report
 vulnerabilities to the maintainer privately, through the contact on
 [github.com/florianlepont](https://github.com/florianlepont), and do not
 post details anywhere public.
@@ -38,20 +38,26 @@ to show the issue exists; running the stack locally
 ## Secrets
 
 No credentials are committed to this repository. Real values live only
-in a gitignored file (`deploy/skypane.env`), in repository-level GitHub
-Actions secrets (the deploy key, its pinned host key and the deploy target;
-the firmware signing key is not held by GitHub),
-and — for the device's own Wi-Fi password, API base and enrolment
-secret — in its `secret` NVS partition, written directly by
-`firmware/provision.sh` over USB and never compiled into a firmware
-image; the tracked `*.example` files hold placeholders. If you ever spot
-something that looks like a real secret, please report it as above.
+in a gitignored file (`deploy/skypane.env`), in the secrets of the
+`production` GitHub Actions environment (the deploy key, its pinned host
+key and the deploy target; the firmware signing key is not held by
+GitHub), and on the frame itself. A frame's enrolment secret, API base
+and claim token are in its `secret` NVS partition, written over USB by the
+Console's Prepare a frame page or by `firmware/provision.sh` and never
+compiled into a firmware image. The Wi-Fi network the owner types on the
+frame's own setup page is kept in the frame's main NVS namespace;
+`firmware/provision.sh` can still write one into the `secret` partition
+for bench work. The tracked `*.example` files hold placeholders. If you
+ever spot something that looks like a real secret, please report it as
+above.
 
 ## Audit and rotation
 
 The security audit, the rotation steps for each credential, the smallest
 token scopes, and the remaining risks and follow-ups are in
-`.planning/workstreams/v1-2/phases/66-security-audit/66-AUDIT.md`.
+`.planning/workstreams/v1-2/phases/66-security-audit/66-AUDIT.md`. The
+global audit before the testers' frames were handed over is in
+`.planning/workstreams/v1-3/phases/85-global-audit-before-delivery/85-AUDIT.md`.
 
 The owner command endpoint (`skypane-ops`, see "Owner command endpoint" in
 `deploy/README.md`) is a deliberate residual risk: its bearer token is as

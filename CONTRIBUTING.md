@@ -19,16 +19,21 @@ take a few days.
 - Keep each change small and reviewable, with its own check, and never mix
   a cleanup or refactor with a feature.
 - Run `./scripts/run-all-tests.sh`, `server/.venv/bin/ruff check .`,
-  `server/.venv/bin/mypy`, `scripts/check_comment_history.py check` and
-  `scripts/check_function_size.py check --max 80 server stub-server companion deploy scripts adsb-test hardware test-support firmware`
+  `server/.venv/bin/mypy`, `scripts/check_comment_history.py check`,
+  `scripts/check_spdx_headers.py check`,
+  `scripts/check_function_size.py check --max 80 server stub-server companion deploy scripts adsb-test hardware test-support firmware`,
+  `scripts/check-attribution.sh` and
+  `scripts/ci_shards.py check --browser-shards <n> --core-shards <n>` (the
+  shard counts are at the top of `.github/workflows/ci.yml`)
   before opening a pull request; CI runs the same commands. To run a
   subset, use pytest directly:
   `server/.venv/bin/python3 -m pytest <path> -k <expr>`.
   On macOS, `./scripts/run-tests-in-ci-image.sh` runs the core group in
   CI's Linux environment inside a container (see the README's Tests
   section).
-- CI runs these jobs in parallel: static checks (ruff, mypy, the function-size and
-  comment-history guards, shellcheck, systemd scoring, attribution), the non-browser tests in
+- CI runs these jobs in parallel: static checks (ruff, mypy, the function-size,
+  comment-history and SPDX-header gates, shellcheck, systemd scoring,
+  attribution, and the check that every test file is in exactly one shard), the non-browser tests in
   shards, and the browser tests in shards. One aggregate check named
   `Lint, test, coverage, attribution` needs all of them and checks the
   JUnit totals (no failures, executed floor, skipped ceiling); it is the

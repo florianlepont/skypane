@@ -3,10 +3,20 @@
 reproducible" claim is gone, backups/restore are documented, the
 release-layout deploy flow replaces the old rsync description, env
 ownership matches provision.sh, and every operator example logs in as
-`ubuntu@`, never `root@`.
+`ubuntu@`, never `root@`. The last part checks the root documents
+(README, SECURITY, CONTRIBUTING, ARCHITECTURE, COMPLIANCE, the BOM and the
+project instructions) against the code values they state.
 """
+import importlib
+import importlib.util
 import re
+import subprocess
 from pathlib import Path
+
+from server import (
+    fast_checkins, fleet_db_migrations, hardware, history_db, metrics_store,
+    update_result, wifi_setup_request, wifi_setup_result, wizard_state,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _README = _REPO_ROOT / "deploy" / "README.md"
@@ -414,3 +424,228 @@ def test_rolling_back_points_to_the_calibration_section():
     text = _text()
     start = text.index("## Rolling back")
     assert "Per-frame screen calibration" in text[start:start + 400]
+
+
+# --- Documents against the code they describe -------------------------------
+# Each value below is derived from the code, the deploy tree or the workflows,
+# never copied from a document, so a document that falls behind fails here.
+
+_ROOT_README = _REPO_ROOT / "README.md"
+_SECURITY = _REPO_ROOT / "SECURITY.md"
+_CONTRIBUTING = _REPO_ROOT / "CONTRIBUTING.md"
+_COMPLIANCE = _REPO_ROOT / "COMPLIANCE.md"
+_BOM = _REPO_ROOT / "hardware" / "BOM.md"
+_CLAUDE_MD = _REPO_ROOT / ".claude" / "CLAUDE.md"
+_WORKFLOWS = _REPO_ROOT / ".github" / "workflows"
+_REPO_PATH_RE = re.compile(
+    r"`((?:\.planning|server|companion|stub-server|deploy|firmware|scripts|hardware|docs"
+    r"|test-support|adsb-test|design-exploration)/[^`\s<>*]*)`")
+
+
+def _backup_module():
+    path = _REPO_ROOT / "deploy" / "backup" / "skypane_backup.py"
+    spec = importlib.util.spec_from_file_location("skypane_backup_for_docs", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _numbers(pattern, text):
+    return [int(n) for n in re.findall(pattern, _flat(text))]
+
+
+def _table_rows(text, heading):
+    start = text.index(heading)
+    rows = []
+    for line in text[start:].splitlines()[2:]:
+        if line.startswith("|"):
+            rows.append([cell.strip() for cell in line.strip("|").split("|")])
+        elif rows:
+            break
+    return rows[2:]
+
+
+def test_architecture_states_the_schema_versions_of_the_code():
+    text = _ARCHITECTURE.read_text()
+    rows = {row[0].split(" ", 1)[0]: row[0] for row in _table_rows(text, "### Stores and owners")}
+    for store, version in (
+        ("`fleet.db`", fleet_db_migrations.SCHEMA_VERSION),
+        ("`history.db`", history_db.HISTORY_SCHEMA_VERSION),
+        ("`metrics.db`", metrics_store.SCHEMA_VERSION),
+    ):
+        assert _numbers(r"`user_version` (\d+)", rows[store]) == [version], store
+    fleet = _numbers(r"`fleet\.db` (?:is )?at (?:schema|`user_version`) (\d+)", text)
+    fleet += _numbers(r"current (?:schema|`user_version`) \((\d+)\)", text)
+    fleet += _numbers(r"current `fleet\.db` \(schema (\d+)\)", text)
+    assert fleet and set(fleet) == {fleet_db_migrations.SCHEMA_VERSION}
+    history = _numbers(r"`history\.db` (?:is )?at `user_version` (\d+)", text)
+    assert history == [history_db.HISTORY_SCHEMA_VERSION]
+    assert not _numbers(r"next `history\.db` step will be\s+step (\d+)", text)
+
+
+def test_architecture_names_every_fleet_schema_step():
+    text = _flat(_ARCHITECTURE.read_text())
+    for step in fleet_db_migrations.FLEET_STEPS[4:]:
+        assert f"({step.name}" in text or f"`{step.name}`" in text, step.name
+
+
+def test_deploy_readme_brings_fleet_db_to_the_code_schema():
+    text = _text()
+    current = fleet_db_migrations.SCHEMA_VERSION
+    claimed = _numbers(r"brings `fleet\.db` to (?:the current schema, |schema )(\d+)", text)
+    claimed += _numbers(r"current schema,? \(?(\d+)", text)
+    claimed += _numbers(r"refuses `fleet\.db` at schema (\d+)", text)
+    assert claimed and set(claimed) == {current}
+    assert "`fleet.db` to schema 5" not in _flat(text)
+
+
+def test_deploy_readme_has_a_rollback_section_per_schema_step_in_order():
+    text = _text()
+    found = [int(n) for n in re.findall(r"^### Schema v(\d+) and rollback$", text, re.M)]
+    assert found == list(range(2, fleet_db_migrations.SCHEMA_VERSION + 1))
+    for step in fleet_db_migrations.FLEET_STEPS[2:]:
+        start = text.index(f"### Schema v{step.version} and rollback")
+        section = _flat(text[start:text.index("\n## ", start)].split("\n### ")[0])
+        assert f"schema {step.version - 1} -> {step.version}" in section, step.version
+        if step.version >= 5:
+            assert f"step={step.version}:{step.name}" in section, step.version
+
+
+def test_architecture_backup_column_matches_the_per_frame_backup_list():
+    backup = _backup_module()
+    rows = _table_rows(_ARCHITECTURE.read_text(), "### Stores and owners")
+    per_frame = {row[0].strip("`"): row[4] for row in rows
+                 if row[1] == "`devices/<id>/`" and re.fullmatch(r"`[\w.]+\.json`", row[0])}
+    for name in (fast_checkins.FILENAME, wizard_state.WIZARD_FILENAME,
+                 wifi_setup_request.FILE_NAME, wifi_setup_request.HANDED_NAME,
+                 wifi_setup_result.FILE_NAME, update_result.FILE_NAME):
+        assert name in per_frame, name
+    for name, cell in per_frame.items():
+        archived = name in backup.DEVICE_INCLUDE_FILES or backup._is_known_excluded(name)
+        assert cell.startswith("yes") == (name in backup.DEVICE_INCLUDE_FILES), name
+        if not archived:
+            assert "drift" in cell, name
+
+
+def _workflow_triggers(path):
+    lines = path.read_text().splitlines()
+    start = lines.index("on:")
+    triggers = []
+    for line in lines[start + 1:]:
+        if line and not line.startswith(" "):
+            break
+        match = re.match(r"^  (\w+):", line)
+        if match:
+            triggers.append(match.group(1))
+    return triggers
+
+
+def test_readme_describes_how_a_deploy_starts():
+    triggers = _workflow_triggers(_WORKFLOWS / "deploy.yml")
+    text = _flat(_ROOT_README.read_text())
+    if "push" not in triggers:
+        assert "deploys on every push" not in text
+        assert "workflow_dispatch" in triggers and "`workflow_dispatch`" in text
+
+
+def test_security_md_puts_the_deploy_secrets_where_the_workflow_reads_them():
+    environment = re.search(r"^    environment: (\S+)$",
+                            (_WORKFLOWS / "deploy.yml").read_text(), re.M).group(1)
+    text = _flat(_SECURITY.read_text())
+    assert f"`{environment}` GitHub Actions environment" in text
+    assert "repository-level" not in text
+
+
+def test_root_documents_agree_on_the_repository_visibility():
+    said = {path.name: re.findall(r"\bis (?:currently )?(public|private)\b",
+                                  _flat(path.read_text()))
+            for path in (_ROOT_README, _SECURITY, _CONTRIBUTING)}
+    assert all(said.values()), said
+    assert len({word for words in said.values() for word in words}) == 1, said
+
+
+def _static_job_scripts():
+    text = (_WORKFLOWS / "ci.yml").read_text()
+    start = text.index("\n  static:")
+    end = text.index("\n  tests-core:", start)
+    runs = re.findall(r"run: (.+)", text[start:end])
+    return {name for run in runs for name in re.findall(r"(scripts/[\w.-]+)", run)}
+
+
+def test_contributing_names_every_script_gate_of_the_static_job():
+    scripts = _static_job_scripts()
+    assert "scripts/check_spdx_headers.py" in scripts
+    text = _CONTRIBUTING.read_text()
+    for name in scripts:
+        assert f"`{name}" in text or f"`./{name}" in text, name
+
+
+def _git_ignored(paths):
+    # A local-only path (the env file, a virtualenv) is named on purpose.
+    found = subprocess.run(["git", "check-ignore", "--no-index", "--stdin"], cwd=_REPO_ROOT,
+                           input="\n".join(paths), capture_output=True, text=True, check=False)
+    return set(found.stdout.split())
+
+
+def test_documents_cite_only_repository_paths_that_exist():
+    cited = {(doc.name, path)
+             for doc in (_ROOT_README, _SECURITY, _CONTRIBUTING, _ARCHITECTURE, _COMPLIANCE, _BOM)
+             for path in _REPO_PATH_RE.findall(doc.read_text())}
+    ignored = _git_ignored(sorted({path for _, path in cited}))
+    for name, path in sorted(cited):
+        # The state root's `firmware/` directory shares its name with the
+        # repository's; its JSON documents are state, not repository files.
+        if path in ignored or (path.startswith("firmware/") and path.endswith(".json")):
+            continue
+        assert (_REPO_ROOT / path.rstrip("/")).exists(), (name, path)
+
+
+def test_compliance_names_functions_that_exist():
+    pairs = re.findall(r"`((?:server|companion)/[\w/]+)\.py`'s `(\w+)\(\)`",
+                       _flat(_COMPLIANCE.read_text()))
+    assert pairs
+    for module_path, function in pairs:
+        module = importlib.import_module(module_path.replace("/", "."))
+        assert callable(getattr(module, function, None)), (module_path, function)
+
+
+def _real_hardware():
+    return [p for p in hardware.REGISTRY.values() if not p.simulated]
+
+
+def test_hardware_docs_name_every_real_hardware_type():
+    readme = _ROOT_README.read_text()
+    hardware_section = readme[readme.index("## Hardware"):readme.index("## Running it locally")]
+    device_row = next(line for line in _CLAUDE_MD.read_text().splitlines()
+                      if line.startswith("| Device |"))
+    for profile in _real_hardware():
+        kit = re.search(r"\bEE\d\d\b", profile.label).group(0)
+        size = f"{profile.width}×{profile.height}"
+        assert kit in hardware_section and size in hardware_section, profile.key
+        assert kit in device_row and size in device_row, profile.key
+        assert f"`{profile.key}`" in _BOM.read_text(), profile.key
+
+
+def test_readme_describes_the_auth0_sign_in_not_a_password_gate():
+    text = _ROOT_README.read_text()
+    assert "Auth0" in text
+    assert "password-gated" not in text and "password-protected" not in text
+
+
+def test_wifi_docs_name_the_frame_setup_page():
+    for doc in (_ROOT_README, _SECURITY):
+        text = _flat(doc.read_text())
+        assert "setup page" in text and "main NVS namespace" in text, doc.name
+
+
+def test_architecture_and_deploy_readme_describe_the_getting_started_claim():
+    text = _flat(_ARCHITECTURE.read_text())
+    start = text.index("**Getting-started wizard and gift frames.**")
+    section = text[start:text.index("**OTA.**", start)]
+    for needle in ("claim_sha256", "`server/wizard_state.py`", "`companion/welcome.py`",
+                   "`stub-server/byos_wizard.py`", "`claim_by_token`"):
+        assert needle in section, needle
+    assert callable(getattr(importlib.import_module("server.fleet_ops"), "claim_by_token"))
+    readme = _flat(_text())
+    assert "**Handing the frame over (gift frames).**" in readme
+    assert "claim token" in readme[readme.index("## Preparing a frame from the console"):]

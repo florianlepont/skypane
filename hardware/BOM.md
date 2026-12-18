@@ -1,6 +1,14 @@
-# SkyPane — Initial Bench Bill of Materials
+# SkyPane — Bill of Materials
 
-This BOM covers only what the initial bench setup needs: no enclosure, no solar, no RTL-SDR.
+SkyPane has two real hardware types, and this file lists the parts of both:
+
+- the 13.3 inch EE02 frame (`xiao-ee02-13in3-spectra6`), the owner's wall frame: the sections
+  from "Required Now" to "Deliberately Not In The Initial Bench Setup", and "Order Tracking",
+  record its bench setup as ordered in August 2026 (no enclosure, no solar, no RTL-SDR);
+- the 7.3 inch EE04 frame (`seeed-ee04-7in3-spectra6`), the testers' frame: "Enclosure for the
+  7.3 inch frame" and "Paid cost of one 7.3 inch frame".
+
+"Battery pack per hardware type" gives the nominal pack of each.
 
 ## Required Now
 
@@ -49,7 +57,7 @@ PROJECT.md's constraint: **Hardware ≤ €300 total (display + compute)**. By d
 | **Total** | **€142.98 + €28.60 + €15.50 + €15.00 + €5.00 = €207.08** |
 | **Headroom vs EUR 300 ceiling** | **€300.00 − €207.08 = €92.92 headroom (positive — within budget)** |
 
-The total clears the €300 display+compute ceiling with meaningful headroom (~€93), even counting the battery and cable inside the ceiling and using a conservative (excl.-VAT-then-add-20%) treatment of the Seeed kit price. Shipping/customs figures are estimates pending the live checkout total — if the actual checkout total differs materially from this estimate, note it in the `## Unblock Date` section rather than silently revising this table.
+The total clears the €300 display+compute ceiling with meaningful headroom (~€93), even counting the battery and cable inside the ceiling and using a conservative (excl.-VAT-then-add-20%) treatment of the Seeed kit price. Shipping/customs figures are estimates pending the live checkout total — if the actual checkout total differs materially from this estimate, note it under `## Order Tracking` rather than silently revising this table.
 
 ## Separate Budget Line — Conditional, Not Ordered Now
 
@@ -137,15 +145,3 @@ The nominal pack each real hardware type ships with. The values were stated by t
 - **Actual lead time vs. estimate:** both orders arrived within their estimated windows. The Seeed EE02 kit (estimated 2026-08-14 to 2026-08-26) arrived by the week of 2026-08-17 to 2026-08-23 — ahead of the conservative end of that window, so the 0-in-stock/restock flag noted at order time did not materialize into a delivery slip. The Kubii battery+cable order (estimated 2026-08-08) also arrived within the same week-of-2026-08-17 window as the developer recalls it — later than its own point estimate, though the developer did not track the two orders' arrival separately, so this is not confirmed as a genuine slip versus simply imprecise recollection. Full traceability, per `hardware/BRINGUP-LOG.md`.
 
 This table has been filled in now that the orders are placed. `hardware/BRINGUP-LOG.md` records the full unboxing/assembly detail; this table carries only the arrival dates and lead-time comparison.
-
-## Unblock Date
-
-**Unblock date: 2026-08-26** — the later of the two estimated delivery dates (the EE02 kit's 2026-08-14 to 2026-08-26 window; the Kubii battery + cable order's 2026-08-08 is earlier and not the constraint). Physical hardware in hand is not guaranteed before the end of that window, so 2026-08-26 is the conservative planning date.
-
-**Work gated by this date:**
-- **First light** (hardware bring-up) — needs the physical EE02 board and panel to flash firmware and drive the display; cannot start before the kit arrives.
-- **Backoff validation** (on real hardware) — needs the physical device running to validate the wake/poll/backoff loop against a live battery and network conditions; cannot start before both the kit and the battery pack arrive.
-
-**Correction to the original assumption:** the original plan named three hardware-gated work items: device firmware, first light and backoff validation. That is no longer accurate for the device firmware (wake loop, log line contract, vendored network stack, EE02 board profile): it has already been completed and committed (see `.planning/phases/01-foundation-hardware-bring-up-ads-b-validation/01-05-SUMMARY.md`). The firmware only required a containerized ESP-IDF build (`espressif/idf:v5.3.1`) and host-side tests — it never depended on physical hardware arriving, so it is not gated by this Unblock Date. Only first light and backoff validation remain blocked on physical hardware.
-
-If the actual Seeed checkout total or shipping estimate differs materially from what `## Budget Ceiling Check` assumed, that would be noted here — no material difference was reported by the developer for this order.

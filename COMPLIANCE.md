@@ -505,9 +505,9 @@ document.
   more parallel request in the same cycle, under the same per-provider
   spacing.
 - **No raw aggregator data is republished.** What this project serves to
-  the device is a rendered panel image (`server/plane/render.py`)
+  the device is a rendered panel image (`server/plane/render/`)
   derived from a single selected flight
-  (`server/plane/detect.py`'s `select_runway3_aircraft()`) — not the
+  (`server/plane/detect.py`'s `select_aircraft_for_runway()`) — not the
   aggregators' JSON responses, and not a bulk feed or dataset built from
   their data.
 - **Enrichment load is minimized by caching.** `server/plane/enrich.py`'s
