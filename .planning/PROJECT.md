@@ -41,6 +41,26 @@ Runs in parallel with v1.1 (Phase 47, field validation, still open and untouched
 
 **Key context:** small fleet (the owner and a few relatives) on the same OVH VPS; adsb.fi / adsb.lol / adsbdb usage constraints apply (research of 2026-10-28); phases 1–7 are tested against a simulated hardware type, only the second-hardware phase needs a purchase.
 
+## Next Milestone: v1.4 Photo (scoped 2026-12-18)
+
+Scoped with the owner on 2026-12-18 through `/gsd-new-milestone`, after most of v1.3 "Ready to give" shipped. Planning artifacts live in the `v1-4` workstream (`.planning/workstreams/v1-4/`); phase numbering continues after v1.3 (last Phase 86), starting at Phase 87. It may run while v1.3's last phases (84, 85) close. Sources: SEED-013, SEED-023, `.planning/notes/photo-mode-concept.md`; SEED-016 is out of this milestone.
+
+**Goal:** A frame can show still pictures instead of planes: the owner's own photos or an artist's collection, rotating at a chosen pace, fitted to the frame's visible window and orientation, without the admin ever seeing a user's photo.
+
+**Target features:**
+- Frame profile set by the admin in the Console at preparation: Photo, Plane, or Both (early testers only, never sold). Photo and Plane frames have one fixed mode; only the admin changes the profile. A Both frame switches mode freely in its settings.
+- Getting-started wizard: a "Planes or photos?" step for a Both frame; the photo path skips the place step.
+- Own photos uploaded from the companion, 50 per frame; each upload is reduced to panel size and recompressed, the original is never kept.
+- One provided collection: the artist collection (Atelier Jacqueline Suzanne) under a written agreement, credited and withdrawable. Per frame the source is either "my photos" or the collection, never mixed. The artist's images are stored on the server only, never in the repository.
+- Rotation per frame: hourly, 6 h, 12 h or daily (daily by default), random without repeats or upload order; the frame wakes at the rotation pace (server-driven sleep, no new firmware expected).
+- Fit: fill the frame's calibrated visible window by default, adjustable crop, 6-colour preview before saving; skin tones tested before the rendering is frozen. Photo rendering is a separate path: plane rendering and its golden fixtures stay untouched.
+- Orientation per frame (portrait, landscape, upside down) in photo mode only; the plane screen is unchanged.
+- A "my photos" frame with no photo shows an invitation screen ("Ajoutez vos photos" + QR code to the upload page), in the frame-screens style.
+- Privacy: only the owner and co-managers see photos, never the admin; deleting a photo removes the file; account deletion removes all photos; `/frame-data` and `COMPLIANCE.md` describe photo storage; backup scope decided.
+- Last step: the repository switches to private (SEED-023, pre-flip gate re-run at that date).
+
+**Out of this milestone:** short messages with photos (MSG-01), public-domain collections, the user-chosen power-saving mode (SEED-016, revisit with v1.5 telemetry).
+
 ## Requirements
 
 ### Validated
@@ -60,6 +80,7 @@ Runs in parallel with v1.1 (Phase 47, field validation, still open and untouched
 - [ ] (v1.1) The companion interface is improved from a focused usability and visual-consistency walkthrough.
 - [x] (v1.2, shipped 2026-12-01) Several users each own frames of different hardware types, anywhere in France, each with its own detection mode (airport + runway, or aircraft around a position).
 - [x] (v1.2, shipped 2026-12-01) An admin manages the whole fleet remotely from a console; ordinary users see only their own frames with fewer options.
+- [ ] (v1.4) A frame shows the owner's photos or an artist collection instead of planes, per frame profile, with rotation, fit and orientation, and photos visible only to the owner and co-managers.
 - [ ] (v2/later) Companion phone app can push a short message that appears on the frame
 
 ### Out of Scope
@@ -148,3 +169,4 @@ This document evolves at phase transitions and milestone boundaries.
 
 ---
 *Last updated: 2026-12-01, after closing milestone v1.2 Fleet (tag to be created after the close PR is merged).*
+*Last updated: 2026-12-18, after scoping milestone v1.4 Photo (workstream `v1-4`, phases from 87) with the owner.*
