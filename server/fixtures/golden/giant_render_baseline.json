@@ -314,11 +314,11 @@
     },
     "status_retired_landscape": {
       "bytes": 384000,
-      "sha256": "a51f1db64b588540205b365629012fd4b9edd97e8cad5305d7a76e1c436c0653"
+      "sha256": "3ecc71af6359123538c87e916cc05db3c859b12087d4be670f86553387f12d09"
     },
     "status_retired_portrait": {
       "bytes": 1920000,
-      "sha256": "cbb7b762d9ec4121c604bfd7df10ed20ae4955ec6900adf8778728216fa11648"
+      "sha256": "10740c5597769a9341781d3c48131ac124e053716cec7b452c8a12d2bd56fe59"
     },
     "status_updating_landscape": {
       "bytes": 384000,

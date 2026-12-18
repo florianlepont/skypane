@@ -240,7 +240,7 @@ def test_retired_image_is_the_calm_screen():
     assert status.build_retired(PORTRAIT).tobytes() == status.build_status("retired", PORTRAIT).tobytes()
 
 
-def test_retired_body_sends_the_owner_to_the_console():
-    # The frame's Reset key only restarts it; re-activation happens in the
-    # Console, so the screen says that and nothing about Reset.
-    assert status.RETIRED_BODY_LINES == ("Réactivez-le dans la console.",)
+def test_retired_body_sends_the_owner_to_an_administrator():
+    # Only an administrator can bring a retired frame back, from the Console the owner
+    # cannot open, so the screen names who to ask, like the companion's notice.
+    assert status.RETIRED_BODY_LINES == ("Contactez votre administrateur.",)

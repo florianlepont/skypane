@@ -44,7 +44,7 @@ _LINES = {
 WATCHING_BODY_LINES = ("Le prochain avion s'affichera ici.",)
 NO_LOCATION_BODY_LINES = ("Choisissez un lieu dans l'app SkyPane.",)
 QUIET_HOURS_BODY_TEMPLATE = "Retour à %s"
-RETIRED_BODY_LINES = ("Réactivez-le dans la console.",)
+RETIRED_BODY_LINES = ("Contactez votre administrateur.",)
 PAIRING_LEAD = "CODE"
 PAIRING_BODY_LINES = (
     "Saisissez ce code dans l'app SkyPane.",

@@ -28,9 +28,9 @@ LEGAL_NIBBLES = {
 }
 # sha256 of the retired screen for the legacy profile; changes only when the
 # retired layout, copy or fonts change on purpose.
-RETIRED_GOLDEN_SHA256 = "8a8037d2406a0e7ba77e236e9e145989b430cbc34202f146850556eb5a2da933"
+RETIRED_GOLDEN_SHA256 = "ae93757f9ea549f470dcc9b7db548b3f22b4075b6f5e5c1d4a32625496bf9e11"
 # Same, for the simulated landscape profile.
-RETIRED_LANDSCAPE_GOLDEN_SHA256 = "e7c2822118d19631b3647dc2f7737fc8924b81d5bcae9f29822b3de6985ca8e0"
+RETIRED_LANDSCAPE_GOLDEN_SHA256 = "af2131c4ce5d02fdcbd8e62f0a9f9c30fa55c917d49e14506191ce876a2416bd"
 # sha256 of the pairing screen for FAKE_CODE on the legacy profile.
 PAIRING_GOLDEN_SHA256 = "6a06863172c388635d2f047af18c91cdcccd3f69bca0e587a4833932530985fc"
 

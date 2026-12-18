@@ -8,7 +8,7 @@ from PIL import Image
 from server import panel_format as pf
 from server.pairing.pairings import PAIRINGS
 from server.plane import illustrations
-from server.plane.render.giant import aircraft, compose
+from server.plane.render.giant import aircraft, compose, split
 from server.plane.render.giant import build_canvas as giant_canvas
 from server.plane.render.giant.field import field_pattern, ink_index
 from server.plane.render.giant.palette_check import assert_giant_palette
@@ -151,3 +151,30 @@ def test_flight_number_slot_falls_back_to_registration_then_callsign(layout):
     both = _render(layout, route=NO_IATA, flight={**FLIGHT, "registration": "F-HNCO", "callsign": "AFR12AB"})
     assert both.tobytes() == registration.tobytes()
     assert _render(layout, flight={**FLIGHT, "registration": "F-HNCO"}).tobytes() == iata.tobytes()
+
+
+REGISTERED_ONLY = {"hex": "39bd24", "callsign": "FHANN", "registration": "F-HANN"}
+
+
+@pytest.mark.parametrize("orientation", [split.PORTRAIT, split.LANDSCAPE])
+def test_with_no_city_or_airline_the_identifier_is_lettered_on_one_line(orientation):
+    lines, is_airline = compose.lettering_split(None, "overhead", orientation, REGISTERED_ONLY)
+    assert not is_airline and lines.lines == ("F-HANN",)
+    assert compose.lettered_identifier(REGISTERED_ONLY, None, "overhead", orientation) is not None
+    lines, _ = compose.lettering_split(None, "overhead", orientation, NO_IDENTIFIER_FLIGHT)
+    assert "UNKNOWN" in " ".join(lines.lines)
+    lines, _ = compose.lettering_split(ROUTE, "departing", orientation, REGISTERED_ONLY)
+    assert "MARSEILLE" in "".join(lines.lines).replace(" ", "")
+    assert compose.lettered_identifier(REGISTERED_ONLY, ROUTE, "departing", orientation) is None
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_a_lettered_identifier_is_not_repeated_in_the_small_text(layout):
+    mask = compose._small_text_mask(SIZE, "overhead", REGISTERED_ONLY, None, False)
+    named = compose._small_text_mask(SIZE, "overhead", REGISTERED_ONLY, ROUTE, False)
+    w, h = SIZE
+    corner = (w // 2, round(h * compose.FLIGHT_TOP_FRAC), w, h)
+    assert mask.crop(corner).getbbox() is None
+    assert named.crop(corner).getbbox() is not None
+    assert _render(layout, route=None, flight=REGISTERED_ONLY).tobytes() != _render(
+        layout, route=None, flight=NO_IDENTIFIER_FLIGHT).tobytes()
