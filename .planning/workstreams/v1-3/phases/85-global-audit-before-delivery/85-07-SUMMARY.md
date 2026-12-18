@@ -8,7 +8,7 @@ requires:
   - phase: 85-global-audit-before-delivery
     provides: "sections/docs.md DOC-01..DOC-15, sections/firmware.md FW-01..FW-09, owner triage of 2026-12-18 (85-AUDIT.md)"
 provides:
-  - "Every DOC- row fixed in one docs change (PR number pending: #TBD-docs)"
+  - "Every DOC- row fixed in one docs change (PR number pending: #1169)"
   - "deploy/tests/test_docs.py: 15 doc-vs-code consistency tests deriving each value from the code, the deploy tree or the workflows"
   - "sections/firmware.md: every FW- row kept for v1.5 (D-08), no high or critical row, no firmware change"
 affects: [85-08 tidiness and gate tightening, the code fix of CODE-16 (backup list)]
@@ -109,7 +109,7 @@ Firmware fixes: none needed (no high or critical row). FW-01, FW-02 and FW-09 ar
 
 ## Deviations from Plan
 
-- The PR is not opened or merged here, as the orchestrator instructed. Rows carry `#TBD-docs` until the main session opens the PR.
+- The PR is not opened or merged here, as the orchestrator instructed. Rows carry `#1169` until the main session opens the PR.
 - 85-AUDIT.md's consolidated register still shows the DOC- rows and FW-09 as "to fix". This plan's file list does not include that file, so 85-08 or the main session updates it.
 
 ## Issues Encountered
