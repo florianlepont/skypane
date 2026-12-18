@@ -1,0 +1,21 @@
+bundle claim, frame a (13.3 inch), interleaved form
+Voltage figures are relative estimates, not current measurements; durations are device-reported.
+Component figures are facts of the bundle window; no effect is attributed to any single change.
+export: bundle-frame-a-export.jsonl
+D1 p_aw, d_min 1000 ms:
+  refused: OFF has 90 redraw wakes, at least 100 are needed; ON has 63 redraw wakes, at least 100 are needed
+D2 wifi_ms, d_min 50 ms:
+  OFF: 273 samples, median 1146 ms; ON: 223 samples, median 1146 ms
+  shift (OFF - ON) 0 ms, threshold 50 ms
+  component verdict: not demonstrated
+E energy (voltage fall, mV per hour):
+  refused: only 3 usable 24 h blocks, at least 4 are needed (1 missing); only 1 usable ON blocks, at least 2 are needed
+G1 failure share: ok (OFF 0.00 percent, ON 0.00 percent, bound 1.00 percent)
+G2 new failure outcome: ok (new none)
+G3 retry share: ok (OFF 0.73 percent, ON 0.45 percent, bound 1.73 percent)
+G4 owner on-glass check of the first refreshes: recorded outside the tool
+G5 behaviour suites green on the release commit: recorded outside the tool
+G6 draw time: ok (OFF median 32629 ms, ON median 32634 ms, bound +300 ms)
+G7 watchdog or panic restart: ok (0 in the window)
+Chance of a wrong demonstrated under this union rule: at most about 3 percent (about 0.13 percent for each duration component and about 2.5 percent for energy; arithmetic under normal errors, not a measured rate).
+bundle verdict: not demonstrated

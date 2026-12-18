@@ -1,0 +1,147 @@
+{
+  "components": [
+    {
+      "d_min_ms": 1000.0,
+      "metric": "p_aw",
+      "name": "D1",
+      "reasons": [
+        "OFF has 90 redraw wakes, at least 100 are needed",
+        "ON has 63 redraw wakes, at least 100 are needed"
+      ],
+      "refused": true,
+      "verdict": null,
+      "worse": false
+    },
+    {
+      "d_min_ms": 50.0,
+      "metric": "wifi_ms",
+      "name": "D2",
+      "reasons": [],
+      "refused": false,
+      "stats": {
+        "median_ref": 1146,
+        "median_test": 1146,
+        "n_ref": 273,
+        "n_test": 223,
+        "se": 1.341764,
+        "shift": 0,
+        "sigma": 11.8608,
+        "threshold": 50.0
+      },
+      "verdict": "not demonstrated",
+      "worse": false
+    },
+    {
+      "detail": {
+        "blocks": [
+          {
+            "arm": "OFF",
+            "day": "2026-12-11",
+            "hours": 7,
+            "left_out": null,
+            "span_mv": 2.0
+          },
+          {
+            "arm": "ON",
+            "day": "2026-12-12",
+            "hours": 18,
+            "left_out": null,
+            "span_mv": 4.0
+          },
+          {
+            "arm": "OFF",
+            "day": "2026-12-13",
+            "hours": 18,
+            "left_out": null,
+            "span_mv": 2.0
+          },
+          {
+            "arm": "ON",
+            "day": "2026-12-14",
+            "hours": 2,
+            "left_out": "too few usable hours",
+            "span_mv": 0.0
+          }
+        ],
+        "counts": {
+          "in_window": 531,
+          "kept": 490,
+          "quiet": 6,
+          "reset": 35
+        },
+        "form": "interleaved",
+        "reasons": [
+          "only 3 usable 24 h blocks, at least 4 are needed (1 missing)",
+          "only 1 usable ON blocks, at least 2 are needed"
+        ],
+        "refused": true,
+        "span_mv": 12,
+        "usable_blocks": {
+          "OFF": 2,
+          "ON": 1
+        },
+        "verdict": null,
+        "worse": false
+      },
+      "name": "E",
+      "reasons": [
+        "only 3 usable 24 h blocks, at least 4 are needed (1 missing)",
+        "only 1 usable ON blocks, at least 2 are needed"
+      ],
+      "refused": true,
+      "verdict": null,
+      "worse": false
+    }
+  ],
+  "counts": {
+    "in_window": 531,
+    "kept": 496,
+    "reset": 35
+  },
+  "energy_or_current": false,
+  "guard_rails": {
+    "G1": {
+      "bound": 0.01,
+      "breach": false,
+      "ref": 0.0,
+      "test": 0.0
+    },
+    "G2": {
+      "breach": false,
+      "new": [],
+      "ref": [],
+      "test": []
+    },
+    "G3": {
+      "bound": 0.017326,
+      "breach": false,
+      "ref": 0.007326,
+      "test": 0.004484
+    },
+    "G6": {
+      "bound": 300.0,
+      "breach": false,
+      "evaluated": true,
+      "ref": 32629.0,
+      "test": 32634
+    },
+    "G7": {
+      "breach": false,
+      "count": 0,
+      "tokens": []
+    }
+  },
+  "inputs": {
+    "export": "bundle-frame-a-export.jsonl",
+    "export_sha256": "dc533b92c60c769e38cf51ea647a4282db122ff79d8a30fd991bc3444fd3c7a6",
+    "form": "interleaved",
+    "frame": "a",
+    "fw": "fw-v1.2.3"
+  },
+  "labels": [
+    "OFF",
+    "ON"
+  ],
+  "reasons": [],
+  "verdict": "not demonstrated"
+}

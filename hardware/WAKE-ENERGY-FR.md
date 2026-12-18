@@ -619,3 +619,42 @@ Revenir à la version d'avant est permis et sans danger : les anciennes versions
 | Revenir à la version précédente si besoin | vous |
 
 Dans tous les cas : aucun mot de passe, aucune clé et aucun jeton ne passe par le chat.
+
+## Partie E : le résultat des trois changements
+
+**Ce qui a été comparé.** Depuis la mise à jour fw-v1.2.3 du 11 décembre, chaque cadre a fait les trois changements un jour sur deux, et pas l'autre jour, pendant les mêmes semaines. L'outil de mesure compare les jours « avec » aux jours « sans », avec la règle fixée avant la mise à jour.
+
+**Pourquoi la mesure est trop courte.** Le 14 décembre, une autre mise à jour (fw-v1.2.6, pour d'autres travaux) est arrivée sur les deux cadres. Chaque nouvelle version change d'autres choses dans le cadre, donc la règle ne compte que les jours passés sur fw-v1.2.3 : environ deux jours et demi par cadre, alors qu'il en faut au moins quatre. Le petit cadre a en plus été reflashé et remis à zéro plusieurs fois pour d'autres essais. Vous avez choisi le 18 décembre de conclure avec ces données, sans nouvelle période de mesure.
+
+**Le résultat sur chaque cadre.**
+
+- Grand cadre (13,3 pouces) : « non démontré ». Le temps de connexion Wi-Fi est le même les jours avec et sans ; pour le temps éveillé et pour la batterie, il n'y a pas assez de jours pour conclure.
+- Petit cadre (7,3 pouces) : « refusé », c'est-à-dire que l'outil n'a pas assez de données pour juger quoi que ce soit.
+- Sur les deux cadres, aucun signal d'alarme : image juste (vous l'avez vérifié le 12 décembre), même durée d'affichage, aucun réveil raté, aucun redémarrage anormal.
+
+**Ce qu'on voit quand même, sans que ce soit une preuve.** Sur le grand cadre, du 11 au 18 décembre, un réveil qui change l'image dure en médiane 36,2 secondes les jours « avec » contre 37,3 secondes les jours « sans », soit environ une seconde de moins, presque entièrement grâce au téléchargement de l'image, environ six fois plus court (0,5 s au lieu de 3 s). Ces chiffres mélangent plusieurs versions et ne permettent pas de dire combien de batterie on gagne : ce sont des durées annoncées par le cadre, pas une mesure de courant.
+
+**Ce qui reste sur chaque cadre.** La règle de départ disait d'éteindre les trois changements s'ils n'étaient pas prouvés. Vous avez décidé le 18 décembre de les garder, tous les jours, sur les deux cadres : ils ne font aucun mal et raccourcissent le téléchargement. C'est noté comme votre décision, pas comme une économie démontrée.
+
+## Partie F : la dernière mise à jour, les réglages définitifs
+
+| Cadre | Les trois changements | Les jours alternés |
+|-------|-----------------------|--------------------|
+| Grand cadre | restent allumés, tous les jours | supprimés |
+| Petit cadre | restent allumés, tous les jours | supprimés |
+
+Le réglage « vérifier toutes les 5 minutes, redessiner au plus une fois par heure » a été prouvé à part sur les deux cadres et ne change pas.
+
+La prochaine version du firmware enlève seulement les jours alternés. Le petit redessin de minuit, qui venait de l'alternance, disparaît aussi. Comme vous l'avez demandé, je publie et je signe cette version sur votre Mac dès que le contrôle GitHub est vert, sans attendre votre « oui », puis vous l'installez sur les cadres depuis la page **Versions** quand vous voulez. Le retour à la version d'avant reste possible comme en Partie D.
+
+## Bilan
+
+**Ce qui a été essayé.** Trois changements dans le cadre, mesurés ensemble : une image compressée, plus rapide à télécharger ; un raccourci pour retrouver le canal Wi-Fi ; une attente plus économe pendant que l'écran se dessine. Avant cela, le réglage « vérifier souvent, redessiner rarement » a été mesuré à part.
+
+**Ce qui reste.** Les trois changements restent allumés tous les jours sur les deux cadres, par votre décision, car ils ne font aucun mal et la mesure n'a pas pu conclure. Pour l'attente de l'écran, c'est l'horloge ralentie qui est gardée : l'autre façon (le sommeil léger) coupait le dessin avant la fin lors de l'essai sur le petit cadre. Le réglage « vérifier toutes les 5 minutes, redessiner au plus une fois par heure » est prouvé sur les deux cadres et reste.
+
+**Ce que ça économise.** Démontré : rien de chiffrable pour les trois changements. Observé : environ une seconde de moins par réveil qui change l'image, grâce au téléchargement. Ce sont des durées annoncées par le cadre, pas une mesure de la batterie.
+
+**Ce qui reste à savoir.** Le tableau d'autonomie compare les réglages de réveil entre eux ; il ne dit pas encore combien de temps tient une charge. Il faut pour cela une décharge complète, et les mesures envoyées par les cadres des testeurs après la livraison. C'est prévu pour une prochaine version.
+
+Après la dernière mise à jour de la Partie F, aucune autre mise à jour du firmware n'est prévue pour ce travail.
