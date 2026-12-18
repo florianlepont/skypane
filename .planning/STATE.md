@@ -1,18 +1,17 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.1
-current_phase: "47.1"
-current_phase_name: wake-energy-instrumentation-and-awake-time-reduction
-status: executing
-stopped_at: Phase 47.2 context gathered
-last_updated: "2026-12-06T23:37:55.794Z"
-last_activity: 2026-12-06
-state_head: c6249b898adde7b1c48dd7dae67d6f7f011e0747
+current_phase: "47.2"
+current_phase_name: redraw-wake-energy-reduction-and-replacement-pack-check
+status: milestone_complete
+stopped_at: Phase 47.2 closed and milestone v1.1 archived (2026-12-18)
+last_updated: "2026-12-18T15:00:00.000Z"
+last_activity: 2026-12-18
 progress:
   total_phases: 6
-  completed_phases: 5
-  total_plans: 35
-  completed_plans: 33
+  completed_phases: 6
+  total_plans: 57
+  completed_plans: 57
 milestone_name: Battery and Companion!
 ---
 
@@ -57,6 +56,13 @@ See: .planning/PROJECT.md (updated 2026-09-30)
 **Current focus:** Phase 47.1 — wake-energy-instrumentation-and-awake-time-reduction
 
 ## Current Position
+
+Milestone v1.1 — SHIPPED and archived 2026-12-18 (`milestones/v1.1-ROADMAP.md`, `v1.1-REQUIREMENTS.md`, `v1.1-MILESTONE-AUDIT.md`).
+Phase: 47.2 (redraw-wake-energy-reduction-and-replacement-pack-check) — COMPLETE (22/22 plans, 47.2-VERIFICATION.md passed)
+Status: the energy bundle verdict was inconclusive on both frames; the owner kept the three changes on every day and fw-v1.2.15 removed the alternating days. WAKE-04 and VAL-03 wait for field telemetry (v1.5).
+Last activity: 2026-12-18
+Next: no open phase in the root `.planning/`; current work is in `workstreams/v1-4/`.
+
 
 Phase: 47.1 (wake-energy-instrumentation-and-awake-time-reduction) — COMPLETE (owner-closed 2026-12-06)
 Plan: 9 of 9
