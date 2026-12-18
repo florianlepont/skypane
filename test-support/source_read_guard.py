@@ -4,7 +4,7 @@
 A test asserts what the code does, never what its source text says. This
 module finds the places where a test module outside `companion/` reads a
 production source file (`.py`, `.js`, `.css`, `.html`, `.c`, `.h`) or any
-`.planning/` file as data, or reads source through `inspect`/`linecache`/
+planning-notes file as data, or reads source through `inspect`/`linecache`/
 `tokenize` or a `__doc__` attribute. `companion/test_suite_guards.py` runs
 it over every test module of those roots and fails on any read that
 `SOURCE_READ_ALLOWLIST` does not name. (Companion tests keep their own,
