@@ -889,7 +889,10 @@ fleet transaction: owned frames are retired with their directory and history
 archives wiped, the person's places, sessions, co-manager rows, feedback messages,
 invitation dismissals and user row go, and the audit log is redacted; then `companion/identity_delete.py` deletes
 the Auth0 user (`delete:users`), found by address on the SkyPane database
-connection (`read:users`) when the account never signed in. A saved first and
+connection (`read:users`) when the account never signed in. From Account the
+deletion runs at once only when the session's sign-in is under ten minutes
+old; otherwise it goes through the same step-up sign-in first and runs once
+the same person has typed their password again. A saved first and
 last name is copied onto the Auth0 profile (`companion/account_name.py`,
 `update:users`). The Management scopes the companion needs are
 `create:users`, `create:user_tickets`, `delete:users`, `update:users` and

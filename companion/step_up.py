@@ -27,12 +27,14 @@ AUTH_TIME_LEEWAY_S = 30
 _PURPOSES = {}
 
 
-def register(purpose, action, failed_flash):
+def register(purpose, action, failed_flash, ends_session=False):
     """Register `action(h, attempt, user_id)` for `purpose`: it returns the
     (target, label Message) the interstitial continues to, or None when the
     action failed, and then the person lands on Account with
-    `failed_flash`."""
-    _PURPOSES[purpose] = (action, failed_flash)
+    `failed_flash`. With `ends_session`, a successful action leaves the
+    browser signed out (the action removed the account the new session
+    belonged to) instead of carrying the new session cookie."""
+    _PURPOSES[purpose] = (action, failed_flash, ends_session)
 
 
 def _account_with(flash_key):
@@ -68,7 +70,7 @@ def _fresh(attempt, claims):
 def finish(h, attempt, claims, user_id, token):
     """The callback's answer for a step-up `attempt` that signed in as
     `user_id` (its new session stored for `token`)."""
-    action, failed_flash = _PURPOSES.get(attempt.purpose, (None, None))
+    action, failed_flash, ends_session = _PURPOSES.get(attempt.purpose, (None, None, False))
     target = None
     if action is not None and user_id == attempt.bound_user_id and _fresh(attempt, claims):
         target = action(h, attempt, user_id)
@@ -77,11 +79,14 @@ def finish(h, attempt, claims, user_id, token):
             h, ACTION_STEP_UP, "user", str(user_id), "denied",
             {"purpose": attempt.purpose,
              "reason": "other_person" if user_id != attempt.bound_user_id else "not_fresh"})
+    signed_out = target is not None and ends_session
     if target is None:
         target = (_account_with(failed_flash) if failed_flash else ACCOUNT_ROUTE,
                   login_page.CONTINUE_TARGET_ACCOUNT)
     location, label = target
-    page = login_page.interstitial_page(
-        login_page.INTERSTITIAL_IN, location, label, h._pre_session_theme())
+    kind = login_page.INTERSTITIAL_OUT if signed_out else login_page.INTERSTITIAL_IN
+    session_cookie = (auth.logout_set_cookie_header() if signed_out
+                      else auth.session_set_cookie_header(token))
+    page = login_page.interstitial_page(kind, location, label, h._pre_session_theme())
     return h.send_html(200, page, set_cookies=[
-        auth.session_set_cookie_header(token), auth.oidc_attempt_clear_cookie_header()])
+        session_cookie, auth.oidc_attempt_clear_cookie_header()])

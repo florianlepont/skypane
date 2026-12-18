@@ -20,6 +20,17 @@ _ROOT = Path(__file__).resolve().parent.parent.parent
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 
 _RUNS_ON = "runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '\"ubuntu-latest\"') }}"
+# The aggregate `test` job must still run (and fail) on a fork pull request,
+# so instead of being skipped it is sent to a GitHub-hosted runner there.
+_RUNS_ON_HOSTED_FOR_FORKS = (
+    "runs-on: ${{ github.event_name == 'pull_request' && "
+    "github.event.pull_request.head.repo.full_name != github.repository && "
+    "'ubuntu-latest' || fromJSON(vars.CI_RUNS_ON || '\"ubuntu-latest\"') }}"
+)
+_FORK_GUARD = (
+    "if: github.event_name != 'pull_request' || "
+    "github.event.pull_request.head.repo.full_name == github.repository"
+)
 _HOSTED = "if: runner.environment == 'github-hosted'"
 _SELF_HOSTED = "if: runner.environment == 'self-hosted'"
 
@@ -72,7 +83,8 @@ def test_a_commented_out_gate_command_is_not_found_in_a_step():
 
 
 def test_every_ci_and_firmware_job_reads_runner_from_variable():
-    assert _CI.count(_RUNS_ON) == 4
+    assert _CI.count(_RUNS_ON) == 3
+    assert _CI.count(_RUNS_ON_HOSTED_FOR_FORKS) == 1
     assert _FIRMWARE.count(_RUNS_ON) == 4
     assert "runs-on: ubuntu-latest" not in _CI
     assert "runs-on: ubuntu-latest" not in _FIRMWARE
@@ -125,6 +137,26 @@ def test_pull_requests_from_forks_never_reach_the_runner():
     for job in ("static", "tests-core", "tests-browser"):
         block = re.search(rf"(?ms)^  {job}:\n(.*?)^    steps:", _CI).group(1)
         assert guard in block, job
+
+
+def _jobs(text):
+    """(name, header) for each job: the lines from `  name:` to its steps."""
+    body = re.search(r"(?ms)^jobs:\n(.*)", text).group(1)
+    return re.findall(r"(?ms)^  ([a-z0-9_-]+):\n(.*?)^    steps:", body)
+
+
+def test_no_job_on_the_variable_runner_takes_a_fork_pull_request():
+    names = ("ci.yml", "firmware.yml", "frame-prep-tools.yml")
+    seen = 0
+    for name in names:
+        for job, header in _jobs(_active((_WORKFLOWS / name).read_text())):
+            if "CI_RUNS_ON" not in header:
+                continue
+            seen += 1
+            guarded = re.search(rf"(?m)^    {re.escape(_FORK_GUARD)}$", header)
+            hosted = _RUNS_ON_HOSTED_FOR_FORKS in header
+            assert guarded or hosted, "%s: %s" % (name, job)
+    assert seen == 10
 
 
 def test_no_job_is_conditional_on_paths_and_no_gate_is_weakened():
