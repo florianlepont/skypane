@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: 77
-current_phase_name: Getting-Started Wizard and Gift Frames
+current_phase: 85
+current_phase_name: Global Audit Before Delivery
 current_plan: N/A
 status: executing
-stopped_at: Phase 76 complete, Phase 77 in progress (bench and fw-v1.2.9 remain)
-last_updated: "2026-12-17T21:00:00.000Z"
-last_activity: 2026-12-17
-last_activity_desc: Phase 84 (Beta Telemetry and Tester Feedback) verified live and closed; CNIL reading still open (owner)
+stopped_at: Phase 77 complete; Phase 85 (global audit) in progress
+last_updated: "2026-12-18T09:30:00.000Z"
+last_activity: 2026-12-18
+last_activity_desc: Phase 77 (Getting-Started Wizard) verified on the owner bench and closed
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 17
-  completed_phases: 15
+  completed_phases: 16
   total_plans: 133
-  completed_plans: 123
+  completed_plans: 124
   percent: 71
 milestone_name: Ready to give
 ---
