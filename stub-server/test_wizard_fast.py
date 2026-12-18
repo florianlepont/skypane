@@ -40,6 +40,7 @@ ACTOR = fleet_db.AuditActor(None, "test", None)
 NOW = 1_800_000_000
 WINDOW = wizard_fast.FAST_WINDOW_S
 FAST = wizard_fast.FAST_SLEEP_S
+REACTIVE = device_policy.FAST_CHECKIN_SLEEP_S
 # The X-Diag report of a check-in over a network just entered on the
 # frame's setup page (`wn`), and of an ordinary one.
 NEW_NETWORK_DIAG = "v=1;wn=1"
@@ -133,7 +134,7 @@ def test_a_claimed_frame_without_a_window_starts_it_at_its_first_check_in(tmp_pa
     assert wizard_fast.claimed_sleep_s(device_dir, 300, NOW + WINDOW) == 300
     assert wizard_fast.claimed_sleep_s(device_dir, 300, NOW + 10 * WINDOW) == 300
     # A shorter cadence of its own is never lengthened.
-    assert wizard_fast.claimed_sleep_s(device_dir, 10, NOW) == 10
+    assert wizard_fast.claimed_sleep_s(device_dir, FAST - 1, NOW) == FAST - 1
 
 
 @pytest.mark.parametrize("end", ("first_image", "finished"))
@@ -224,9 +225,9 @@ def test_the_reactive_window_beats_display_off_but_not_the_battery_or_quiet_hour
     off = byos_calibration.mode_for(device_dir, MAC, NOW)
     assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == 300
     fast_checkins.arm(device_dir)
-    assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == FAST
+    assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == REACTIVE
     _write_config(device_dir, {"display_enabled": False})
-    assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == FAST
+    assert byos_server._composed_sleep_s(_ctx(device_dir), 300, 3900, off) == REACTIVE
     # Battery low: the reactive window is off, display off keeps its 15 minutes.
     _write_poll_state(device_dir, {"battery_low_active": True})
     assert byos_server._composed_sleep_s(
