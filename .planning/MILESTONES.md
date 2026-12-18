@@ -1,5 +1,27 @@
 # Milestones
 
+## v1.1 Battery and Companion! (Shipped: 2026-12-18)
+
+**Phases completed:** 6 phases (44, 45, 46, 47, with 47.1 and 47.2 inserted), 57 plans.
+
+**Delivered:** measured battery behaviour, a field operating policy, a polished bilingual companion, wake-by-wake energy telemetry, and cheaper redraw wakes on the frame.
+
+**Key accomplishments:**
+
+- Companion walkthrough in English and French with the highest-value fixes (Phase 44).
+- Second controlled discharge study and a two-run model separating per-wake energy from standing draw; field wake interval and replacement pack chosen (Phases 45, 46).
+- Field validation of the cadence and overrides on the real frame, recorded in hardware/FIELD-VALIDATION.md (Phase 47).
+- Every wake reports its timings; the server stores and exports them; a tested model tool fits or refuses (Phase 47.1).
+- Redraw period (check 5 min, redraw 1 h) demonstrated on both frames; compressed image, Wi-Fi channel hint and reduced-clock panel wait released together and kept on every day from fw-v1.2.15 (Phase 47.2).
+
+**Known deferred items at close:**
+
+- Energy saving of the three frame changes not demonstrated (measurement window too short); kept on by owner decision.
+- VAL-03 (sleep current) and WAKE-04's time to empty move to v1.5 with field telemetry.
+- Phases 44 and 47 have no VERIFICATION file (owner-closed).
+
+Audit: `milestones/v1.1-MILESTONE-AUDIT.md` (status tech_debt, no blocker).
+
 ## v1.0 MVP (Shipped: 2026-09-30)
 
 **Phases completed:** 55 phases, 446 plans, 1076 tasks

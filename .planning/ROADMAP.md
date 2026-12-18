@@ -3,7 +3,7 @@
 ## Milestones
 
 - [x] **v1.0 — MVP** — shipped and archived on 2026-09-30. The complete phase plan and its evidence are in [milestones/v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md), [milestones/v1.0-REQUIREMENTS.md](milestones/v1.0-REQUIREMENTS.md), and [milestones/v1.0-MILESTONE-AUDIT.md](milestones/v1.0-MILESTONE-AUDIT.md).
-- [ ] **v1.1 — Battery and Companion!** — Phases 44–47. Measure real battery behaviour, set a field operating policy, polish the companion from observed use, and validate the result on the frame.
+- [x] **v1.1 — Battery and Companion!** — Phases 44–47.2, shipped and archived on 2026-12-18. The phase plan, requirements and audit are in [milestones/v1.1-ROADMAP.md](milestones/v1.1-ROADMAP.md), [milestones/v1.1-REQUIREMENTS.md](milestones/v1.1-REQUIREMENTS.md) and [milestones/v1.1-MILESTONE-AUDIT.md](milestones/v1.1-MILESTONE-AUDIT.md). Later milestones live in `workstreams/` (v1.2, v1.3 closed; v1.4 open).
 
 ## Overview
 
@@ -19,6 +19,8 @@ V1.1 begins by improving the companion through a task-based bilingual usability 
 - [x] **Phase 45: Controlled Second Discharge Study** - Produce reproducible, comparable alternate-cadence battery evidence.
 - [x] **Phase 46: Two-Run Battery Analysis and Operating Decision** - Derive the model and select the field cadence and pack policy.
 - [x] **Phase 47: Integrated Field Validation and Decision Record** - Confirm the policy on the real frame and publish the operating baseline. Closed 2026-11-11: VAL-01 validated, VAL-02 recorded with the pack validation open, VAL-03 open on purpose.
+- [x] **Phase 47.1: Wake-energy instrumentation and awake-time reduction** (INSERTED) - Every wake reports what it cost; baseline recorded. Closed by the owner 2026-12-06.
+- [x] **Phase 47.2: Redraw-wake energy reduction and replacement-pack check** (INSERTED) - Three frame changes released and measured together, redraw period measured apart. Closed 2026-12-18: bundle inconclusive and kept on by owner decision, WAKE-04 pending field data.
 
 ## Phase Details
 
@@ -95,7 +97,7 @@ Plans:
 | 46. Two-Run Battery Analysis and Operating Decision | v1.1 | 4/4 | Complete | 2026-10-23 |
 | 47. Integrated Field Validation and Decision Record | v1.1 | 6/6 | Complete 2026-11-11 (pack validation and VAL-03 open on purpose, see hardware/FIELD-VALIDATION.md) | 2026-11-11 |
 | 47.1. Wake-energy instrumentation and awake-time reduction | v1.1 | 9/9 | Complete (owner-closed 2026-12-06)|  |
-| 47.2. Redraw-wake energy reduction and replacement-pack check | v1.1 | 16/22 | In progress | - |
+| 47.2. Redraw-wake energy reduction and replacement-pack check | v1.1 | 22/22 | Complete (bundle inconclusive and kept on by owner decision 2026-12-18; WAKE-04 pending field data) | 2026-12-18 |
 
 ### Phase 47.1: Wake-energy instrumentation and awake-time reduction (INSERTED)
 
@@ -127,6 +129,7 @@ Plans:
 **Success Criteria** (what must be TRUE) (closure rules agreed by the owner on 2026-11-03, owner-reported):
   1. Each reduction the owner chooses is built, measured before and after under a claim rule fixed before the change, and recorded as demonstrated or not demonstrated; only demonstrated reductions stay on. A duration-only claim on device-reported seconds per redraw wake satisfies this when the energy fit refuses. The image shown, the hash-skip behaviour, quiet hours, display-off and battery-critical overrides are unchanged.
   2. The replacement pack's discharge curve and the predicted autonomy at the chosen interval are stated with their range once data exist; the phase may close with WAKE-04 recorded as pending data, with the reason.
+**Closed 2026-12-18**: the bundle verdict was inconclusive on both frames (window cut by an unrelated release); the owner kept the three changes on every day and fw-v1.2.15 removed the alternating days; the redraw period is demonstrated; WAKE-04 closed with relative comparisons and its pending data (see 47.2-VERIFICATION.md).
 **Plans**: 22 plans (12 waves; one firmware release for the three frame changes with one global measurement, the redraw period measured apart, a settle release only if needed, each release owner-gated)
 
 Plans:
@@ -146,12 +149,12 @@ Plans:
 - [x] 47.2-14-PLAN.md - firmware panel wait: light sleep and reduced-clock fallback behind switches, amended panel gate
 - [x] 47.2-15-PLAN.md - dev-only bench image option and CI build proof of both bundle configurations
 - [x] 47.2-16-PLAN.md - redraw-period online and test start on the 7.3 inch frame, prediction committed first (owner-gated)
-- [ ] 47.2-17-PLAN.md - redraw-period outcome
-- [ ] 47.2-18-PLAN.md - owner's bench check on the 7.3 inch frame: which panel-wait mechanism the bundle carries (owner-gated)
-- [ ] 47.2-19-PLAN.md - bundle release of the three frame changes, interleaved days, 7.3 inch frame first (owner-gated)
-- [ ] 47.2-20-PLAN.md - global bundle outcome per frame
-- [ ] 47.2-21-PLAN.md - settle or corrective release, only if needed (owner-gated)
-- [ ] 47.2-22-PLAN.md - verification and closure, docs-only
+- [x] 47.2-17-PLAN.md - redraw-period outcome
+- [x] 47.2-18-PLAN.md - owner's bench check on the 7.3 inch frame: which panel-wait mechanism the bundle carries (owner-gated)
+- [x] 47.2-19-PLAN.md - bundle release of the three frame changes, interleaved days, 7.3 inch frame first (owner-gated)
+- [x] 47.2-20-PLAN.md - global bundle outcome per frame
+- [x] 47.2-21-PLAN.md - settle or corrective release, only if needed (owner-gated)
+- [x] 47.2-22-PLAN.md - verification and closure, docs-only
 
 ## Backlog
 
