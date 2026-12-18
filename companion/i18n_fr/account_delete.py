@@ -19,6 +19,7 @@ MESSAGES = {
     "account_delete.done_line": "Vos données sont effacées. Merci d’avoir essayé SkyPane.",
     "account_delete.done_backups":
         "Les sauvegardes du serveur s’effacent d’elles-mêmes sous 14 jours.",
+    "account_delete.continue_to": "la page du compte supprimé",
     "account_delete.failed":
         "Votre compte n’a pas pu être supprimé. Rien n’a été modifié, "
         "réessayez dans un instant.",
