@@ -19,9 +19,13 @@ Glancing at the frame tells you, in real time, which plane is taking off or land
 - Choose a production wake interval and determine whether a higher-capacity battery pack is warranted.
 - Polish the companion interface through a focused usability and visual-consistency walkthrough.
 
+## Shipped Milestone: v1.3 Ready to give (2026-12-18)
+
+Shipped and archived in `.planning/workstreams/v1-3/milestones/` (17 phases, 71 to 86 with 74.1 and 74.2; 157 plans; Phase 78 moved to v1.5). A frame can now be prepared from the admin Console, handed to a relative, set up with a phone only (Wi-Fi without a cable, getting-started wizard), updated automatically behind a safety net, watched through telemetry and tester feedback, and its owner can delete their account and data. A global audit closed the milestone (73 findings, 60 fixed). Audit status tech_debt, no blocker. v1.1 (Phase 47.2) is still open; v1.4 Photo is next.
+
 ## Shipped Milestone: v1.2 Fleet (2026-12-01)
 
-Shipped and archived in `.planning/workstreams/v1-2/milestones/`; tagged before v1.1 by owner decision (v1.1 is closed separately). Next: v1.3 (workstream `v1-3`). The text below is kept as the milestone's original scope.
+Shipped and archived in `.planning/workstreams/v1-2/milestones/`; tagged before v1.1 by owner decision (v1.1 is closed separately). v1.3 followed (workstream `v1-3`). The text below is kept as the milestone's original scope.
 
 Runs in parallel with v1.1 (Phase 47, field validation, still open and untouched). Its planning artifacts live in the `v1-2` workstream (`.planning/workstreams/v1-2/`); phase numbering continues after Phase 47, starting at Phase 48.
 
@@ -43,7 +47,7 @@ Runs in parallel with v1.1 (Phase 47, field validation, still open and untouched
 
 ## Next Milestone: v1.4 Photo (scoped 2026-12-18)
 
-Scoped with the owner on 2026-12-18 through `/gsd-new-milestone`, after most of v1.3 "Ready to give" shipped. Planning artifacts live in the `v1-4` workstream (`.planning/workstreams/v1-4/`); phase numbering continues after v1.3 (last Phase 86), starting at Phase 87. It may run while v1.3's last phases (84, 85) close. Sources: SEED-013, SEED-023, `.planning/notes/photo-mode-concept.md`; SEED-016 is out of this milestone.
+Scoped with the owner on 2026-12-18 through `/gsd-new-milestone`, after most of v1.3 "Ready to give" shipped. Planning artifacts live in the `v1-4` workstream (`.planning/workstreams/v1-4/`); phase numbering continues after v1.3 (last Phase 86), starting at Phase 87. v1.3 closed on 2026-12-18. Sources: SEED-013, SEED-023, `.planning/notes/photo-mode-concept.md`; SEED-016 is out of this milestone.
 
 **Goal:** A frame can show still pictures instead of planes: the owner's own photos or an artist's collection, rotating at a chosen pace, fitted to the frame's visible window and orientation, without the admin ever seeing a user's photo.
 
@@ -80,6 +84,7 @@ Scoped with the owner on 2026-12-18 through `/gsd-new-milestone`, after most of 
 - [ ] (v1.1) The companion interface is improved from a focused usability and visual-consistency walkthrough.
 - [x] (v1.2, shipped 2026-12-01) Several users each own frames of different hardware types, anywhere in France, each with its own detection mode (airport + runway, or aircraft around a position).
 - [x] (v1.2, shipped 2026-12-01) An admin manages the whole fleet remotely from a console; ordinary users see only their own frames with fewer options.
+- [x] (v1.3, shipped 2026-12-18) A frame can be prepared by the admin, given to a relative and set up with a phone only, then watched, updated and supported from afar; a person can delete their account and data.
 - [ ] (v1.4) A frame shows the owner's photos or an artist collection instead of planes, per frame profile, with rotation, fit and orientation, and photos visible only to the owner and co-managers.
 - [ ] (v2/later) Companion phone app can push a short message that appears on the frame
 
@@ -170,3 +175,4 @@ This document evolves at phase transitions and milestone boundaries.
 ---
 *Last updated: 2026-12-01, after closing milestone v1.2 Fleet (tag to be created after the close PR is merged).*
 *Last updated: 2026-12-18, after scoping milestone v1.4 Photo (workstream `v1-4`, phases from 87) with the owner.*
+*Last updated: 2026-12-18, after closing milestone v1.3 Ready to give (tag to be created after the close PR is merged).*

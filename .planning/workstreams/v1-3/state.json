@@ -95,9 +95,10 @@
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "All v1.3 phases complete · 100% · milestone close next"
+    "command": "/gsd-new-milestone",
+    "label": "Milestone v1.3 shipped",
+    "reason": "v1.3 archived 2026-12-18 \u00b7 next milestone v1.4 Photo (workstream v1-4)"
   },
-  "updated_at": "2026-12-18T15:00:00.000Z"
+  "updated_at": "2026-12-18T14:00:00.000Z",
+  "status": "milestone_complete"
 }

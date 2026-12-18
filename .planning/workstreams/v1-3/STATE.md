@@ -1,14 +1,13 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: 85
-current_phase_name: Global Audit Before Delivery
+milestone_name: Ready to give
 current_plan: N/A
-status: Awaiting milestone close
-stopped_at: Phase 85 complete; every v1.3 phase is complete, milestone close next
-last_updated: "2026-12-18T15:00:00.000Z"
+status: Awaiting next milestone
+stopped_at: Milestone v1.3 closed; tag created after the close PR is merged
+last_updated: "2026-12-18T14:00:00.000Z"
 last_activity: 2026-12-18
-last_activity_desc: Phase 85 (Global Audit Before Delivery) verified and closed; final deploy of the tidiness PRs pending
+last_activity_desc: Milestone v1.3 audited (tech_debt, no blocker), completed and archived
 state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 17
@@ -16,7 +15,6 @@ progress:
   total_plans: 157
   completed_plans: 157
   percent: 100
-milestone_name: Ready to give
 ---
 
 # Project State
@@ -26,14 +24,14 @@ milestone_name: Ready to give
 See: .planning/PROJECT.md (updated 2026-10-28) and `.planning/workstreams/v1-3/ROADMAP.md`
 
 **Core value:** Glancing at the frame tells you, in real time, which plane is taking off or landing right now — while also being a satisfying ambient piece on the wall.
-**Current focus:** v1.3 milestone close (every phase is complete; Phase 78 moved to v1.5)
+**Current focus:** v1.3 shipped and archived; next milestone v1.4 Photo (workstream `v1-4`)
 
 ## Current Position
 
-Phase: 85 — Global Audit Before Delivery (complete)
-Plan: 8 of 8
-Status: Every v1.3 phase is complete (Phases 71 to 77 and 79 to 86; Phase 78 moved to v1.5). Next: the final deploy of #1171 and #1172, then the milestone audit and close.
-Last activity: 2026-12-18 — Phase 85 closed: 73 findings, 60 fixed, 1 kept, 1 to v1.4, 11 to v1.5
+Phase: Milestone v1.3 complete
+Plan: —
+Status: Awaiting next milestone (v1.4 Photo is open in workstream `v1-4`)
+Last activity: 2026-12-18 — Milestone v1.3 completed and archived (`milestones/v1.3-ROADMAP.md`, `milestones/v1.3-REQUIREMENTS.md`, `milestones/v1.3-MILESTONE-AUDIT.md`)
 
 Progress: [██████████] 100%
 
@@ -125,10 +123,15 @@ None yet.
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
-| *(none)* | | | | |
+| tech_debt | Deleted user's id left in the update breaker's evidence rows (`firmware/registry.json`) | open | 2026-12-18 | v1.5 |
+| tech_debt | `history_diag.count_events` and `report_count` used only by tests | open | 2026-12-18 | v1.5 |
+| tech_debt | `USER_DELETE_SUFFIX` defined twice in `companion/console/routes.py` | open | 2026-12-18 | v1.5 |
+| phase | Phase 78 battery reference per type (BAT-04 to BAT-06, SEED-019) | moved | 2026-12-16 | v1.5 |
+| audit | Phase 85 register: UX-10 | moved | 2026-12-18 | v1.4 |
+| audit | Phase 85 register: UX-11, SEC-01, FW-01 to FW-09 | moved | 2026-12-18 | v1.5 |
 
 ## Session Continuity
 
-Last session: 2026-12-13T15:56:55.574Z
-Stopped at: Phase 74.2 complete, ready to execute Phase 76
+Last session: 2026-12-18T14:00:00.000Z
+Stopped at: Milestone v1.3 closed and archived
 Resume file: None
