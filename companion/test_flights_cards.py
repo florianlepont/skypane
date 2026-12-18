@@ -7,6 +7,7 @@ lead control only when a picture exists (the plane chip otherwise), named per fl
 and French; the unresolved-airline wording; the
 day section labels; and no inline style attribute anywhere in the list.
 """
+import datetime
 import pytest
 
 import companion.test_view_pages_helpers as vp
@@ -264,7 +265,22 @@ def test_status_count_and_day_headers_follow_the_folded_list(make_app_server):
     assert len(doc.select(".history-cards li.history-card")) == 3
     assert len(doc.select(".history-cards h2.section-label")) == 2
     assert len(doc.select("tr.flight-day-row")) == 2
-    assert doc.select_one("[data-filter-count]").text() == "3 flights"
+    assert doc.select_one("[data-filter-count]").text().startswith("3 flights since ")
+
+
+def test_the_count_line_says_since_when_it_counts(make_app_server):
+    """the whole history is counted, so the line names the day of its oldest flight (or says
+    today) and never reads as the day's count Home shows"""
+    doc = _doc_for(make_app_server, [
+        _event("2026-09-03T20:55:00+00:00"),
+        _event("2026-09-02T09:00:00+00:00", callsign="SMR42", hex_="4b0003")])
+    assert doc.select_one("[data-filter-count]").text() == "2 flights since 2 Sep"
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    doc = _doc_for(make_app_server, [_event(now)])
+    assert doc.select_one("[data-filter-count]").text() == "1 flight"
+    doc = _doc_for(make_app_server, [
+        _event(now), _event(now, callsign="SMR42", hex_="4b0003", state="arriving")])
+    assert doc.select_one("[data-filter-count]").text() == "2 flights today"
 
 
 def test_a_pass_straddling_midnight_folds_into_the_newer_day(make_app_server):
@@ -297,7 +313,7 @@ def test_all_fifty_flights_are_in_the_first_response_with_no_paging_step(make_ap
     assert "show more" not in doc.text().lower()
     assert not [a for a in doc.select("a") if "limit=" in a.attrs.get("href", "")]
     _assert_chip_counts(doc, (50, 40, 10))
-    assert doc.select_one("[data-filter-count]").text() == "50 flights"
+    assert doc.select_one("[data-filter-count]").text().startswith("50 flights since ")
 
 
 def test_a_legacy_limit_query_is_ignored(make_app_server):
@@ -491,3 +507,18 @@ def test_a_page_the_browser_may_keep_is_keyed_by_the_cookie_that_carries_the_pre
         pictured, "/flights", layout_value, extra_headers={"X-Requested-With": "prefetch"})
     assert status == 200
     assert headers["Vary"] == "Cookie" and "max-age=" in headers["Cache-Control"]
+
+
+def test_a_registration_reads_with_its_hyphen_as_on_the_frame(make_app_server):
+    """a light aircraft's call sign is its registration: the list writes "F-HANN" as the frame's
+    picture does, keeps an airline call sign as it is, and a search with either spelling finds it"""
+    doc = _doc_for(make_app_server, [
+        _event("2026-09-03T20:55:00+00:00", callsign="FHANN", hex_="39c1a2"),
+        _event("2026-09-03T20:40:00+00:00")])
+    text = doc.select_one(".history-cards").text()
+    assert "F-HANN" in text and "FHANN" not in text and "TVF49NS" in text
+    for query in ("F-HANN", "fhann"):
+        found = _doc_for(make_app_server, [
+            _event("2026-09-03T20:55:00+00:00", callsign="FHANN", hex_="39c1a2"),
+            _event("2026-09-03T20:40:00+00:00")], path="/flights?q=" + query)
+        assert len(found.select(".history-cards li.history-card")) == 1

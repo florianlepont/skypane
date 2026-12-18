@@ -19,6 +19,7 @@ still need the shared fragments and so stay here). The generic row
 components live in companion/health_rows.py and the System cards in
 companion/pages/system_cards.py.
 """
+from datetime import timezone
 from typing import NamedTuple
 
 from companion.layout import escape_html
@@ -357,8 +358,16 @@ def _next_wake_clock(signals):
     parsed = layout.parse_iso(signals["next_wake_iso"])
     if parsed is None:
         return None
-    return layout.local_clock_text(
-        parsed, now_parsed=layout.parse_iso(signals["now"]))
+    now = layout.parse_iso(signals["now"])
+    # A wake that should already have happened says nothing about the next
+    # one: a silent frame shows only how long it has been silent.
+    if now is not None and _aware(parsed) < _aware(now):
+        return None
+    return layout.local_clock_text(parsed, now_parsed=now)
+
+
+def _aware(moment):
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)
 
 
 def health_state_from_signals(signals, curve=None):

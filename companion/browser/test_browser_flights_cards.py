@@ -235,8 +235,8 @@ def test_each_chip_lists_its_cards_with_all_fifty_loaded(new_context, full_serve
         page.wait_for_function(
             "() => document.querySelectorAll('li.history-card').length === 50", timeout=10000)
         count = page.locator("[data-filter-count]").text_content()
-        if count != "50 flights":
-            raise AssertionError("expected '50 flights', got %r" % (count,))
+        if not count.startswith("50 flights since "):
+            raise AssertionError("expected 50 flights since a date, got %r" % (count,))
         failure = _assert_no_page_overflow(page, "50 flights", expected_width=VIEWPORT_PHONE["width"])
         if failure:
             raise AssertionError(failure)

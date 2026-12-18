@@ -140,9 +140,9 @@ def _notice_html():
         '<li><span class="reset-notice__dot" aria-hidden="true"></span>%s</li>' % _t(item)
         for item in _NOTICE_ITEMS)
     return (
-        '<div class="reset-notice" id="%s"><p class="reset-notice__title">%s</p>'
+        '<div class="reset-notice" id="%s"><p class="reset-notice__title">%s%s</p>'
         '<ul class="reset-notice__list">%s</ul></div>'
-    ) % (WARNING_ID, _t(_NOTICE_TITLE), items)
+    ) % (WARNING_ID, icon_html("icon-warning", 18), _t(_NOTICE_TITLE), items)
 
 
 def _expected_row_html():
@@ -167,7 +167,7 @@ def _confirm_field_html():
 
 def _check_step(view):
     reset = ui_components.button_html(
-        i18n.t(_RESET), "primary", attrs=' id="%s" disabled' % prepare_page.GO_ID)
+        i18n.t(_RESET), "danger", attrs=' id="%s" disabled' % prepare_page.GO_ID)
     return (
         '<p class="text-label">%s</p>%s%s%s%s%s'
         '<div class="pair-alert" id="%s" role="alert" hidden></div>%s'

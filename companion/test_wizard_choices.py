@@ -83,7 +83,7 @@ def test_the_style_page_shows_the_four_layouts_on_the_frame_s_own_previews(rig):
     assert status == 303 and headers["Location"] == wizard_look_page.STYLE_ROUTE
     status, _h, page = _get(rig, wizard_look_page.STYLE_ROUTE, session)
     assert status == 200 and page.select_one("h1").text() == "Choose a style"
-    assert page.select_one(".wizard-step-no").text() == "Step 8 of 9"
+    assert page.select_one(".wizard-step-no").text() == "Step 8 of 10"
     assert page.select_one("a.wizard-back").attrs["href"] == "/start/place"
     radios = page.select('.wizard-tiles--2 input[type="radio"][name="layout"]')
     assert [r.attrs["value"] for r in radios] == ["classic", "a", "b", "c"]
@@ -157,8 +157,9 @@ def test_the_last_page_lets_the_frame_show_its_picture_and_see_my_frame_ends(rig
     _choose(rig, session)
     status, _h, page = _get(rig, wizard_ready_page.READY_ROUTE, session)
     assert status == 200 and page.select_one("h1").text() == "It's ready"
-    assert page.select_one(".wizard-step-no").text() == "Step 9 of 9"
-    assert len(page.select(".wizard-steps span.is-done")) == 9
+    # The colour page is step 9; the ready page has its own number.
+    assert page.select_one(".wizard-step-no").text() == "Step 10 of 10"
+    assert len(page.select(".wizard-steps span.is-done")) == 10
     assert page.select_one("a.wizard-back").attrs["href"] == wizard_look_page.COLOUR_ROUTE
     src = page.select_one("img.wizard-picture").attrs["src"]
     assert "/frame-preview/grey.png" in src and "layout=a" in src and "size=large" in src

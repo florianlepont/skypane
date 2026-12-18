@@ -37,6 +37,9 @@ FLASH_REQUESTED_TEXT = i18n.msg(
 STATE_READY = "ready"
 STATE_PENDING = "pending"
 STATE_UNSUPPORTED = "unsupported"
+# The frame has not said which version it runs yet: it says so at its next check-in.
+STATE_UNREPORTED = "unreported"
+_UNAVAILABLE_STATES = (STATE_UNSUPPORTED, STATE_UNREPORTED)
 STATE_SETUP = "setup"
 # How the last setup ended (server.wifi_setup_result): the network typed on
 # the frame's page was refused, or the frame joined it.
@@ -73,6 +76,8 @@ _UNTIL = i18n.msg("wifi_change.until", "until %s")
 _CANCEL = i18n.msg("wifi_change.cancel", "Cancel the request")
 _UNSUPPORTED = i18n.msg(
     "wifi_change.unsupported", "This frame needs a firmware update first.")
+_UNREPORTED = i18n.msg(
+    "wifi_change.unreported", "Available after the frame's next check-in.")
 
 _CONSOLE_DESC_AT = i18n.msg(
     "wifi_change.console_detail_at",
@@ -291,6 +296,12 @@ def _pending_rows(view):
             view, CANCEL_ROUTE, button, "wifi-change__form"))
 
 
+def _unavailable_text(view):
+    """Why Change Wi-Fi cannot be asked yet: an update first, or the frame's
+    next check-in when it has not reported its version."""
+    return i18n.t(_UNREPORTED if view.state == STATE_UNREPORTED else _UNSUPPORTED)
+
+
 def group_html(view):
     """The Wi-Fi group of Frame settings; "" without a view."""
     if view is None:
@@ -307,13 +318,13 @@ def group_html(view):
         rows = _ready_row(view)
     else:
         rows = ui_groups.row(
-            i18n.t(_ROW), icon="icon-wireless", detail=i18n.t(_UNSUPPORTED),
+            i18n.t(_ROW), icon="icon-wireless", detail=_unavailable_text(view),
             extra_class="wifi-change__unsupported")
     # The dialog is rendered in every supported state, even those with no
     # row opening it: the background refresh swaps the group and the dialog
     # separately and never adds a node, so a wait that ends in a refusal
     # still finds the dialog its "Change" row opens.
-    dialog = confirm_dialog_html(view) if view.state != STATE_UNSUPPORTED else ""
+    dialog = confirm_dialog_html(view) if view.state not in _UNAVAILABLE_STATES else ""
     return ui_groups.group(
         rows, i18n.t(_GROUP), "frame-settings-wifi", extra_class="wifi-change") + dialog
 
@@ -324,8 +335,8 @@ def _console_detail(view):
         if view.next_clock:
             return i18n.t(_CONSOLE_PENDING_AT) % (who, view.requested_clock, view.next_clock)
         return i18n.t(_CONSOLE_PENDING) % (who, view.requested_clock)
-    if view.state == STATE_UNSUPPORTED:
-        return i18n.t(_UNSUPPORTED)
+    if view.state in _UNAVAILABLE_STATES:
+        return _unavailable_text(view)
     if view.state == STATE_SETUP:
         return i18n.t(_SETUP)
     if view.state == STATE_REFUSED:
@@ -402,7 +413,9 @@ def console_row_html(view, frame_name):
     if refused and view.reason:
         detail += '<span class="wifi-change__reason">%s</span>' % _esc(
             i18n.t(_CONSOLE_REASON) % view.reason)
-    if waiting or view.back_clock or view.state in (STATE_REFUSED, STATE_JOINED):
+    # A refusal, a result or a reason the button is off is read in place.
+    if (waiting or view.back_clock
+            or view.state in (STATE_REFUSED, STATE_JOINED) + _UNAVAILABLE_STATES):
         tip, detail_html = "", '<span class="row__detail">%s</span>' % detail
     else:
         tip, detail_html = console_only.info_tip_html(

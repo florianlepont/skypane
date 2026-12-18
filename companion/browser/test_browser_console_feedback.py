@@ -247,18 +247,19 @@ def test_a_fleet_row_keeps_its_name_detail_and_last_seen_on_one_line_without_an_
     with console_page(new_context, rig.server, _frame(rig), WIDE, lang=lang) as page:
         rows = page.evaluate(_ROW_LINES)
         # The fixture's default frame (a throwaway owner's long address) is not one of the seeded
-        # four: long silent, it sits in Needs attention, where a row shows its reason and no
-        # owner, so it is checked too.
+        # four: long silent, it sits in Needs attention, where a row shows its reason under the
+        # name and no owner, so it is checked too.
         assert len([row for row in rows if not row["attention"]]) == 4
         for row in rows:
             parts = [row[k] for k in ("name", "detail", "value") if row[k] and row[k]["bottom"] > row[k]["top"]]
             first = parts[0]
-            for part in parts[1:]:
-                assert abs(part["top"] - first["top"]) <= 6 and part["top"] < first["bottom"], row
-            # A reason line may end in an ellipsis in the narrow list column; its full text is
-            # the caption's title.
-            assert row["clipped"] <= 0 or row["attention"], row
-            assert row["height"] < 44, row
+            if row["attention"]:
+                assert row["detail"]["top"] >= row["name"]["bottom"] - 1, row
+            else:
+                for part in parts[1:]:
+                    assert abs(part["top"] - first["top"]) <= 6 and part["top"] < first["bottom"], row
+                assert row["height"] < 44, row
+            assert row["clipped"] <= 0, row
 
 
 _WAKE_LINE = """() => {

@@ -10,6 +10,7 @@ and with no flight the card holds the picture alone.
 from datetime import timezone
 
 import companion.device_scope as device_scope
+import companion.flight_card as flight_card
 import companion.i18n as i18n
 import companion.layout as layout
 import companion.page_context as page_context
@@ -83,7 +84,7 @@ def picture_html(ctx, row):
     width, height = (profile.width, profile.height) if profile.width > profile.height else (600, 800)
     alt = i18n.t(PANEL_ALT_TEXT)
     if row:
-        callsign = row.get("callsign") or row.get("hex") or "—"
+        callsign = flight_card.shown_callsign(row.get("callsign")) or row.get("hex") or "—"
         line = flight_line(row)
         alt = i18n.t(PANEL_FLIGHT_ALT_TEMPLATE) % (callsign + ((" · " + line) if line else ""))
     return (
@@ -106,7 +107,7 @@ def _badge_html(state):
 
 
 def _meta_html(row, now, cadence=""):
-    callsign = row.get("callsign") or row.get("hex") or "—"
+    callsign = flight_card.shown_callsign(row.get("callsign")) or row.get("hex") or "—"
     airline = panel_render.display_airline_name(row.get("airline")) or ""
     ts = row.get("ts")
     # Beside the next-picture lines the detection time is one duration too

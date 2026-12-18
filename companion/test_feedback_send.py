@@ -113,9 +113,9 @@ def test_markup_sheet_has_one_field_caption_and_two_actions(lang):
     label = dialog.select_one("label")
     assert label.attrs["for"] == area.attrs["id"]
     words = {
-        "en": ("Give feedback", "Your message", "Send message", "Close without sending",
+        "en": ("Give feedback", "Your message", "Send", "Close",
                "Your frame's state is attached.", "See what is attached"),
-        "fr": ("Donner mon avis", "Votre message", "Envoyer le message", "Fermer sans envoyer",
+        "fr": ("Donner mon avis", "Votre message", "Envoyer", "Fermer",
                "L’état de votre cadre est joint.", "Voir ce qui est joint")}[lang]
     assert dialog.select_one(".modal__title").text() == words[0]
     assert label.text() == words[1]

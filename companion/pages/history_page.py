@@ -19,7 +19,7 @@ matching `data_table()`'s CSS classes and escaping every cell through
 `escape_html()`.
 """
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 
 import companion.device_scope as device_scope
 import companion.flight_card as flight_card
@@ -34,6 +34,7 @@ import companion.prefs as prefs
 import companion.ui.components as ui_components
 import companion.ui.filter as ui_filter
 import companion.ui.groups as ui_groups
+import companion.ui.time as ui_time
 from server import history_db
 from server.plane import illustrations
 from server.plane import name_overrides
@@ -185,6 +186,10 @@ _INFO_FOLDED_TEXT = i18n.msg(
 _OF_TOTAL_TEXT = i18n.msg("flights.count_of_total", "%d of %d flights")
 _NO_MATCH_TEXT = i18n.msg("flights.matches_none", "No flight matches")
 _TOTAL_TEXT = i18n.msg("flights.count_many", "%d flights")
+# The whole history is not one day: the line says since when it counts, so it
+# never reads as the day's count Home shows.
+_TOTAL_SINCE_TEXT = i18n.msg("flights.count_since", "%d flights since %s")
+_TOTAL_TODAY_TEXT = i18n.msg("flights.count_today", "%d flights today")
 _TOTAL_ONE_TEXT = i18n.msg("flights.count_one", "1 flight")
 _TOTAL_NONE_TEXT = i18n.msg("flights.count_none", "No flights")
 
@@ -423,8 +428,24 @@ def _matches_html(view, result):
     elif listed == 1:
         text = i18n.t(_TOTAL_ONE_TEXT)
     else:
-        text = i18n.t(_TOTAL_TEXT) % listed
+        text = _total_text(listed, result.oldest_ts)
     return ui_filter.count_line_html(text, attrs=" data-flights-view")
+
+
+def _total_text(listed, oldest_ts):
+    """"N flights since 12 Dec", "N flights today" when the history starts
+    today, or "N flights" when the oldest time cannot be read."""
+    oldest = layout.parse_iso(oldest_ts) if oldest_ts else None
+    if oldest is None:
+        return i18n.t(_TOTAL_TEXT) % listed
+    if oldest.tzinfo is None:
+        oldest = oldest.replace(tzinfo=timezone.utc)
+    zone = ui_time.display_zone()
+    local = oldest.astimezone(zone)
+    if local.date() == layout.parse_iso(history_db.utc_now_iso()).astimezone(zone).date():
+        return i18n.t(_TOTAL_TODAY_TEXT) % listed
+    return i18n.t(_TOTAL_SINCE_TEXT) % (
+        listed, "%d %s" % (local.day, ui_time.month_abbr(local.month)))
 
 
 def _controls_html(view, result):

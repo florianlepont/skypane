@@ -23,7 +23,7 @@ import re
 import sqlite3
 from urllib.parse import quote
 
-from companion import access, device_scope, flash, page_policy
+from companion import access, airport_names, device_scope, flash, page_policy
 from companion.pages import detection_page, place_page
 from companion.settings import form_post, quiet_hours
 from server import airports, detection, device_config, fleet_db
@@ -341,14 +341,15 @@ def _place_runway(form, errors):
     if errors or airport is None:
         return None, None, None
     lat, lon = pin if pin is not None else (airport.lat, airport.lon)
-    return lat, lon, airport.name
+    return lat, lon, airport_names.display_name(airport)
 
 
 def _left_airport_label(label, lat, lon):
     """Whether `label` is the name of a catalogue airport the pin is not on:
     the name an airport choice left in the field before the pin was moved."""
     wanted = label.casefold()
-    named = [a for a in airports.load_catalogue().values() if a.name.casefold() == wanted]
+    named = [a for a in airports.load_catalogue().values()
+             if wanted in (a.name.casefold(), airport_names.french_name(a.name).casefold())]
     return bool(named) and not any(
         abs(a.lat - lat) <= _AIRPORT_PIN_TOLERANCE
         and abs(a.lon - lon) <= _AIRPORT_PIN_TOLERANCE for a in named)

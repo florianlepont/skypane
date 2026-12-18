@@ -199,7 +199,7 @@ MESSAGES = {
     "admin_prepare.selftest_running": "Autotest en cours…",
     "admin_prepare.selftest_passed": "Autotest réussi",
     "admin_prepare.selftest_failed": "Autotest échoué",
-    "admin_prepare.selftest_skipped": "Autotest passé",
+    "admin_prepare.selftest_skipped": "Autotest ignoré",
     "admin_prepare.selftest_failed_text":
         "Un contrôle n’a pas réussi. Le cadre reste enregistré\u00a0; rien "
         "n’a été annulé. Relancez l’autotest, ou continuez quand même si "

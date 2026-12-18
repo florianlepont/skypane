@@ -16,7 +16,7 @@ from server.plane.render.giant import fonts, lettering, split
 from server.plane.render.giant.compose import (
     MAX_FLIGHT_CHARS, _aircraft_path, _airline_name,
     _binary, _fit_font, _marker_ink, _paint_halves, _paint_whole, band_mask,
-    lettering_split, paint_text_mask)
+    lettered_identifier, lettering_split, paint_text_mask)
 from server.plane.render.giant.field import field_pattern, ink_index
 from server.plane.render.giant.geometry_landscape import (
     DIRECTION_PX, DIRECTION_TOP, MARGIN, SPECS, LandscapeSpec)
@@ -56,7 +56,8 @@ def _small_text_mask(size: Size, spec: LandscapeSpec, state: str, flight: object
     anchor = "ra" if foot.align_right else "la"
     room = (x if foot.align_right else w - x) - round(w * MARGIN)
     flight_no = (flight_identifier(flight, route) or "")[:MAX_FLIGHT_CHARS]
-    if flight_no:
+    # The giant letters already say the identifier when nothing else is known.
+    if flight_no and lettered_identifier(flight, route, state, split.LANDSCAPE) is None:
         font = _fit_font(round(h * foot.flight_px), flight_no, min(room, w * FLIGHT_MAX_WIDTH_FRAC))
         draw.text((x, round(h * foot.flight_top)), flight_no, font=font, fill=255, anchor=anchor)
     airline = None if hide_airline else _airline_name(route)
@@ -104,7 +105,7 @@ def compose_landscape(layout: str, size: Size, flight: object, state: str, route
     band = band_mask(size) if spec.diagonal and pairing.band_allowed else None
     if band is not None:
         canvas.paste(ink_index(pairing.lettering_ink), (0, 0), band)
-    result, is_airline = lettering_split(route, state, split.LANDSCAPE)
+    result, is_airline = lettering_split(route, state, split.LANDSCAPE, flight)
     lettering.paint_lines(
         canvas, result.lines, _lettering_box(size, spec), ink_index(pairing.lettering_ink),
         band, field_pattern(pairing, size) if band is not None else None)

@@ -39,7 +39,7 @@ SCAN_LIMIT = 20000
 Folded = namedtuple("Folded", "rows scanned")
 View = namedtuple("View", "q kind sort")
 Result = namedtuple(
-    "Result", "rows has_more matched counts total")
+    "Result", "rows has_more matched counts total oldest_ts")
 
 
 def parse_view(raw):
@@ -66,7 +66,8 @@ def _haystack(event):
         type_label = panel_render._TYPE_DISPLAY_LABELS.get(
             aircraft_type.strip().upper(), aircraft_type)
     parts = (
-        event.get("callsign"), event.get("hex"), _airline_display(event),
+        event.get("callsign"), flight_card.shown_callsign(event.get("callsign")),
+        event.get("hex"), _airline_display(event),
         event.get("origin"), event.get("destination"), type_label)
     return " ".join(str(part) for part in parts if part).lower()
 
@@ -143,7 +144,8 @@ def select(conn, view, pages, page_size, airline_names=None):
     """The flights page for `view`: `rows` (the first `(pages + 1) *
     page_size` matches in the view's order), `has_more`, `matched` (matches
     of the search in every direction, the "All" chip), `counts` (per
-    direction) and `total` (every flight stored, whatever the search)."""
+    direction), `total` (every flight stored, whatever the search) and
+    `oldest_ts` (the stored time of the oldest of them, None without any)."""
     names = tuple(sorted((airline_names or {}).items()))
     # The folded history and each filtered view of it are shared between
     # requests (read only here).
@@ -154,4 +156,5 @@ def select(conn, view, pages, page_size, airline_names=None):
         lambda: _filtered(flights, view))
     limit = (pages + 1) * page_size
     return Result(
-        shown[:limit], len(shown) > limit, matched, counts, len(flights))
+        shown[:limit], len(shown) > limit, matched, counts, len(flights),
+        flights[-1].get("ts") if flights else None)

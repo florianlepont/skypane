@@ -691,3 +691,52 @@ def test_reset_no_secret_leak_a_whole_run_finds_the_secret_nowhere(leak_server):
         assert urllib.parse.urlsplit(request.url).netloc in (origin, ""), request.url
     assert rig.watch.violations() == [] and rig.watch.csp_console_errors() == []
     assert rig.watch.page_errors == []
+
+
+# ---- how the reset step looks once the address matches ----------------------
+
+_MATCH_LOOK = """() => {
+  const rgb = c => { const k = document.createElement('canvas').getContext('2d');
+    k.fillStyle = c; k.fillRect(0, 0, 1, 1); return [...k.getImageData(0, 0, 1, 1).data]; };
+  let back = document.querySelector('#prepare-confirm-match'), fill = 'rgba(0, 0, 0, 0)';
+  while (back && /rgba\\(.*, 0\\)$/.test(fill)) { fill = getComputedStyle(back).backgroundColor;
+    back = back.parentElement; }
+  const box = document.getElementById('reset-warning');
+  const st = document.getElementById("prepare-status"), status = st.getBoundingClientRect();
+  return {text: rgb(getComputedStyle(document.querySelector('#prepare-confirm-match')).color),
+          back: rgb(/rgba\\(.*, 0\\)$/.test(fill) ? 'white' : fill),
+          boxBorder: rgb(getComputedStyle(box).borderTopColor),
+          boxFill: rgb(getComputedStyle(box).backgroundColor),
+          icon: box.querySelector('.reset-notice__title svg') !== null,
+          statusSize: [status.width, status.height], statusClass: st.className};
+}"""
+
+
+def _luminance(rgb):
+    def channel(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2])
+
+
+def _contrast(a, b):
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def test_the_reset_step_is_drawn_as_a_destructive_step(start):
+    rig = start(fx.MAC_PENDING)
+    _open_reset(rig, fx.MAC_PENDING)
+    page = rig.page
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert "btn--danger" in page.locator("#prepare-go").get_attribute("class")
+    before = page.evaluate(_MATCH_LOOK)
+    assert "visually-hidden" not in before["statusClass"], "the status line asks for the address"
+    _type_back(rig, fx.MAC_PENDING)
+    look = page.evaluate(_MATCH_LOOK)
+    assert look["icon"], "the warning box carries the warning sign"
+    assert look["boxBorder"][:3] != look["back"][:3] and look["boxFill"][:3] != look["back"][:3]
+    assert look["boxFill"][0] > look["boxFill"][2], "the warning box has the warm tint"
+    assert _contrast(look["text"][:3], look["back"][:3]) >= 4.5, look
+    assert "visually-hidden" in look["statusClass"] and look["statusSize"][1] <= 1, (
+        "once the address matches, the status line asks for nothing")

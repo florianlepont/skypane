@@ -254,10 +254,12 @@ _WIFI_EDGES = """() => {
   const wifi = document.querySelector('.fleet-wifi-list .row__label');
   const ledTip = document.querySelector('.fleet-tile--switch .console-tip');
   const wifiTip = document.querySelector('.fleet-wifi-list .console-tip');
+  const wifiReason = document.querySelector('.fleet-wifi-list .row__detail');
   const ledIcon = document.querySelector('.fleet-tile--switch .fleet-tile__icon');
   const wifiIcon = document.querySelector('.fleet-wifi-list .console-row-icon');
   return {inSettings: !!document.querySelector('#fleet-section-settings .fleet-wifi-list'),
           label: left(wifi) - left(led), tips: !!ledTip && !!wifiTip,
+          ledTip: !!ledTip, reason: wifiReason ? wifiReason.textContent : null,
           icon: wifiIcon ? left(wifiIcon) - left(ledIcon) : null};
 }"""
 
@@ -266,15 +268,17 @@ _WIFI_EDGES = """() => {
 @pytest.mark.parametrize("viewport", [PHONE, {"width": 1280, "height": 900}])
 def test_change_wifi_is_a_row_of_the_settings_section_lined_up_with_its_rows(
         new_context, rig, theme, viewport):
-    # The owned frame checked in, so its page offers Change Wi-Fi.
+    # The owned frame checked in but has not reported its version yet.
     path = "/fleet?frame=%s" % rig.seed.owned_id
     with console_page(new_context, rig.server, path, viewport, theme=theme) as page:
         found = page.evaluate(_WIFI_EDGES)
     assert found["inSettings"], found
     assert abs(found["label"]) <= 1, found
     assert found["icon"] is not None and abs(found["icon"]) <= 1, found
-    # Both rows keep their description behind an info button after the name.
-    assert found["tips"], found
+    # The LED row keeps its description behind an info button; the Wi-Fi row,
+    # whose button is off, says why in place.
+    assert found["ledTip"], found
+    assert found["reason"] == "Available after the frame's next check-in.", found
 
 
 @pytest.mark.parametrize("theme", THEMES)

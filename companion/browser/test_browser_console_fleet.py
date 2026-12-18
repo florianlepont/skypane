@@ -120,6 +120,7 @@ _LIST_FACTS = """() => {
   const css = (e, p) => getComputedStyle(e)[p];
   const rows = [...document.querySelectorAll('.fleet-frame-row')].map(r => ({
     height: r.getBoundingClientRect().height,
+    attention: r.classList.contains('fleet-frame-row--attention'),
     label: r.querySelector('.row__label').textContent}));
   const labels = [...document.querySelectorAll('.fleet-list-group > .section-label')].map(e => ({
     size: css(e, 'fontSize'), weight: css(e, 'fontWeight'), transform: css(e, 'textTransform'),
@@ -145,7 +146,10 @@ def test_the_list_screen_alone_shows_row_height_rows_and_strong_group_labels(new
         facts = page.evaluate(_LIST_FACTS)
         # The server's default frame, the administrator's, the owned and the retired one.
         assert len(facts["rows"]) == 5
-        assert all(abs(row["height"] - ROW_PX) <= 1 for row in facts["rows"]), facts["rows"]
+        # A row is one row high; a frame that needs attention takes two lines for its reason.
+        assert all(abs(row["height"] - ROW_PX) <= 1 for row in facts["rows"]
+                   if not row["attention"]), facts["rows"]
+        assert all(row["height"] > ROW_PX + 1 for row in facts["rows"] if row["attention"])
         # The administrator's frame reported a crash, so Needs attention leads Live, Waiting
         # and Retired.
         assert len(facts["labels"]) == 4 and len(facts["groups"]) == 4
@@ -161,18 +165,32 @@ _REASON_BOXES = """() => {
   const row = document.querySelector('.fleet-frame-row--attention');
   const box = s => { const r = row.querySelector(s).getBoundingClientRect();
     return {top: r.top, bottom: r.bottom}; };
-  return {name: box('.row__label'), reason: box('.fleet-frame-state')};
+  const detail = row.querySelector('.row__detail');
+  return {name: box('.row__label'), reason: box('.fleet-frame-state'),
+          cut: detail.scrollWidth > detail.clientWidth + 1};
 }"""
 
 
-def test_an_attention_reason_sits_under_the_name_on_a_phone_and_beside_it_on_a_desktop(
-        new_context, rig):
-    with console_page(new_context, rig.server, "/fleet", PHONE) as page:
-        boxes = page.evaluate(_REASON_BOXES)
-        assert boxes["reason"]["top"] >= boxes["name"]["bottom"] - 1, boxes
-    with console_page(new_context, rig.server, "/fleet", MID) as page:
-        boxes = page.evaluate(_REASON_BOXES)
-        assert boxes["reason"]["top"] < boxes["name"]["bottom"], boxes
+def test_an_attention_reason_sits_whole_under_the_name_at_every_width(new_context, rig):
+    for viewport in (PHONE, MID, WIDE):
+        with console_page(new_context, rig.server, "/fleet", viewport) as page:
+            boxes = page.evaluate(_REASON_BOXES)
+            assert boxes["reason"]["top"] >= boxes["name"]["bottom"] - 1, (viewport, boxes)
+            assert boxes["cut"] is False, (viewport, boxes)
+
+
+_WAITING_STATES = """() => [...document.querySelectorAll('.fleet-frame-row')]
+  .filter(r => !r.classList.contains('fleet-frame-row--attention'))
+  .map(r => r.querySelector('.row__detail'))
+  .filter(d => d && d.textContent.trim() && d.getClientRects().length)
+  .map(d => ({text: d.textContent.trim(), cut: d.scrollWidth > d.clientWidth + 1}))"""
+
+
+def test_a_phone_shows_every_frame_state_whole(new_context, rig):
+    with console_page(new_context, rig.server, "/fleet", PHONE, lang="fr") as page:
+        states = page.evaluate(_WAITING_STATES)
+        assert states, "the waiting and retired frames say their state"
+        assert [s for s in states if s["cut"]] == [], states
 
 
 @pytest.mark.parametrize("theme", THEMES)

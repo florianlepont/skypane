@@ -474,7 +474,7 @@ def test_filter_input_carries_safari_autofill_suppression_attributes(tmp_path):
 
 def test_the_match_count_reads_in_english_and_french(tmp_path):
     """Flights prints how many flights it lists under the controls, in English and French: the
-    whole history's number, "N of M" once a search narrows it, and "No flight matches" for none"""
+    whole history's number from its first day, "N of M" once a search narrows it, and "No flight matches" for none"""
     vp.seed_runway_events(tmp_path, [
         {"ts": "2026-08-27T10:00:00+00:00", "hex": "fc01", "callsign": "FC1", "airline": "Air France"},
         {"ts": "2026-08-27T09:00:00+00:00", "hex": "fc02", "callsign": "FC2", "airline": "Air France"},
@@ -495,7 +495,8 @@ def test_the_match_count_reads_in_english_and_french(tmp_path):
     assert count("en", "other") == ("1 of 3 flights", False)
     assert count("fr", "air france") == ("2 sur 3 vols", False)
     assert count("fr", "other") == ("1 sur 3 vols", False)
-    assert count("en", "") == ("3 flights", False)
+    assert count("en", "") == ("3 flights since 27 Aug", False)
+    assert count("fr", "") == ("3 vols depuis le 27 août", False)
     assert count("en", "zzz") == ("No flight matches", False)
 
 

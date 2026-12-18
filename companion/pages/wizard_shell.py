@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The document every page of the getting-started wizard sits in: the brand
-line, the step bar with the Back link and "Step N of 9", then the page. No navigation bar: the
+line, the step bar with the Back link and "Step N of 10", then the page. No navigation bar: the
 person is not in the site yet, and the wizard leads one page at a time.
 
 The first parts of the bar are the frame's own Wi-Fi pages, which the frame
@@ -9,7 +9,7 @@ served before the person reached this site; they show as done. Pure markup.
 from companion import i18n, layout, prefs
 from companion.ui import base as ui_base
 
-TOTAL_STEPS = 9
+TOTAL_STEPS = 10
 STEP_OF = i18n.msg("wizard.step_of", "Step %d of %d")
 BACK = i18n.msg("wizard.back", "Back")
 
@@ -43,7 +43,7 @@ _TEMPLATE = (
 
 def _back_html(back_href):
     """The "Back" link to the previous page, or an empty placeholder that
-    keeps "Step N of 9" on the right."""
+    keeps "Step N of 10" on the right."""
     if back_href is None:
         return "<span></span>"
     return '<a class="wizard-back" href="%s">%s%s</a>' % (
@@ -52,7 +52,7 @@ def _back_html(back_href):
 
 def _chrome_html(step, back_href):
     """The brand line, the step bar for step `step` (1 to TOTAL_STEPS) and
-    the row under it: the Back link, then "Step N of 9"."""
+    the row under it: the Back link, then "Step N of 10"."""
     parts = "".join(
         '<span%s></span>' % (' class="is-done"' if k <= step else "")
         for k in range(1, TOTAL_STEPS + 1))

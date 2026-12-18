@@ -114,13 +114,31 @@ def _drawable(name: Optional[str],
     return None
 
 
+def lettered_identifier(flight: object, route: object, state: str,
+                        orientation: str = split.PORTRAIT) -> Optional[split.Split]:
+    """The split of the flight identifier when it is what the giant letters say:
+    neither the city nor the airline name can be lettered, and the identifier
+    (flight number, registration or callsign) can. None otherwise."""
+    if _drawable(_city(route, state), orientation) is not None:
+        return None
+    if _drawable(_airline_name(route), orientation) is not None:
+        return None
+    # One line in every orientation, hyphen kept: an identifier is one word, not a
+    # place name the splitter may break at its hyphen.
+    identifier = (flight_identifier(flight, route) or "").strip().upper()[:MAX_FLIGHT_CHARS]
+    if not identifier or not lettering.supported_lines((identifier,)):
+        return None
+    return split.Split((identifier,))
+
+
 def lettering_split(route: object, state: str,
-                    orientation: str = split.PORTRAIT) -> Tuple[split.Split, bool]:
+                    orientation: str = split.PORTRAIT,
+                    flight: object = None) -> Tuple[split.Split, bool]:
     """The lines to letter and whether they are the airline name.
 
     The destination city (the origin when arriving) comes first, then the
-    airline name, then the unknown-flight wording. `orientation` is the
-    splitter's: landscape keeps every text on one line.
+    airline name, then the flight identifier, then the unknown-flight wording.
+    `orientation` is the splitter's: landscape keeps every text on one line.
     """
     by_city = _drawable(_city(route, state), orientation)
     if by_city is not None:
@@ -128,6 +146,9 @@ def lettering_split(route: object, state: str,
     by_airline = _drawable(_airline_name(route), orientation)
     if by_airline is not None:
         return by_airline, True
+    by_identifier = lettered_identifier(flight, route, state, orientation)
+    if by_identifier is not None:
+        return by_identifier, False
     fallback = split.split_destination(UNKNOWN_FLIGHT_WORDS, orientation)
     return fallback, False
 
@@ -154,7 +175,8 @@ def _small_text_mask(size: Size, state: str, flight: object, route: object,
               font=fonts.inter_bold(round(w * DIRECTION_PX_FRAC)), fill=255)
     right = w - margin
     flight_no = (flight_identifier(flight, route) or "")[:MAX_FLIGHT_CHARS]
-    if flight_no:
+    # The giant letters already say the identifier when nothing else is known.
+    if flight_no and lettered_identifier(flight, route, state) is None:
         font = _fit_font(round(w * FLIGHT_PX_FRAC), flight_no, w * FLIGHT_MAX_WIDTH_FRAC)
         draw.text((right, round(h * FLIGHT_TOP_FRAC)), flight_no, font=font, fill=255, anchor="ra")
     airline = None if hide_airline else _airline_name(route)
@@ -254,7 +276,7 @@ def _compose(size: Size, flight: object, state: str, route: object, pairing: Pai
     band = band_mask(size) if diagonal and pairing.band_allowed else None
     if band is not None:
         canvas.paste(ink_index(pairing.lettering_ink), (0, 0), band)
-    result, is_airline = lettering_split(route, state)
+    result, is_airline = lettering_split(route, state, flight=flight)
     lettering.paint_lines(
         canvas, result.lines, _lettering_box(size, result.shrink_block),
         ink_index(pairing.lettering_ink), band,

@@ -42,10 +42,10 @@ LAYOUT_WHOLE_FRAME = i18n.msg("look.layout_whole_frame", "Whole frame")
 LAYOUT_CHANGE_ARIA = i18n.msg("look.layout_change", "Change the layout")
 LAYOUT_NAMES = {
     "classic": i18n.msg("look.layout_classic", "Classic"),
-    "a": i18n.msg("look.layout_a", "A: nose and tail"),
-    "b": i18n.msg("look.layout_b", "B: whole aircraft"),
-    "c": i18n.msg("look.layout_c", "C: lettering on top, aircraft at the bottom"),
-    "a_diagonal": i18n.msg("look.layout_a_diagonal", "A with diagonal band"),
+    "a": i18n.msg("look.layout_a", "Nose and tail"),
+    "b": i18n.msg("look.layout_b", "Whole aircraft"),
+    "c": i18n.msg("look.layout_c", "Letters on top"),
+    "a_diagonal": i18n.msg("look.layout_a_diagonal", "Nose and tail, diagonal band"),
 }
 LAYOUT_PREVIEW_ALT_TEMPLATE = i18n.msg("look.layout_preview_alt", "Layout preview: %s")
 

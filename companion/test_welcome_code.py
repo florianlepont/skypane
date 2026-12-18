@@ -69,7 +69,7 @@ def test_an_invited_address_gets_a_code_and_no_password_link_yet(rig):
     page = _code_page(rig, cookie)
     assert page.select_one("h1").text() == "Votre code"
     assert page.select_one(".wizard-head .text-body").text() == "Envoyé à %s." % INVITED
-    assert page.select_one(".wizard-step-no").text() == "Étape 4 sur 9"
+    assert page.select_one(".wizard-step-no").text() == "Étape 4 sur 10"
     assert page.select_one('label[for="welcome-code"]').text() == "Code à 6 chiffres"
     field = page.select_one('input[name="code"]')
     assert field.attrs["autocomplete"] == "one-time-code"

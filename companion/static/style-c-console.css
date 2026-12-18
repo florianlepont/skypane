@@ -716,8 +716,10 @@ html:has(.prepare-label-sheet) {
   letter-spacing: -0.01em;
 }
 
+/* The hardware name breaks into even lines, never leaving one word alone. */
 .prepare-label__type {
   font-size: 6.5pt;
+  text-wrap: balance;
 }
 
 .prepare-label__mac {

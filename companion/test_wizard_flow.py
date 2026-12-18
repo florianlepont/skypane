@@ -75,7 +75,7 @@ def test_the_welcome_claim_opens_the_wizard_on_the_name_step(rig):
     status, _h, body = _get(rig, wizard_name_page.NAME_ROUTE, session)
     page = parse_html(body.decode("utf-8"))
     assert status == 200 and page.select_one("h1").text() == "Your name"
-    assert page.select_one(".wizard-step-no").text() == "Step 5 of 9"
+    assert page.select_one(".wizard-step-no").text() == "Step 5 of 10"
     assert len(page.select(".wizard-steps span.is-done")) == 5
     assert page.select_one("a.wizard-back").attrs["href"] == steps.EMAIL_ROUTE
     assert not page.select("nav")
@@ -191,7 +191,7 @@ def test_the_name_page_speaks_french(rig):
     page = parse_html(body.decode("utf-8"))
     assert page.select_one("h1").text() == "Votre nom"
     assert page.select_one("a.wizard-back").text().strip() == "Retour"
-    assert page.select_one(".wizard-step-no").text() == "Étape 5 sur 9"
+    assert page.select_one(".wizard-step-no").text() == "Étape 5 sur 10"
 
 
 def test_opening_a_step_page_records_its_number_for_the_frame_screen(rig):
@@ -219,9 +219,9 @@ def test_the_wizard_file_records_start_and_finish(tmp_path):
 
 def test_the_steps_run_in_bar_order_and_back_walks_them_backwards():
     numbers = [step.number for step in steps.STEPS]
-    # The last page shows the bar full, like the step before it.
-    assert numbers == sorted(numbers) and len(set(numbers[:-1])) == len(numbers) - 1
-    assert numbers[-1] == numbers[-2] == wizard_shell.TOTAL_STEPS
+    # Every page has its own number; the last one fills the bar.
+    assert numbers == sorted(numbers) and len(set(numbers)) == len(numbers)
+    assert numbers[-1] == wizard_shell.TOTAL_STEPS
     assert steps.previous_route(steps.STEPS[0].key) is None
     for before, after in zip(steps.STEPS, steps.STEPS[1:]):
         assert steps.previous_route(after.key) == before.route

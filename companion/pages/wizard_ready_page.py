@@ -11,7 +11,7 @@ from companion import i18n, layout
 from companion.pages import wizard_shell
 
 READY_ROUTE = "/start/ready"
-STEP = 9
+STEP = 10
 # How often the "One moment" page reloads, in seconds.
 WAIT_REFRESH_S = 15
 

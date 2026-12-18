@@ -42,7 +42,7 @@ def compose_c(size: Size, flight: object, state: str, route: object, pairing: Pa
               battery_low: bool = False) -> Image.Image:
     """Layout C: lettering on top, the whole aircraft at the bottom."""
     canvas = field_pattern(pairing, size)
-    result, is_airline = lettering_split(route, state)
+    result, is_airline = lettering_split(route, state, flight=flight)
     lettering.paint_lines(canvas, result.lines, lettering_box(size, result.shrink_block),
                           ink_index(pairing.lettering_ink))
     _paint_whole(canvas, _aircraft_path(flight, route, state_dir), AIRCRAFT_WIDTH_FRAC,

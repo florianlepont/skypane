@@ -144,7 +144,7 @@ MESSAGES = {
         "Cette image dépasse la limite de %d Mo.",
 
     # --- The Airline collection page ----------------------------------
-    "airlines.collection_next_goal": "encore %d pour le badge %d",
+    "airlines.collection_next_goal": "Encore %d pour le badge %d",
     "airlines.collection_next_goal_first":
         "Repérez une compagnie pour obtenir le badge Première observation",
     "airlines.collection_all_badges": "Vous avez obtenu tous les badges.",

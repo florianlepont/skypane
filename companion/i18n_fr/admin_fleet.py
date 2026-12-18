@@ -32,6 +32,8 @@ MESSAGES = {
     "admin_fleet.reason_failed_wake_one": "1 réveil échoué en 24\u00a0h",
     "admin_fleet.reason_failed_wake_many": "%d réveils échoués en 24\u00a0h",
     "admin_fleet.reason_missed": "%d contacts manqués d’affilée",
+    "admin_fleet.reason_no_contact_hour": "Aucun contact depuis 1\u00a0h",
+    "admin_fleet.reason_no_contact_hours": "Aucun contact depuis %d\u00a0h",
     "admin_fleet.reason_no_contact_one": "Aucun contact depuis 1 jour",
     "admin_fleet.reason_no_contact_many": "Aucun contact depuis %d jours",
     "admin_fleet.reason_low_battery": "Batterie à %d\u202f%%",

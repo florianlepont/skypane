@@ -58,6 +58,10 @@ _REASON_FAILED_WAKE = i18n.msg("admin_fleet.reason_failed_wake_one", "1 failed w
 _REASON_FAILED_WAKES = i18n.msg(
     "admin_fleet.reason_failed_wake_many", "%d failed wakes in 24 h")
 _REASON_MISSED = i18n.msg("admin_fleet.reason_missed", "%d missed check-ins in a row")
+_REASON_NO_CONTACT_HOUR = i18n.msg(
+    "admin_fleet.reason_no_contact_hour", "No contact for 1 h")
+_REASON_NO_CONTACT_HOURS = i18n.msg(
+    "admin_fleet.reason_no_contact_hours", "No contact for %d h")
 _REASON_NO_CONTACT = i18n.msg("admin_fleet.reason_no_contact_one", "No contact for 1 day")
 _REASON_NO_CONTACTS = i18n.msg(
     "admin_fleet.reason_no_contact_many", "No contact for %d days")
@@ -71,6 +75,7 @@ _REASON_MESSAGES = {
     frame_attention.CRASH: (_REASON_CRASH, _REASON_CRASHES),
     frame_attention.FAILED_WAKE: (_REASON_FAILED_WAKE, _REASON_FAILED_WAKES),
     frame_attention.NO_CONTACT: (_REASON_NO_CONTACT, _REASON_NO_CONTACTS),
+    frame_attention.NO_CONTACT_HOURS: (_REASON_NO_CONTACT_HOUR, _REASON_NO_CONTACT_HOURS),
     frame_attention.MISSED: (_REASON_MISSED, _REASON_MISSED),
     frame_attention.LOW_BATTERY: (_REASON_LOW_BATTERY, _REASON_LOW_BATTERY),
     frame_attention.BATTERY_DROP: (_REASON_BATTERY_DROP, _REASON_BATTERY_DROP),

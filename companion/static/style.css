@@ -8769,7 +8769,7 @@ html.is-picture-transition .preview-frame__image {
   align-items: center;
   gap: var(--space-sm);
   margin: 0;
-  padding: var(--space-md) var(--space-lg);
+  padding: var(--space-xs) var(--space-lg);
   border-top: 1px solid var(--color-border);
   background: var(--color-secondary);
   font-size: var(--font-caption-size);
@@ -8777,6 +8777,13 @@ html.is-picture-transition .preview-frame__image {
 
 .wizard-card__help svg {
   flex: none;
+}
+
+/* The footer's link is a whole 44px target, not just its line of text. */
+.wizard-card__help a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 /* The code page: the envelope picture centred over the field, the code's

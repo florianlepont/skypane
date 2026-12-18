@@ -57,7 +57,8 @@ def test_the_email_and_code_pages_fit_and_a_wrong_code_shows_its_error(
         assert page.evaluate(_FITS)
         field = page.locator('input[name="email"]')
         button = page.locator("form button[type=submit]")
-        for control in (field, button):
+        footer_link = page.locator(".wizard-card__help a")
+        for control in (field, button, footer_link):
             assert control.bounding_box()["height"] >= 44 - 1
         field.fill("nobody@example.test")
         button.click()

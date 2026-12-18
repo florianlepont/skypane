@@ -223,7 +223,7 @@ def format_event_row(row, now=None):
         # visible timestamp any more (both go through raw_ts instead).
         "ts": layout.absolute_and_relative(row.get("ts"), now, fallback=""),
         "raw_ts": row.get("ts") or "",
-        "callsign": row.get("callsign") or "",
+        "callsign": flight_card.shown_callsign(row.get("callsign")),
         "hex": row.get("hex") or "",
         "aircraft_type_label": aircraft_type_label,
         "airline_label": airline_label,

@@ -119,6 +119,17 @@ def test_an_older_firmware_cannot_be_asked(rig):
     assert _audit_rows(rig)[-1][2] == "denied"
 
 
+@pytest.mark.parametrize("lang, sentence", (
+    ("en", "Available after the frame's next check-in."),
+    ("fr", "Disponible après le prochain contact du cadre.")))
+def test_a_frame_without_a_reported_version_says_when_it_can_be_asked(rig, lang, sentence):
+    rig.write_report({})
+    _status, _headers, body = rig.get("owner", rig.path(PAGE), lang=lang)
+    assert sentence.replace("'", "&#x27;") in body
+    assert "firmware update first" not in body and "mis à jour" not in body
+    assert 'action="%s"' % rig.path(ASK) not in body
+
+
 def test_the_console_row_closes_the_settings_section_and_returns_there(rig):
     fleet = "/fleet?frame=%s" % rig.device_id
     back = fleet + "&tab=settings"

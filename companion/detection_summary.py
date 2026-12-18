@@ -7,7 +7,7 @@ agree. Nothing here reads storage: callers pass the selection
 (`server.detection.current_selection()`) and the name of the device's
 usable location, if it has one.
 """
-from companion import i18n, prefs
+from companion import airport_names, i18n, prefs
 from companion.pages import detection_page
 from server import airports, detection
 
@@ -46,7 +46,7 @@ def followed_text(device_cfg, place):
     selection = detection.current_selection(device_cfg)
     if selection["mode"] != detection.POSITION_MODE:
         airport = airports.find_airport(selection["airport"])
-        return None if airport is None else airport.name
+        return None if airport is None else airport_names.display_name(airport)
     if place is None:
         return None
     location = place["name"]
@@ -74,8 +74,10 @@ def home_place_text(device_cfg, place):
         place["latitude"], place["longitude"])
     if not inside:
         return "icon-warning", i18n.t(PILL_NO_PLACE)
-    return "icon-locate", i18n.t(PILL_POSITION) % {
-        "location": place["name"], "radius": selection["radius_km"]}
+    text = i18n.t(PILL_POSITION) % {"location": place["name"], "radius": selection["radius_km"]}
+    # A pill starts with a capital, like the other pills ("Réglages"), even
+    # when the place's own name does not ("votre position").
+    return "icon-locate", text[:1].upper() + text[1:]
 
 
 def _runway_pill_text(selection):
