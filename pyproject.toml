@@ -486,6 +486,10 @@ files = [
     "server/photo/palette.py",
     "server/photo/tone.py",
     "server/photo/render.py",
+    "server/photo/trial.py",
+    "server/photo/trial_chart.py",
+    "server/photo/trial_measure.py",
+    "server/photo/trial_sheet.py",
     "server/plane/__init__.py",
     "server/plane/airline_prefixes.py",
     "server/plane/calendar_rules/__init__.py",
@@ -604,6 +608,10 @@ module = [
     "server.photo.palette",
     "server.photo.tone",
     "server.photo.render",
+    "server.photo.trial",
+    "server.photo.trial_chart",
+    "server.photo.trial_measure",
+    "server.photo.trial_sheet",
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
