@@ -58,6 +58,8 @@ MESSAGES = {
         "Règles non affichées. Elles s’arrêtent d’elles-mêmes après 30\u00a0min.",
     "frame_calibration.show_confirm": "Afficher les règles",
     "frame_calibration.finish": "Terminer",
+    "frame_calibration.refused_photo":
+        "Ce cadre affiche des photos\u00a0: son écran ne peut pas être calibré pour l’instant.",
     "frame_calibration.started_title": "Écran de calibrage demandé",
     "frame_calibration.started":
         "{frame} affiche l’écran de calibrage à son prochain réveil.",

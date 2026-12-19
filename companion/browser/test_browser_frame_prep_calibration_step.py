@@ -520,7 +520,7 @@ def test_skip_does_not_wait_for_a_start_that_is_still_on_its_way(scripted_of):
     assert _kinds(page)[-2:] == ["start", "finish"]
 
 
-@pytest.mark.parametrize("code", ["held_off", "held_quiet", "held_battery"])
+@pytest.mark.parametrize("code", ["held_off", "held_quiet", "held_battery", "held_photo"])
 def test_a_held_frame_shows_its_sentence_and_skip_still_ends_the_step(scripted_of, code):
     page, texts = scripted_of()
     _reply(page, "start", {"status": 409, "body": {"error": code}})

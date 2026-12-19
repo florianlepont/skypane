@@ -17,6 +17,7 @@ import provisioned_fleet as pf
 from companion import auth, device_scope, prefs
 from companion_app_server import http_request
 from companion_markup import parse_html
+from frame_profile_support import set_frame_profile
 from server import device_config, device_dirs, fleet_db, frame_calibration, frame_window, hardware, poll_cycle
 
 SECOND_ON = {hardware.SECOND_ENV_VAR: "1"}
@@ -727,3 +728,62 @@ def test_the_dialog_carries_no_sample_picture(rig):
     dialog = _window_dialog(_frame_page(server, cookie, wall), wall)
     assert dialog.select("img") == []
     assert "A sample screen" not in dialog.text()
+
+
+# --- a frame that shows photos ---------------------------------------------------
+
+
+PHOTO_REFUSAL = (
+    "This frame shows photos: its screen cannot be calibrated for now.",
+    "Ce cadre affiche des photos\u00a0: son écran ne peut pas être calibré pour l’instant.")
+
+
+def _write_profile(server, frame_id, profile):
+    set_frame_profile(server.state_dir, frame_id, profile)
+
+
+def _choose_photos(server, frame_id):
+    state_dir = device_dirs.resolve_state_dir(server.state_dir, "devices/" + frame_id)
+    path = device_config.device_config_path(state_dir)
+    with open(path, encoding="utf-8") as fh:
+        stored = json.load(fh)
+    stored["display_mode"] = "photo"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(stored, fh)
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_a_photo_frame_is_refused_the_screen_and_nothing_is_stored(rig, monkeypatch, lang):
+    server, _fleet, cookie, wall = rig
+    monkeypatch.setattr(poll_cycle, "now_s", lambda: _NOON_UTC)
+    _write_profile(server, wall, "photo")
+    before = _fleet_fingerprint(server)
+    with_lang = "%s; %s=%s" % (cookie, auth.UI_LANG_COOKIE_NAME, lang)
+    status, headers, _ = _start(server, with_lang, wall)
+    assert status == 303
+    cookies = [value.split(";")[0] for key, value in headers.items()
+               if key.lower() == "set-cookie" and value.startswith("sp_flash=")]
+    page = fx.get(server, with_lang + "; " + cookies[0], "/fleet?frame=%s" % wall)[2]
+    assert PHOTO_REFUSAL[lang == "fr"] in html.unescape(page)
+    assert _mode(server).state == frame_calibration.MODE_OFF
+    assert _fleet_fingerprint(server) == before
+
+
+def test_a_both_frame_that_chose_photos_is_refused_the_screen(rig, monkeypatch):
+    server, _fleet, cookie, wall = rig
+    monkeypatch.setattr(poll_cycle, "now_s", lambda: _NOON_UTC)
+    _write_profile(server, wall, "both")
+    _choose_photos(server, wall)
+    status, headers, _ = _start(server, cookie, wall)
+    assert status == 303
+    assert PHOTO_REFUSAL[0] in html.unescape(_flash_page(server, cookie, headers, wall))
+    assert _mode(server).state == frame_calibration.MODE_OFF
+
+
+@pytest.mark.parametrize("profile", ["both", "plane"])
+def test_a_both_or_plane_frame_drawing_planes_is_asked_for_the_screen(rig, monkeypatch, profile):
+    server, _fleet, cookie, wall = rig
+    monkeypatch.setattr(poll_cycle, "now_s", lambda: _NOON_UTC)
+    _write_profile(server, wall, profile)
+    assert _start(server, cookie, wall)[0] == 303
+    assert _mode(server).state == frame_calibration.MODE_REQUESTED

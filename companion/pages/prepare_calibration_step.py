@@ -94,6 +94,9 @@ SCRIPT_TEXTS = {
     "calibration_held_battery": i18n.msg(
         "frame_calibration.refused_battery",
         "The frame's battery is empty: charge it first."),
+    "calibration_held_photo": i18n.msg(
+        "frame_calibration.refused_photo",
+        "This frame shows photos: its screen cannot be calibrated for now."),
     # The refusals of the four counts: the frame page's own sentences and side names.
     "calibration_refusal_range": frame_calibration.REFUSAL_RANGE,
     "calibration_refusal_too_small": frame_calibration.REFUSAL_TOO_SMALL,

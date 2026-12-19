@@ -18,8 +18,8 @@ from companion.console import prepare as console_prepare
 from companion.console import prepare_calibration as route
 from companion_app_server import http_request, with_csrf
 from server import (
-    device_config, device_dirs, fleet_db, fleet_ops, frame_calibration, frame_window, hardware,
-    poll_cycle)
+    device_config, device_dirs, fleet_db, fleet_ops, frame_calibration, frame_profile,
+    frame_window, hardware, poll_cycle)
 
 SECOND = hardware.EVALUATION_KEY
 WHOLE = hardware.LEGACY_KEY
@@ -462,6 +462,43 @@ def test_a_registered_frame_that_is_not_held_starts_and_a_held_one_may_still_sav
 def test_a_pending_frame_is_never_held(rig):
     server, cookie = rig
     label = _prepare(server, cookie)
+    assert _post(server, cookie, label, "start")[2]["mode"] == "requested"
+
+
+def _write_profile(server, profile, mac=MAC):
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        with fleet_db.transaction(conn):
+            frame_profile.write_profile(conn, mac, profile)
+    finally:
+        conn.close()
+
+
+def test_a_pending_photo_frame_is_refused_and_nothing_is_stored(rig):
+    server, cookie = rig
+    label = _prepare(server, cookie)
+    _write_profile(server, "photo")
+    before = _logical(server)
+    assert _post(server, cookie, label, "start")[::2] == (409, {"error": "held_photo"})
+    assert _logical(server) == before
+    assert _get(server, cookie, label)[2]["mode"] == "off"
+
+
+def test_a_registered_both_frame_is_refused_only_once_it_chose_photos(rig):
+    server, cookie = rig
+    label = _prepare(server, cookie)
+    state_dir = _claim(server)
+    _write_profile(server, "both")
+    path = device_config.device_config_path(state_dir)
+    with open(path, encoding="utf-8") as fh:
+        stored = json.load(fh)
+    stored["display_mode"] = "photo"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(stored, fh)
+    assert _post(server, cookie, label, "start")[::2] == (409, {"error": "held_photo"})
+    stored.pop("display_mode")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(stored, fh)
     assert _post(server, cookie, label, "start")[2]["mode"] == "requested"
 
 
