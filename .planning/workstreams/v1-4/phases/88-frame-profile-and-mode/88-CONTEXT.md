@@ -75,6 +75,20 @@ Requirements: PROF-01, PROF-02, PROF-04.
   lifecycle patterns.
 - Whether a Photo frame is served like a held frame in `fleet_cycle`
   (no ADS-B zone) or excluded earlier.
+- Decided during planning (Claude, from research open questions, 19 Dec):
+  calibration is refused for a Photo frame until Phase 90 (otherwise the
+  calibration screen would stay on the panel or cap sleep at 60 s); a newly
+  claimed Photo frame counts the wizard's place, style and colour steps as
+  done (the real photo path of the wizard is Phase 93).
+
+### Owner review of the mockups (19 Dec)
+- **D-10:** Console frame page Profile control = three icon tiles (Photo,
+  Plane, Both + "early testers" hint), not a dropdown. Prepare keeps a native
+  select with "Choose…".
+- **D-11:** Home of a Photo frame = the usual flight card shown empty,
+  variant B2 (message inside the empty frame, "Photos" pill, "coming soon"
+  line). See 88-UI-SPEC.md "Owner review amendments".
+- **D-12:** The Both-frame switch stays in Phase 91 (Florian confirmed).
 
 </decisions>
 
