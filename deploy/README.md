@@ -784,6 +784,41 @@ release ignores the record and would leave the rulers on the glass until the fra
 next screen change. A frame's margins are plain data that an older release ignores;
 deleting its `frame_window:<mac>` key returns it to its type's window in any release.
 
+### Per-frame profile
+
+Every frame has a profile chosen by an administrator: Photo, Plane or Both (Both
+is for early testers). It is picked in the first step of Prepare (required, no
+default) and changed from the Profile row of the frame's Console page, after a
+confirmation. Each preparation names it in its "Frame prepared" audit line, and
+each change writes one "Profile changed" line with the old and the new value; a
+change keeps the frame's settings and history. A frame that shows photos joins no
+polling zone, costs no ADS-B request and keeps the image it already has; its
+owner sees Home alone, drawn as an empty photo card.
+
+**Where it lives.** In the `meta` table of `fleet.db`, keyed by the frame's MAC
+address so it survives pairing, reassignment, a factory reset and retirement:
+`frame_profile:<mac>` holds the plain word `photo`, `plane` or `both`. A frame
+without the key, or with any other value, is a Plane frame in every reader, which
+is what every frame was before profiles. A Both frame reads which of the two it
+draws from the optional `display_mode` key of its `device_config.json` (absent
+means plane; no page writes it yet). There is no schema change and no migration,
+and the nightly backup carries the key inside `fleet.db`.
+
+**Reading it on the VPS** (read-only):
+`python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"SELECT COUNT(*) FROM meta WHERE key LIKE 'frame_profile:%'\").fetchone()[0])" /opt/skypane/state/fleet.db`
+prints how many frames carry a profile. Change a profile from the Console, which
+audits it, never by hand.
+
+**During a deploy.** An administrator who has Prepare open while a release that
+asks for the profile goes live must reload the page: the old page's commit sends
+no profile, so it is refused with nothing written, and can be retried after the
+reload.
+
+**Rolling back.** An older release ignores the key: every frame is drawn as a
+Plane frame again, so a Photo frame starts showing planes at its next wake until
+the release comes back. Deleting a frame's `frame_profile:<mac>` key returns it to
+Plane in any release.
+
 ## Ship the code
 
 From your laptop, from the repository root:
