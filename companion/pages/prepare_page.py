@@ -24,12 +24,12 @@ dynamic value is escaped here.
 import json
 from typing import NamedTuple
 
-from companion import i18n, prefs
+from companion import frame_profile_text, i18n, prefs
 from companion.ui import components as ui_components
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
-from server import hardware
+from server import frame_profile, hardware
 
 PREPARE_ROUTE = "/fleet/prepare"
 # The label page's address prefix; pinned equal to it by a test (importing the
@@ -47,6 +47,7 @@ BACK_TYPE_ID = "prepare-back-type"
 BACK_PORT_ID = "prepare-back-port"
 ANOTHER_ID = "prepare-another"
 CONTINUE_ID = "prepare-continue"
+PROFILE_ID = "prepare-profile"
 CHIP_ID = "prepare-chip"
 FACTS_ID = "prepare-facts"
 SUMMARY_ID = "prepare-summary-type"
@@ -120,6 +121,11 @@ _STEP_TITLES = {
 _TYPE_HELP = i18n.msg(
     "admin_prepare.step_type_help",
     "Choose the hardware type of the frame and the release to write to it.")
+# Prepare asks for the frame's profile too; the reset page keeps the sentence above.
+_TYPE_HELP_PROFILE = i18n.msg(
+    "admin_prepare.step_type_help_profile",
+    "Choose the hardware type, the release to write and the frame's profile.")
+_PROFILE_PLACEHOLDER = i18n.msg("admin_prepare.profile_placeholder", "Choose…")
 _PORT_DONE = i18n.msg("admin_prepare.port_done", "plugged in over USB")
 _CONTINUE = i18n.msg("admin_prepare.continue", "Continue")
 _RECOMMENDED = i18n.msg("admin_prepare.recommended", "Recommended")
@@ -411,6 +417,9 @@ _SCRIPT_TEXTS = {
     "number_sample": i18n.msg("admin_prepare.number_sample", "10,000"),
     "pack_value": i18n.msg("admin_prepare.pack_value", "%s mAh"),
     "summary_type": i18n.msg("admin_prepare.summary_type", "%s, version %s"),
+    "summary_type_profile": i18n.msg("admin_prepare.summary_type_profile", "%s, %s, version %s"),
+    "profile_refused": i18n.msg(
+        "admin_prepare.profile_refused", "Choose the frame's profile, then try again."),
     "summary_check": i18n.msg(
         "admin_prepare.summary_check", "version %s written and verified"),
     "contact_enrolled": i18n.msg(
@@ -567,15 +576,35 @@ def picker_html(releases, labels, packs, *, disabled=False, recommended=None):
             head_extra=pill))
 
 
-def type_step_html(view, help_message=None):
-    """Step 1's content: what it asks, the two pickers and Continue."""
+def profile_field_html(disabled):
+    """The frame's profile, a required choice with no default: "Choose…" is
+    selected and cannot be picked back, then one option per profile. Each
+    option's `data-short` is the plain name the collapsed step line uses."""
+    options = "".join(
+        '<option value="%s" data-short="%s">%s</option>' % (
+            profile, _esc(frame_profile_text.name(profile)),
+            _esc(frame_profile_text.option_text(profile)))
+        for profile in frame_profile.PROFILES)
+    control = '<select id="%s" name="profile" required%s>%s%s</select>' % (
+        PROFILE_ID, " disabled" if disabled else "",
+        '<option value="" selected disabled>%s</option>' % _t(_PROFILE_PLACEHOLDER), options)
+    return field_html(PROFILE_ID, frame_profile_text.ROW_NAME, control)
+
+
+def type_step_html(view, help_message=None, *, with_profile=False):
+    """Step 1's content: what it asks, the two pickers, the profile choice
+    when `with_profile` (Prepare only) and Continue."""
+    disabled = not view.address_set
     picker = picker_html(
-        view.releases, view.labels, view.packs, disabled=not view.address_set,
+        view.releases, view.labels, view.packs, disabled=disabled,
         recommended=view.recommended)
+    flashable = any(view.releases.values())
+    profile = profile_field_html(disabled) if with_profile and flashable else ""
     go = ui_components.button_html(
         i18n.t(_CONTINUE), "primary", attrs=' id="%s" disabled' % CONTINUE_ID)
-    return '<p class="text-label">%s</p>%s<div class="prepare-actions">%s</div>' % (
-        _t(help_message or _TYPE_HELP), picker, go)
+    default_help = _TYPE_HELP_PROFILE if with_profile else _TYPE_HELP
+    return '<p class="text-label">%s</p>%s%s<div class="prepare-actions">%s</div>' % (
+        _t(help_message or default_help), picker, profile, go)
 
 
 def step_title(name):
@@ -865,13 +894,15 @@ def _card_html(view):
     # The step module imports this one, so it is imported only once a page is built.
     from companion.pages import prepare_calibration_step
     steps = "".join((
-        step_html(STEP_TYPE, type_step_html(view), True, collapsed_html=type_done_html()),
+        step_html(
+            STEP_TYPE, type_step_html(view, with_profile=True), True,
+            collapsed_html=type_done_html()),
         step_html(STEP_PORT, port_step_html(), False, collapsed_html=port_done_html()),
         step_html(STEP_CHECK, _check_step(view), False, collapsed_html=check_done_html()),
         selftest_step_html(),
         prepare_calibration_step.calibration_step_html()))
     listed = tuple((step_title(name), text) for name, text in (
-        (STEP_TYPE, _TYPE_HELP), (STEP_PORT, _PORT_HELP), (STEP_CHECK, _CHECK_HELP),
+        (STEP_TYPE, _TYPE_HELP_PROFILE), (STEP_PORT, _PORT_HELP), (STEP_CHECK, _CHECK_HELP),
         (STEP_SELFTEST, _SELFTEST_HELP))) + (prepare_calibration_step.noscript_item(),)
     messages = {**_SCRIPT_TEXTS, **prepare_calibration_step.SCRIPT_TEXTS}
     return shell_html(

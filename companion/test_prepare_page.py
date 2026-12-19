@@ -20,6 +20,7 @@ from companion.console import prepare_label
 from companion.i18n_fr import admin_prepare as french
 from companion.pages import prepare_page
 from companion_app_server import http_request
+from companion_markup import parse_html
 from server import fleet_db, fleet_ops, hardware
 
 LIVE = hardware.LEGACY_KEY
@@ -819,7 +820,7 @@ def test_label_and_status_prefixes_match_the_routes():
 # Words of a frame write that are spelled the same in French.
 _SAME_IN_FRENCH = frozenset({
     "admin_prepare.region_app", "admin_prepare.region_secret", "admin_prepare.step_check",
-    "admin_prepare.summary_type"})
+    "admin_prepare.summary_type", "admin_prepare.summary_type_profile"})
 
 
 def test_strings_every_string_of_the_page_has_a_french_value(rig):
@@ -940,3 +941,67 @@ def test_policy_pair_the_label_and_the_fleet_pages_keep_the_default(rig):
     for path in ("/fleet", prepare_label.LABEL_PREFIX + label_id, console_prepare.MANIFEST_PATH):
         _status, headers, _body = _page(server, cookie, path)
         assert headers["Permissions-Policy"] == page_policy.PERMISSIONS_POLICY, path
+
+
+# ---- the frame's profile -----------------------------------------------------
+
+_PROFILE_TEXTS = {
+    "en": ("Profile", "Choose…", ["Photo", "Plane", "Both – early testers only"],
+           ["Photo", "Plane", "Both"],
+           "Choose the hardware type, the release to write and the frame's profile."),
+    "fr": ("Profil", "Choisir…", ["Photo", "Avion", "Les deux – premiers testeurs uniquement"],
+           ["Photo", "Avion", "Les deux"],
+           "Choisissez le type de matériel, la version à écrire et le profil du cadre."),
+}
+
+
+def _type_step(page):
+    return next(inner for name, _attrs, inner in _steps(page) if name == "type")
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
+def test_profile_step_one_asks_for_the_profile_with_no_choice_made(rig, lang):
+    server, cookie = rig
+    page = _page(server, cookie, lang=lang)[2]
+    label, placeholder, options, shorts, help_text = _PROFILE_TEXTS[lang]
+    assert page.count('id="prepare-profile"') == 1
+    step = parse_html(_type_step(page))
+    select = step.select_one("select#prepare-profile")
+    assert select.attrs["name"] == "profile"
+    assert "required" in select.attrs and "disabled" not in select.attrs
+    assert step.select_one('label[for="prepare-profile"]').text() == label
+    found = select.select("option")
+    assert [o.attrs["value"] for o in found] == ["", "photo", "plane", "both"]
+    assert [o.text() for o in found] == [placeholder] + options
+    assert [o.attrs.get("data-short") for o in found[1:]] == shorts
+    assert "selected" in found[0].attrs and "disabled" in found[0].attrs
+    assert not any("selected" in o.attrs for o in found[1:])
+    assert step.select("p.text-label")[0].text() == help_text
+    # Hardware type, then release, then profile, then Continue.
+    markup = _type_step(page)
+    positions = [markup.index('id="%s"' % name) for name in (
+        "prepare-type", "prepare-release", "prepare-profile", "prepare-continue")]
+    assert positions == sorted(positions)
+    noscript = parse_html(page[page.index("<noscript>"):]).select("ol.prepare-noscript-steps li")
+    assert help_text in noscript[0].text()
+
+
+def test_profile_the_choice_is_off_with_the_pickers_when_the_address_is_missing(
+        rig, monkeypatch):
+    server, cookie = rig
+    monkeypatch.delenv(console_prepare.DEVICE_BASE_URL_ENV)
+    step = parse_html(_type_step(_page(server, cookie)[2]))
+    assert "disabled" in step.select_one("#prepare-type").attrs
+    assert "disabled" in step.select_one("#prepare-profile").attrs
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
+def test_profile_the_script_has_the_profile_line_and_refusal_wording(rig, lang):
+    server, cookie = rig
+    page = _page(server, cookie, lang=lang)[2]
+    config = json.loads(html.unescape(re.search(r'data-prepare="([^"]*)"', page).group(1)))
+    expected = {
+        "en": ("%s, %s, version %s", "Choose the frame's profile, then try again."),
+        "fr": ("%s, %s, version %s", "Choisissez le profil du cadre, puis réessayez."),
+    }[lang]
+    assert (config["texts"]["summary_type_profile"], config["texts"]["profile_refused"]) == expected

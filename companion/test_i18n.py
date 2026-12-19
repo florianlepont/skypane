@@ -202,6 +202,7 @@ _UNCHANGED_IN_FRENCH = frozenset({
     "update.col_version", "update.col_action", "update.notes_n",
     # "Installation" and "%s, version %s" are spelled identically in French.
     "admin_prepare.step_check", "admin_prepare.summary_type",
+    "admin_prepare.summary_type_profile",
     # "Rare" is spelled identically in French.
     "airlines.collection_rarity_rare",
     # "Suggestion" is spelled identically in French.

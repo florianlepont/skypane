@@ -16,7 +16,7 @@ import skypane_frame_set as built
 from companion import prefs
 from companion.console import prepare as console_prepare
 from companion_app_server import DEFAULT_PUBLIC_URL, http_request, with_csrf
-from server import fleet_db, fleet_ops, hardware
+from server import fleet_db, fleet_ops, frame_profile, hardware
 
 LIVE = hardware.LEGACY_KEY
 TAG = "fw-v1.2.2"
@@ -57,7 +57,8 @@ def _check(server, cookie, **fields):
 
 
 def _commit(server, cookie, **fields):
-    form = {"mac": MAC, "hardware_type": LIVE, "release": TAG, "secret_sha256": SECRET_HASH}
+    form = {"mac": MAC, "hardware_type": LIVE, "release": TAG, "secret_sha256": SECRET_HASH,
+            "profile": "plane"}
     form.update(fields)
     status, headers, body = fx.post(server, cookie, console_prepare.COMMIT_PATH, form)
     return status, headers, json.loads(body)
@@ -1086,3 +1087,49 @@ def test_selftest_the_operation_refuses_a_word_outside_the_set_for_every_field(r
     finally:
         conn.close()
     assert len(_selftest_rows(server)) == 1
+
+
+# ---- the frame's profile -----------------------------------------------------
+
+
+def _profile_of(state_dir, mac):
+    conn = fleet_db.connect_readonly(state_dir)
+    try:
+        return frame_profile.profile_of(conn, mac)
+    finally:
+        conn.close()
+
+
+def _profile_row(state_dir, mac):
+    conn = fleet_db.connect_readonly(state_dir)
+    try:
+        return fleet_db.meta_get(conn, frame_profile.PROFILE_META_PREFIX + mac)
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("profile", [None, "", "x", "Plane", "photo "])
+def test_profile_a_commit_without_a_known_profile_is_refused_and_writes_nothing(
+        rig, profile):
+    server, cookie, _files = rig
+    before = _logical(server.state_dir)
+    form = {"mac": MAC, "hardware_type": LIVE, "release": TAG, "secret_sha256": SECRET_HASH}
+    if profile is not None:
+        form["profile"] = profile
+    status, _headers, body = fx.post(server, cookie, console_prepare.COMMIT_PATH, form)
+    assert (status, json.loads(body)) == (400, {"error": "profile"})
+    after = [line for line in _logical(server.state_dir) if "audit_log" not in line]
+    assert after == [line for line in before if "audit_log" not in line]
+    assert _count(server.state_dir, "pending_devices", "mac = '%s'" % MAC) == 0
+    assert fx.audit_rows(server.state_dir, "frame.prepare") == []
+
+
+@pytest.mark.parametrize("profile", ["photo", "plane", "both"])
+def test_profile_a_commit_stores_the_chosen_profile_and_names_it_in_activity(rig, profile):
+    server, cookie, _files = rig
+    status, _headers, _answer = _commit(server, cookie, profile=profile)
+    assert status == 200
+    assert _profile_row(server.state_dir, MAC) == profile
+    assert _profile_of(server.state_dir, MAC) == profile
+    (row,) = fx.audit_rows(server.state_dir, "frame.prepare")
+    assert json.loads(row["detail"])["profile"] == profile

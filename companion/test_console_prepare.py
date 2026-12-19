@@ -60,7 +60,8 @@ def _check(server, cookie, **fields):
 
 
 def _commit(server, cookie, **fields):
-    form = {"mac": MAC, "hardware_type": LIVE, "release": TAG, "secret_sha256": SECRET_HASH}
+    form = {"mac": MAC, "hardware_type": LIVE, "release": TAG, "secret_sha256": SECRET_HASH,
+            "profile": "plane"}
     form.update(fields)
     return fx.post(server, cookie, console_prepare.COMMIT_PATH, form)
 
@@ -140,9 +141,9 @@ def test_the_page_and_every_script_text_are_served_in_french_on_request(rig):
     assert "%s" in texts["failed_verify"]
     english = _script_config(fx.get(server, cookie, console_prepare.PREPARE_PATH)[2])["texts"]
     assert set(texts) == set(english)
-    # Two region names, the type-and-version line and the Wi-Fi check name are the same
-    # word in both languages.
-    same = {"region_app", "region_secret", "summary_type", "check_network"}
+    # Two region names, the two type-and-version lines and the Wi-Fi check name are the
+    # same words in both languages.
+    same = {"region_app", "region_secret", "summary_type", "summary_type_profile", "check_network"}
     assert all(texts[key] != english[key] for key in texts if key not in same)
 
 
@@ -366,7 +367,7 @@ def test_a_release_that_cannot_be_flashed_is_a_404_not_a_malformed_request(rig, 
 def test_commit_without_a_hash_field_is_a_400(rig):
     server, cookie, _files = rig
     status, _headers, _body = fx.post(server, cookie, console_prepare.COMMIT_PATH, {
-        "mac": MAC, "hardware_type": LIVE, "release": TAG})
+        "mac": MAC, "hardware_type": LIVE, "release": TAG, "profile": "plane"})
     assert status == 400
     assert _pending_count(server.state_dir) == 0
 
@@ -401,7 +402,8 @@ def test_an_unreadable_fleet_database_makes_check_a_fixed_503(rig, monkeypatch):
 def test_a_post_without_the_anti_forgery_token_does_nothing(rig):
     server, cookie, _files = rig
     body = urllib.parse.urlencode({
-        "mac": MAC, "hardware_type": LIVE, "release": TAG, "secret_sha256": SECRET_HASH}).encode()
+        "mac": MAC, "hardware_type": LIVE, "release": TAG, "secret_sha256": SECRET_HASH,
+        "profile": "plane"}).encode()
     status, _headers, _page = http_request(
         server.url(console_prepare.COMMIT_PATH), "POST", data=body, cookie=cookie)
     assert status != 200

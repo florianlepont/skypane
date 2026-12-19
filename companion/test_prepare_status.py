@@ -53,7 +53,8 @@ def device_server(rig):
 
 def _commit(server, cookie, mac=MAC, secret_hash=SECRET_HASH):
     status, _headers, body = fx.post(server, cookie, console_prepare.COMMIT_PATH, {
-        "mac": mac, "hardware_type": LIVE, "release": TAG, "secret_sha256": secret_hash})
+        "mac": mac, "hardware_type": LIVE, "release": TAG, "secret_sha256": secret_hash,
+        "profile": "plane"})
     assert status == 200
     return json.loads(body)["label_id"]
 

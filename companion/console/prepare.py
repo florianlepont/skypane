@@ -40,7 +40,7 @@ from companion import audit, device_scope, page_policy, route_types, throttle
 from companion.console import pairing
 from companion.pages import prepare_page, reset_page
 from companion.ui import base as ui_base
-from server import companion_origin, device_dirs, fleet_db, fleet_ops, hardware
+from server import companion_origin, device_dirs, fleet_db, fleet_ops, frame_profile, hardware
 from server.firmware import frame_set
 from server.firmware import registry as firmware_registry
 
@@ -70,6 +70,12 @@ COMMIT_REQUIRED = FRAME_FIELDS | {"secret_sha256"}
 # earlier release can still commit (that frame then has no claim token).
 CLAIM_FIELD = "claim_sha256"
 COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD, CLAIM_FIELD}
+# What the frame shows (photo, plane or both): required by a preparation, with
+# no default, and never read by a reset (its lists above stay without it).
+PROFILE_FIELD = "profile"
+PREPARE_COMMIT_REQUIRED = COMMIT_REQUIRED | {PROFILE_FIELD}
+PREPARE_COMMIT_FIELDS = COMMIT_FIELDS | {PROFILE_FIELD}
+PROFILE_REFUSED = {"error": "profile"}
 _HASH_RE = re.compile(r"[0-9a-f]{64}")
 HASH_RE = _HASH_RE
 # The self-test line: the label of the frame just registered and one word per
@@ -378,9 +384,16 @@ def commit_hashes(form):
 
 
 def _commit_answer(h):
-    parsed = parse_request(h, COMMIT_REQUIRED, COMMIT_FIELDS)
+    # The profile is allowed by the names check and then required on its own,
+    # so a missing or unknown one gets its own answer the page can name.
+    parsed = parse_request(h, COMMIT_REQUIRED, PREPARE_COMMIT_FIELDS)
     if isinstance(parsed, Answer):
         return parsed
+    if not PREPARE_COMMIT_REQUIRED <= set(parsed.form):
+        return Answer(400, PROFILE_REFUSED, True)
+    profile = parsed.form[PROFILE_FIELD]
+    if profile not in frame_profile.PROFILES:
+        return Answer(400, PROFILE_REFUSED, True)
     hashes = commit_hashes(parsed.form)
     if hashes is None:
         return Answer(400, _INVALID, True)
@@ -390,7 +403,7 @@ def _commit_answer(h):
     def commit(conn):
         done = fleet_ops.prepare_commit(
             conn, h.args.state_dir, parsed.mac, parsed.hardware_type, parsed.release,
-            secret, actor, claim_sha256=claim)
+            secret, actor, claim_sha256=claim, profile=profile)
         return done, fleet_ops.prepared_record(conn, done.label_id), frame_id_for(conn, parsed.mac)
 
     done, record, frame_id = in_fleet(h, commit)
