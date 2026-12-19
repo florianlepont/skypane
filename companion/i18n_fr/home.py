@@ -60,6 +60,7 @@ MESSAGES = {
     "home.use_quiet_hours": "Utiliser les heures calmes",
     "home.save_quiet_hours": "Enregistrer les heures calmes",
     "home.quiet_hours_zone_sentence": "Fuseau\u00a0: {zone}. Changer dans {card}.",
+    "home.quiet_hours_zone_sentence_photo": "Fuseau\u00a0: {zone}.",
     "home.quiet_intro": "Quand l’écran doit-il se reposer\u00a0?",
     "home.quiet_presets_label": "Préréglages des heures calmes",
     "home.quiet_or_choose": "Ou choisir ses heures",
@@ -159,4 +160,9 @@ MESSAGES = {
     "home.notice_mail_body":
         "Bonjour,\n\nMon cadre %s affiche l’état %s dans SkyPane.\n%s\nPouvez-vous "
         "regarder ?\n",
+
+    "home.photo_empty_text": "Ce cadre affichera vos photos",
+    "home.photo_empty_label": "Aucune photo pour l’instant",
+    "home.photo_pill": "Photos",
+    "home.photo_coming_soon": "L’envoi de photos arrive bientôt.",
 }
