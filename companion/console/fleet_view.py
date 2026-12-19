@@ -213,17 +213,25 @@ def _wifi_row_html(ctx, device, view, contacted=True):
 
 def _settings_block(ctx, device, view, settings_html, contacted):
     """The Settings section: the Profile row first (its own form), the settings form, then
-    the Change Wi-Fi row; the Profile row's confirmation dialogs follow the section."""
+    the Change Wi-Fi row. The Profile row's dialogs come from `_profile_dialogs`."""
     from companion.pages import frame_profile_row
     from companion.ui import components as ui_components
     row = next((r for r in view.rows if r.frame_id == device.id), None)
-    csrf = ui_components.csrf_field()
-    profile_html = frame_profile_row.row_html(row, csrf) if row else ""
+    profile_html = frame_profile_row.row_html(row, ui_components.csrf_field()) if row else ""
     return _tiles_block(
         _SETTINGS_HEADING,
         profile_html + settings_html + _wifi_row_html(ctx, device, view, contacted),
-        " fleet-block--settings", SECTION_SETTINGS
-    ) + (frame_profile_row.dialogs_html(row, csrf) if row else "")
+        " fleet-block--settings", SECTION_SETTINGS)
+
+
+def _profile_dialogs(device, view):
+    """The Profile row's confirmation dialogs. They close the list of sections: the page's
+    entrance staggers the first six children of that list (`:nth-child`), so a dialog between
+    two sections would push a later section out of the entrance."""
+    from companion.pages import frame_profile_row
+    from companion.ui import components as ui_components
+    row = next((r for r in view.rows if r.frame_id == device.id), None)
+    return frame_profile_row.dialogs_html(row, ui_components.csrf_field()) if row else ""
 
 
 def _options_block(ctx, device, view, contacted=True):
@@ -316,7 +324,8 @@ def frame_html(ctx, device, view, header_html="", focus="", period=None):
             + _access_block(device, view.access, view)
             + _options_block(ctx, device, view, contacted)
             + _ids_block(device, view)
-            + _diag_block(ctx, device, frame_health.parse_period(period)))
+            + _diag_block(ctx, device, frame_health.parse_period(period))
+            + _profile_dialogs(device, view))
     return (
         '<div class="fleet-frame">' + header_html
         + '<div class="fleet-blocks"%s>%s</div></div>' % (
