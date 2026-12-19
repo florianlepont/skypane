@@ -3,7 +3,10 @@
 
 `python3 -m server.photo.trial chart --profile <key> --out <dir>` writes the
 six-ink chart a frame shows; `measure` turns the owner's photos of that
-chart into a measured palette.
+chart into a measured palette; `sheet` renders one photo with up to four
+parameter sets side by side; `full` renders one photo over the whole
+frame; `bench` times the render on the machine it runs on and writes
+nothing.
 
 Outputs go only to a directory outside the repository: every command
 resolves `--out` (following symlinks) and refuses it when it is the
@@ -24,7 +27,7 @@ from typing import Any
 from PIL import Image
 
 from server import frame_window, hardware, panel_format
-from server.photo import ingest, palette, trial_chart, trial_measure
+from server.photo import ingest, palette, render, tone, trial_chart, trial_measure, trial_sheet
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 # Both real frame types, including the gated EE04.
@@ -163,6 +166,98 @@ def _run_measure(args: argparse.Namespace) -> int:
     return 0
 
 
+def _measured_palette(path: str | None) -> list[int] | None:
+    """The 18 values of a palette file written by `measure` (or a bare list)."""
+    if path is None:
+        return None
+    try:
+        data = json.loads(pathlib.Path(path).read_text())
+        values = data["rgb"] if isinstance(data, dict) else data
+        rgb = [int(v) for v in values]
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise UsageRefused(f"cannot read the palette from {path}: {exc}") from exc
+    if len(rgb) != 3 * trial_measure.INKS or any(not 0 <= v <= 255 for v in rgb):
+        raise UsageRefused(f"the palette in {path} is not 18 values in 0..255")
+    return rgb
+
+
+def _variants(path: str, palette_path: str | None) -> list[tone.RenderParams]:
+    measured = _measured_palette(palette_path)
+    try:
+        return trial_sheet.parse_variants(pathlib.Path(path).read_text(), measured)
+    except (OSError, ValueError) as exc:
+        raise UsageRefused(f"cannot use the parameters in {path}: {exc}") from exc
+
+
+def _write_render(out: pathlib.Path, name: str, canvas: Image.Image) -> None:
+    packed = panel_format.pack_panel(canvas)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{name}.bin").write_bytes(packed)
+    canvas.save(out / f"{name}.png", "PNG")
+    print(f"wrote {out / f'{name}.bin'} ({len(packed)} bytes) and its preview")
+
+
+def _run_sheet(args: argparse.Namespace) -> int:
+    profile = _profile(args.profile, args.margins)
+    out = checked_out_dir(args.out)
+    variants = _variants(args.variants, args.palette)
+    photo = _load_photo(args.photo)
+    try:
+        canvas = trial_sheet.contact_sheet(photo, profile, variants)
+    except ValueError as exc:
+        raise UsageRefused(str(exc)) from exc
+    _write_render(out, f"sheet-{pathlib.Path(args.photo).stem}-{args.profile}", canvas)
+    return 0
+
+
+def _run_full(args: argparse.Namespace) -> int:
+    profile = _profile(args.profile, args.margins)
+    out = checked_out_dir(args.out)
+    variants = _variants(args.params, args.palette)
+    if len(variants) != 1:
+        raise UsageRefused(f"full takes one parameter set, {args.params} has {len(variants)}")
+    photo = _load_photo(args.photo)
+    try:
+        canvas = render.render_canvas(photo, profile, args.orientation, variants[0])
+    except ValueError as exc:
+        raise UsageRefused(str(exc)) from exc
+    stem = pathlib.Path(args.photo).stem
+    _write_render(out, f"full-{stem}-{args.profile}-{args.orientation}", canvas)
+    return 0
+
+
+def _run_bench(args: argparse.Namespace) -> int:
+    profile = _profile(args.profile, args.margins)
+    if args.kernel not in palette.KERNELS:
+        raise UsageRefused(f"kernel must be one of {palette.KERNELS}: {args.kernel!r}")
+    print(f"bench {args.profile}, kernel {args.kernel}, on this machine "
+          f"(render: median of {trial_sheet.BENCH_REPEATS})")
+    for name, seconds in trial_sheet.bench(profile, args.kernel):
+        print(f"  {name:<24} {seconds:8.3f} s")
+    return 0
+
+
+def _add_photo_commands(commands: Any) -> None:
+    sheet = commands.add_parser("sheet", help="render one photo with up to four parameter sets")
+    full = commands.add_parser("full", help="render one photo over the whole frame")
+    for sub, params_flag in ((sheet, "--variants"), (full, "--params")):
+        sub.add_argument("--profile", required=True, help="hardware type key")
+        sub.add_argument("--margins", help="the frame's hidden margins as l,t,r,b")
+        sub.add_argument("--photo", required=True, help="the photo to render")
+        sub.add_argument(params_flag, required=True, help="JSON file of render parameters")
+        sub.add_argument("--palette", help="palette.json written by measure")
+        sub.add_argument("--out", required=True, help="output directory outside the repository")
+    sheet.set_defaults(run=_run_sheet)
+    full.add_argument("--orientation", type=int, default=0, help="clockwise degrees")
+    full.set_defaults(run=_run_full)
+    bench = commands.add_parser("bench", help="time ingest and render here; writes nothing")
+    bench.add_argument("--profile", required=True, help="hardware type key")
+    bench.add_argument("--margins", help="the frame's hidden margins as l,t,r,b")
+    bench.add_argument("--kernel", default=palette.KERNEL_FLOYD_STEINBERG,
+                       help=f"one of {', '.join(palette.KERNELS)}")
+    bench.set_defaults(run=_run_bench)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python3 -m server.photo.trial", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -177,6 +272,7 @@ def _parser() -> argparse.ArgumentParser:
     measure.add_argument("--boxes", required=True, help="JSON file of the patch boxes")
     measure.add_argument("--out", required=True, help="output directory outside the repository")
     measure.set_defaults(run=_run_measure)
+    _add_photo_commands(commands)
     return parser
 
 
