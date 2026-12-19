@@ -831,8 +831,14 @@ def test_an_identical_retry_with_its_profile_writes_nothing_more(conn, root):
     assert _stored_profile(conn) == "both"
 
 
-def test_a_preparation_without_a_profile_stores_none_and_names_none(conn, root):
-    _commit(conn, root, profile=None)
+def test_a_preparation_without_profile_is_refused_before_any_write(conn, root):
+    before = fleet_db.dump_logical(conn)
+    with pytest.raises(ValueError):
+        _commit(conn, root, profile=None)
+    with pytest.raises(ValueError):
+        fleet_ops.prepare_commit(conn, root, MAC, HW, RELEASE, HASH, ACTOR, now=1700000000)
+    assert fleet_db.dump_logical(conn) == before
+    assert fleet_db.get_pending_by_mac(conn, MAC) is None
+    assert fleet_db.meta_get(conn, "frame_prep:" + MAC) is None
     assert _stored_profile(conn) is None
-    [row] = _audit(conn)
-    assert "profile" not in json.loads(row["detail"])
+    assert _audit(conn) == []

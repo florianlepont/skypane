@@ -1335,10 +1335,11 @@ def prepare_commit(
     token and is stored on the pending row written here (the token itself
     never reaches the server).
 
-    `profile`, when given, is what the frame shows (one of
-    frame_profile.PROFILES); it is stored with the preparation in the same
-    transaction and named in its audit row. A Reset never sets one
-    (ValueError) and keeps whatever profile is stored."""
+    `profile` is what the frame shows (one of frame_profile.PROFILES). A
+    preparation must carry one (ValueError otherwise, before any write): it is
+    stored with the preparation in the same transaction and named in its audit
+    row. A Reset never sets one (ValueError) and keeps whatever profile is
+    stored."""
     mac = _prepare_mac(mac)
     # fullmatch: `$` would let a trailing newline through.
     if not _SHA256_RE.fullmatch(secret_sha256):
@@ -1347,7 +1348,8 @@ def prepare_commit(
         raise ValueError("claim_sha256 must be 64 lowercase hex characters")
     if not _RELEASE_RE.fullmatch(release):
         raise ValueError("invalid release name")
-    if profile is not None and profile not in frame_profile.PROFILES:
+    # A preparation always carries a known profile; a Reset carries none.
+    if (profile is not None or not replace) and profile not in frame_profile.PROFILES:
         raise ValueError("profile must be one of photo, plane, both")
     if replace and profile is not None:
         raise ValueError("a Reset keeps the stored profile and takes none")
