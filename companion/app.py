@@ -33,7 +33,7 @@ _REPO_ROOT = os.path.dirname(_HERE)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from companion import access, audit, auth, credits_page, detection_actions, device_dispatch, device_scope, export_api, flash, fleet_moves, freshness, i18n, layout, legacy_pages, login_page, next_route as next_route_check, page_context, page_policy, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, response_helpers, routes, server_error, sign_in, sign_in_config, static_files, static_serving, theme_preview, user_view, welcome  # noqa: E402
+from companion import access, audit, auth, credits_page, detection_actions, device_dispatch, device_scope, export_api, flash, fleet_moves, freshness, i18n, layout, legacy_pages, login_page, next_route as next_route_check, page_context, page_policy, photo_gate, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, response_helpers, routes, server_error, sign_in, sign_in_config, static_files, static_serving, theme_preview, user_view, welcome  # noqa: E402
 from companion.console import fleet_view, flash as console_flash, retours as console_retours, routes as console_routes  # noqa: E402
 # Defined beside the code that reads them; kept importable from this module
 # for the tests and callers that name them here.
@@ -943,6 +943,12 @@ class Handler(
         principal = self._safe_principal()
         form = user_view.sanitise_settings_form(
             self.read_form(), None if principal is None else principal.role)
+        # A frame that shows photos keeps only the device settings the
+        # Console saves (wake interval, image refresh, LED); a display or
+        # whole-page save would change its plane settings.
+        if (device_scope.photo_mode(device)
+                and config_page.submitted_scope(form) != config_page.SCOPE_DEVICE):
+            return self.redirect(photo_gate.home_of(device))
         ctx = self.page_context(device)
         errors: dict[str, str] = {}
         flash_key = config_page.handle_post(form, ctx, errors=errors)

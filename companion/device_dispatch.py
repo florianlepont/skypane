@@ -11,7 +11,7 @@ are provided by `Handler`.
 import sqlite3
 from urllib.parse import urlsplit
 
-from companion import access, device_scope, fast_arming, layout, routes
+from companion import access, device_scope, fast_arming, layout, photo_gate, routes
 from companion.sign_in import ACCOUNT_ROUTE
 from server import fast_checkins, fleet_db, history_db
 
@@ -79,6 +79,11 @@ class DeviceDispatchMixin:
                 return self.send_html(404, self._not_found_page())
             if location is not None:
                 return self.redirect(location)
+        # A frame that shows photos: its plane-only pages and writes are
+        # closed for every principal, before the handler reads anything.
+        refused = photo_gate.refusal(self, route, device)
+        if refused is not None:
+            return refused
         state_dir = root if device is None else device.state_dir
         if device is not None and fast_arming.arms(route, self.headers):
             try:
