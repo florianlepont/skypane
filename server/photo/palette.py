@@ -107,7 +107,8 @@ def _nearest(r: float, g: float, b: float, inks: list[tuple[int, int, int]]) -> 
 def _atkinson(source: Image.Image, rgb: Sequence[int]) -> Image.Image:
     """Atkinson diffusion in pure Python, left to right on every row.
 
-    About 20 s for a 1200x1600 frame, so it is a trial candidate only: a
+    About 7 s for a 1200x1600 frame on a 4-core build host, likely twice
+    that on the VPS, so it is a trial candidate only: a
     live render with it would have to be cached, not done in the poll.
     """
     values = _checked(rgb)
