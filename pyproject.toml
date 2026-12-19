@@ -111,6 +111,7 @@ omit = [
     "*/server/firmware/test_*.py",
     "*/server/polling/test_*.py",
     "*/server/pairing/test_*.py",
+    "*/server/photo/test_*.py",
     "*/stub-server/test_*.py",
     "*/companion/test_*.py",
     "*/companion/browser/test_*.py",
@@ -479,6 +480,12 @@ files = [
     "server/frame_options.py",
     "server/net/__init__.py",
     "server/pairing/__init__.py",
+    "server/photo/__init__.py",
+    "server/photo/ingest.py",
+    "server/photo/geometry.py",
+    "server/photo/palette.py",
+    "server/photo/tone.py",
+    "server/photo/render.py",
     "server/plane/__init__.py",
     "server/plane/airline_prefixes.py",
     "server/plane/calendar_rules/__init__.py",
@@ -592,6 +599,11 @@ module = [
     "server.poll_cycle",
     "server.polling.cycle_history",
     "server.polling.fleet_cycle",
+    "server.photo.ingest",
+    "server.photo.geometry",
+    "server.photo.palette",
+    "server.photo.tone",
+    "server.photo.render",
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
