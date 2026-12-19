@@ -4,16 +4,16 @@ milestone: v1.4
 milestone_name: Photo
 current_phase: 87
 current_phase_name: Photo Rendering Pipeline
-current_plan: 87-01
+current_plan: 87-07
 status: executing
-stopped_at: Phase 87 planned (10 plans, 7 waves)
+stopped_at: Plans 87-01..06 done; 87-07 waits for the owner's go-ahead (on-glass trial)
 last_updated: "2026-12-19T02:47:02.160Z"
 last_activity: 2026-12-19
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 10
-  completed_plans: 0
+  completed_plans: 6
   percent: 0
 ---
 
@@ -22,7 +22,7 @@ progress:
 ## Current Position
 
 Phase: 87 of 87–94 (Photo Rendering Pipeline) — planned
-Plan: 0 of 10
+Plan: 6 of 10
 Status: Ready to execute
 Last activity: 2026-12-19 -- Phase 87 planning complete
 
@@ -53,4 +53,4 @@ See: .planning/PROJECT.md ("Next Milestone: v1.4 Photo", updated 2026-12-18) and
 ## Session Continuity
 
 Last session: 2026-12-19T02:22:01.664Z
-Stopped at: Phase 87 planned (10 plans, 7 waves); next step `/gsd-execute-phase 87 --ws v1-4`.
+Stopped at: Plans 87-01..06 executed; 87-07 (on-glass trial step 1) waits for the owner's go-ahead.
