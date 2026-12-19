@@ -13,7 +13,7 @@ import dataclasses
 import pytest
 from PIL import Image, ImageStat
 
-from server import panel_format
+from server import hardware, panel_format
 from server.photo import palette, tone
 
 DARK_PALETTE = (
@@ -165,7 +165,8 @@ def test_render_params_are_frozen_and_hashable() -> None:
     record = params()
     assert hash(record) == hash(params())
     assert {f.name for f in dataclasses.fields(tone.RenderParams)} == {
-        "palette", "gamma", "s_curve", "saturation", "skin_saturation", "sharpen", "kernel"}
+        "palette", "gamma", "s_curve", "saturation", "skin_saturation", "sharpen", "kernel",
+        "dark_gamma", "dark_mean", "bright_mean"}
     with pytest.raises(dataclasses.FrozenInstanceError):
         record.gamma = 0.9  # type: ignore[misc]
 
@@ -240,3 +241,75 @@ def test_sharpen_changes_edges_only_when_asked() -> None:
     sharp = tone.apply(source, params(sharpen=True))
     assert plain.tobytes() != sharp.tobytes()
     assert tone.apply(source, params(sharpen=True)).tobytes() == sharp.tobytes()
+
+
+# --- the look approved on the glass (hardware/PHOTO-PALETTE.md) ----------
+
+PLANE_PALETTE_BEFORE_PHOTO = [
+    0, 0, 0, 255, 255, 255, 240, 224, 80, 160, 32, 32, 45, 95, 155, 50, 105, 65]
+
+
+def test_plane_palette_is_unchanged() -> None:
+    assert panel_format.PALETTE_RGB == PLANE_PALETTE_BEFORE_PHOTO
+    assert list(palette.NOMINAL_RGB) == PLANE_PALETTE_BEFORE_PHOTO
+
+
+@pytest.mark.parametrize("key", [hardware.LEGACY_KEY, hardware.EVALUATION_KEY])
+def test_photo_palettes_keep_white_and_length(key: str) -> None:
+    for table in (palette.MEASURED_RGB_BY_TYPE, palette.PHOTO_RGB_BY_TYPE):
+        rgb = table[key]
+        assert len(rgb) == 18
+        white = panel_format.IDX_WHITE * 3
+        assert rgb[white:white + 3] == (255, 255, 255)
+
+
+def test_large_frame_palette_is_half_way_to_the_small_frame_measurement() -> None:
+    measured = palette.MEASURED_RGB_BY_TYPE[hardware.EVALUATION_KEY]
+    assert palette.PHOTO_RGB_BY_TYPE[hardware.LEGACY_KEY] == palette.blend(
+        palette.NOMINAL_RGB, measured, 0.5)
+    assert palette.PHOTO_RGB_BY_TYPE[hardware.LEGACY_KEY] == (
+        31, 23, 26, 255, 255, 255, 248, 229, 70, 168, 40, 42, 55, 92, 148, 59, 106, 83)
+    assert palette.PHOTO_RGB_BY_TYPE[hardware.EVALUATION_KEY] == palette.NOMINAL_RGB
+
+
+def test_natural_params_are_the_approved_values() -> None:
+    large = tone.natural_params(hardware.LEGACY_KEY)
+    assert (large.gamma, large.dark_gamma, large.dark_mean, large.bright_mean) == (
+        1.0, 0.75, 60.0, 110.0)
+    assert (large.s_curve, large.saturation, large.skin_saturation) == (0.15, 0.80, 1.05)
+    assert large.sharpen is True
+    assert large.kernel == palette.KERNEL_FLOYD_STEINBERG
+    assert large.palette == palette.PHOTO_RGB_BY_TYPE[hardware.LEGACY_KEY]
+    small = tone.natural_params(hardware.EVALUATION_KEY)
+    assert small == params()
+
+
+@pytest.mark.parametrize("key", [hardware.SIM_CLONE_KEY, hardware.SIM_LANDSCAPE_KEY, "nope"])
+def test_natural_params_refuse_simulated_or_unknown_types(key: str) -> None:
+    with pytest.raises(KeyError):
+        tone.natural_params(key)
+
+
+@pytest.mark.parametrize(("level", "expected"), [
+    (20, 0.75), (60, 0.75), (85, 0.875), (110, 1.0), (200, 1.0)])
+def test_photo_gamma_follows_mean_luminance(level: int, expected: float) -> None:
+    adaptive = params(dark_gamma=0.75)
+    image = Image.new("RGB", (8, 8), (level, level, level))
+    assert tone.photo_gamma(image, adaptive) == pytest.approx(expected)
+    assert tone.photo_gamma(image, params()) == 1.0
+
+
+def test_adaptive_gamma_lifts_a_dark_photo_only() -> None:
+    adaptive = params(dark_gamma=0.75)
+    dark = Image.new("RGB", (8, 8), (40, 40, 40))
+    bright = Image.new("RGB", (8, 8), (180, 180, 180))
+    assert ImageStat.Stat(tone.apply(dark, adaptive)).mean[0] > ImageStat.Stat(
+        tone.apply(dark, params())).mean[0]
+    assert tone.apply(bright, adaptive).tobytes() == tone.apply(bright, params()).tobytes()
+
+
+@pytest.mark.parametrize("overrides", [
+    {"dark_gamma": 0.0}, {"dark_mean": 120.0}, {"bright_mean": 300.0}])
+def test_render_params_refuse_bad_adaptive_gamma(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        params(**overrides)

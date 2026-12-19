@@ -14,12 +14,43 @@ from collections.abc import Sequence
 
 from PIL import Image, ImageChops
 
-from server import panel_format
+from server import hardware, panel_format
 
 INKS = 6
 _PALETTE_LENGTH = INKS * 3
 
 NOMINAL_RGB: tuple[int, ...] = tuple(panel_format.PALETTE_RGB)
+
+# The six inks as measured on each real panel type (daylight photos of a
+# six-patch chart, white normalised to 255): see hardware/PHOTO-PALETTE.md.
+# A record, not a default: the 13.3-inch shot came out washed out, so its
+# own values are kept here but not used.
+MEASURED_RGB_BY_TYPE: dict[str, tuple[int, ...]] = {
+    hardware.LEGACY_KEY: (
+        121, 118, 125, 255, 255, 255, 255, 247, 146,
+        187, 116, 120, 129, 153, 205, 145, 160, 154),
+    hardware.EVALUATION_KEY: (
+        62, 46, 52, 255, 255, 255, 255, 234, 59,
+        177, 49, 51, 65, 88, 142, 68, 106, 101),
+}
+
+
+def blend(start: Sequence[int], end: Sequence[int], amount: float) -> tuple[int, ...]:
+    """Each value `amount` of the way from `start` to `end`, rounded."""
+    first, last = _checked(start), _checked(end)
+    return tuple(round(a + (b - a) * amount) for a, b in zip(first, last))
+
+
+# The palette a photo is dithered with, per real panel type, as the owner
+# chose it on the glass (hardware/PHOTO-PALETTE.md): the 7.3-inch keeps the
+# nominal inks; the 13.3-inch sits half way between the nominal inks and
+# the 7.3-inch measurement.
+PHOTO_RGB_BY_TYPE: dict[str, tuple[int, ...]] = {
+    hardware.LEGACY_KEY: (
+        31, 23, 26, 255, 255, 255, 248, 229, 70,
+        168, 40, 42, 55, 92, 148, 59, 106, 83),
+    hardware.EVALUATION_KEY: NOMINAL_RGB,
+}
 
 KERNEL_FLOYD_STEINBERG = "floyd-steinberg"
 KERNEL_ATKINSON = "atkinson"

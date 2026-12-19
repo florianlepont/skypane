@@ -18,7 +18,7 @@ def render_canvas(
     source: Image.Image,
     profile: hardware.HardwareProfile,
     orientation: int,
-    params: tone.RenderParams,
+    params: tone.RenderParams | None = None,
     centering: tuple[float, float] = (0.5, 0.5),
 ) -> Image.Image:
     """`source` as a "P" canvas of `profile`'s panel size, indices 0..5.
@@ -26,8 +26,12 @@ def render_canvas(
     The photo is cropped to fill the visible window (no band is left
     empty); `centering` gives the crop position as fractions of the spare
     width and height, (0.5, 0.5) keeping the middle. Raises ValueError for
-    an orientation outside geometry.ORIENTATIONS.
+    an orientation outside geometry.ORIENTATIONS. `params` None means
+    the approved look for the panel type, `tone.natural_params`, which
+    raises KeyError for a simulated type.
     """
+    if params is None:
+        params = tone.natural_params(profile.key)
     plan = geometry.layout(profile, orientation)
     fitted = ImageOps.fit(
         source.convert("RGB"), plan.target_size, Image.Resampling.LANCZOS, centering=centering)
@@ -41,7 +45,7 @@ def render_panel(
     source: Image.Image,
     profile: hardware.HardwareProfile,
     orientation: int,
-    params: tone.RenderParams,
+    params: tone.RenderParams | None = None,
     centering: tuple[float, float] = (0.5, 0.5),
 ) -> bytes:
     """`render_canvas` packed into the panel wire format."""
