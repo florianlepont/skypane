@@ -248,3 +248,177 @@ def test_out_dir_outside_the_repository_is_accepted(tmp_path: pathlib.Path) -> N
         trial.checked_out_dir(str(REPO))
     with pytest.raises(trial.OutDirRefused):
         trial.checked_out_dir(str(REPO / "deep" / "er"))
+
+
+# -- measure --------------------------------------------------------------
+
+# Patch truth in IDX order (sRGB), the white observed under the cast, and a
+# small synthetic "photo" with six 80x80 patches on a grey background.
+TRUTH = ((30, 28, 40), (255, 255, 255), (220, 200, 60),
+         (170, 40, 40), (50, 90, 160), (50, 110, 70))
+WHITE_SEEN = (200, 196, 186)
+PHOTO_SIZE = (420, 300)
+BOXES = tuple((20 + (i % 3) * 130, 20 + (i // 3) * 120,
+               100 + (i % 3) * 130, 100 + (i // 3) * 120) for i in range(6))
+CHECKER_BOX = (20, 250, 100, 290)
+
+
+def to_linear(v: float) -> float:
+    c = v / 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def to_srgb(lin: float) -> float:
+    lin = min(max(lin, 0.0), 1.0)
+    c = lin * 12.92 if lin <= 0.0031308 else 1.055 * lin ** (1 / 2.4) - 0.055
+    return c * 255
+
+
+def seen(colour: tuple[int, int, int]) -> tuple[float, float, float]:
+    """The colour the camera records under the grey cast."""
+    r, g, b = (to_srgb(to_linear(c) * to_linear(w)) for c, w in zip(colour, WHITE_SEEN))
+    return (r, g, b)
+
+
+def synthetic_photo(seed: int, colours: tuple[tuple[int, int, int], ...] = TRUTH,
+                    checker: float | None = None,
+                    glare: tuple[int, int, int, int] | None = None) -> Image.Image:
+    import random
+
+    rng = random.Random(seed)
+    fills: list[tuple[tuple[int, int, int, int], tuple[float, float, float]]] = [
+        (box, seen(c)) for box, c in zip(BOXES, colours)]
+    if checker is not None:
+        fills.append((CHECKER_BOX, (checker, checker, checker)))
+    if glare is not None:
+        fills.append((glare, (255.0, 255.0, 255.0)))
+    w, h = PHOTO_SIZE
+    raw = bytearray()
+    for y in range(h):
+        for x in range(w):
+            colour: tuple[float, ...] = (128.0, 128.0, 128.0)
+            for (x0, y0, x1, y1), fill in fills:
+                if x0 <= x < x1 and y0 <= y < y1:
+                    colour = fill
+            raw.extend(min(255, max(0, round(c + rng.uniform(-3, 3)))) for c in colour)
+    return Image.frombytes("RGB", PHOTO_SIZE, bytes(raw))
+
+
+def test_measure_white_is_exact_and_inks_recover_the_truth() -> None:
+    from server.photo import trial_measure
+
+    result = trial_measure.measure([synthetic_photo(1)], BOXES)
+    assert len(result.rgb) == 18
+    assert result.rgb[3:6] == (255, 255, 255)
+    for i, truth in enumerate(TRUTH):
+        got = result.rgb[3 * i:3 * i + 3]
+        assert all(abs(g - t) <= 4 for g, t in zip(got, truth)), (i, got, truth)
+    assert [s.index for s in result.box_stats] == list(range(6))
+    assert all(s.stddev < 8 for s in result.box_stats)
+    assert result.checker is None
+
+
+def test_measure_takes_the_per_channel_median_of_three_shots() -> None:
+    from server.photo import trial_measure
+
+    odd = list(TRUTH)
+    odd[3] = (240, 120, 120)
+    shots = [synthetic_photo(1), synthetic_photo(2), synthetic_photo(3, tuple(odd))]
+    result = trial_measure.measure(shots, BOXES)
+    assert all(abs(g - t) <= 4 for g, t in zip(result.rgb[9:12], TRUTH[3]))
+
+
+def test_measure_refuses_a_box_with_glare() -> None:
+    from server.photo import trial_measure
+
+    x0, y0, x1, y1 = BOXES[2]
+    stripe = (x0 + 30, y0, x0 + 38, y1)
+    with pytest.raises(trial_measure.GlareRejected) as caught:
+        trial_measure.measure([synthetic_photo(1, glare=stripe)], BOXES)
+    assert caught.value.rejected == (2,)
+    assert caught.value.box_stats[2].stddev > 8
+    assert "2" in str(caught.value)
+
+
+def test_measure_reports_the_checkerboard_linearity_check() -> None:
+    from server.photo import trial_measure
+
+    # A linear camera blurs the 1-px checkerboard to the linear-light mean.
+    black, white = seen(TRUTH[0]), seen(TRUTH[1])
+    lin_mean = sum((to_linear(b) + to_linear(w)) / 2 for b, w in zip(black, white)) / 3
+    linear = trial_measure.measure([synthetic_photo(1, checker=to_srgb(lin_mean))],
+                                   BOXES, CHECKER_BOX)
+    assert linear.checker is not None
+    measured, expected, difference = linear.checker
+    assert abs(difference) < 0.01
+    assert abs(measured - expected - difference) < 1e-9
+    assert 0.4 < expected < 0.6
+    # A camera that averaged in sRGB values instead shows a large gap.
+    srgb_mean = sum((b + w) / 2 for b, w in zip(black, white)) / 3
+    curved = trial_measure.measure([synthetic_photo(1, checker=srgb_mean)], BOXES, CHECKER_BOX)
+    assert curved.checker is not None
+    assert curved.checker[2] < -0.1
+
+
+@pytest.mark.parametrize("photos, boxes", [
+    (0, BOXES), (4, BOXES), (1, BOXES[:5]), (1, (*BOXES[:5], (400, 280, 500, 320))),
+    (1, (*BOXES[:5], (50, 50, 52, 52))),
+])
+def test_measure_refuses_bad_input(photos: int, boxes: tuple[tuple[int, ...], ...]) -> None:
+    from server.photo import trial_measure
+
+    shot = synthetic_photo(1)
+    with pytest.raises(ValueError):
+        trial_measure.measure([shot] * photos, boxes)  # type: ignore[arg-type]
+
+
+def _write_inputs(tmp_path: pathlib.Path, glare: bool = False) -> list[str]:
+    import json
+
+    photo = tmp_path / "in" / "shot.png"
+    photo.parent.mkdir()
+    stripe = (BOXES[4][0] + 30, BOXES[4][1], BOXES[4][0] + 38, BOXES[4][3])
+    synthetic_photo(1, glare=stripe if glare else None).save(photo)
+    boxes = tmp_path / "in" / "boxes.json"
+    boxes.write_text(json.dumps({"patches": [list(b) for b in BOXES],
+                                 "checker_bw": list(CHECKER_BOX)}))
+    return ["measure", "--photo", str(photo), "--photo", str(photo),
+            "--boxes", str(boxes)]
+
+
+def test_measure_command_prints_and_writes_the_palette(
+        tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import json
+
+    out = tmp_path / "out"
+    assert trial.main([*_write_inputs(tmp_path), "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    saved = json.loads((out / "palette.json").read_text())
+    assert len(saved["rgb"]) == 18
+    assert saved["rgb"][3:6] == [255, 255, 255]
+    assert ", ".join(str(v) for v in saved["rgb"]) in printed
+    assert "checker" in printed
+    with Image.open(out / "swatch.png") as swatch:
+        assert swatch.mode == "RGB"
+        assert swatch.getpixel((swatch.width // 12, 2)) == tuple(saved["rgb"][0:3])
+
+
+def test_measure_command_refuses_glare_and_writes_nothing(
+        tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "out"
+    assert trial.main([*_write_inputs(tmp_path, glare=True), "--out", str(out)]) == 1
+    assert "4" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_measure_command_refuses_an_in_repo_out_dir(tmp_path: pathlib.Path) -> None:
+    assert trial.main([*_write_inputs(tmp_path), "--out", str(REPO / "measured")]) == 2
+    assert not (REPO / "measured").exists()
+
+
+def test_measure_command_refuses_a_non_photo(tmp_path: pathlib.Path) -> None:
+    args = _write_inputs(tmp_path)
+    bad = tmp_path / "in" / "shot.png"
+    bad.write_bytes(b"not an image")
+    assert trial.main([*args, "--out", str(tmp_path / "out")]) == 2
+    assert not (tmp_path / "out").exists()
