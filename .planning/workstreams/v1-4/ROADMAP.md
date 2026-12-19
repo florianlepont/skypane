@@ -42,7 +42,7 @@ Every phase marked **UI hint: yes** (companion pages, Console, on-panel screens)
 - Integer phases are planned milestone work, continuing from v1.3 (last Phase 86).
 - Decimal phases are urgent insertions created only when needed.
 
-- [ ] **Phase 87: Photo Rendering Pipeline** - A photo becomes a clean, panel-sized, metadata-free image that fills the frame's visible window in six colours on both panel sizes, through a path separate from the plane render.
+- [x] **Phase 87: Photo Rendering Pipeline** - A photo becomes a clean, panel-sized, metadata-free image that fills the frame's visible window in six colours on both panel sizes, through a path separate from the plane render.
 - [ ] **Phase 88: Frame Profile and Mode** - An administrator gives each frame a profile (Photo, Plane or Both) in the Console, and every existing frame stays a Plane frame with nothing changed on the wall.
 - [ ] **Phase 89: Photo Storage, Upload Endpoint and Privacy** - Photos are stored per frame within a hardened 50-photo quota, seen only by the frame's owner and co-managers, truly removed on every deletion path, kept out of backups, and described in `/frame-data` and `COMPLIANCE.md`.
 - [ ] **Phase 90: Photo Cycle, Rotation and Sleep** - A photo frame shows its next photo at each rotation, sleeps until then, shows an invitation screen when it has no photo, and is never reported missing while it sleeps.
@@ -212,7 +212,7 @@ Phases 87 and 88 may start together. Phase 89 follows 87 and 88. Phase 90 follow
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 87. Photo Rendering Pipeline | v1.4 | 10/10 | Verifying | - |
+| 87. Photo Rendering Pipeline | v1.4 | 10/10 | Complete | 2026-12-19 |
 | 88. Frame Profile and Mode | v1.4 | 0/TBD | Not started | - |
 | 89. Photo Storage, Upload Endpoint and Privacy | v1.4 | 0/TBD | Not started | - |
 | 90. Photo Cycle, Rotation and Sleep | v1.4 | 0/TBD | Not started | - |

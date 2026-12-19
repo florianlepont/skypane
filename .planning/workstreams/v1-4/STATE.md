@@ -2,31 +2,31 @@
 gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: Photo
-current_phase: 87
-current_phase_name: Photo Rendering Pipeline
-current_plan: 87-10
-status: verifying
-stopped_at: "Plans 87-01..10 done (on-glass trial approved 2026-12-19, frames restored); next /gsd-verify-work 87"
-last_updated: "2026-12-19T12:40:00.000Z"
+current_phase: 88
+current_phase_name: Frame Profile and Mode
+current_plan: null
+status: ready
+stopped_at: "Phase 87 closed 2026-12-19 (87-VERIFICATION passed, UAT 6/6); phase 88 runs in its own thread"
+last_updated: "2026-12-19T13:30:00.000Z"
 last_activity: 2026-12-19
 progress:
   total_phases: 8
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 10
   completed_plans: 10
-  percent: 0
+  percent: 13
 ---
 
 # Project State
 
 ## Current Position
 
-Phase: 87 of 87–94 (Photo Rendering Pipeline) — planned
+Phase: 87 of 87–94 (Photo Rendering Pipeline) — complete; next 88 (Frame Profile and Mode)
 Plan: 10 of 10
-Status: Verifying
-Last activity: 2026-12-19 -- Phase 87 plans 07-10 done, trial approved, look frozen
+Status: Phase 87 complete
+Last activity: 2026-12-19 -- Phase 87 closed (verification passed, owner UAT 6/6)
 
-Progress: [░░░░░░░░░░] 0% (0/8 phases, 0 plans)
+Progress: [█░░░░░░░░░] 13% (1/8 phases)
 
 ## Project Reference
 

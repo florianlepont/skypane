@@ -1,19 +1,14 @@
 ---
-status: testing
+status: complete
 phase: 87-photo-rendering-pipeline
 source: [87-01-SUMMARY.md, 87-02-SUMMARY.md, 87-03-SUMMARY.md, 87-04-SUMMARY.md, 87-05-SUMMARY.md, 87-06-SUMMARY.md, 87-07-SUMMARY.md, 87-08-SUMMARY.md, 87-09-SUMMARY.md, 87-10-SUMMARY.md]
 started: 2026-12-19T12:45:00Z
-updated: 2026-12-19T12:45:00Z
+updated: 2026-12-19T13:30:00Z
 ---
 
 ## Current Test
 
-number: 6
-name: Both frames back on planes
-expected: |
-  The 13.3-inch wall frame and the 7.3-inch frame both show the plane screen again
-  (no photo, no "écran éteint" in the app).
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -47,14 +42,15 @@ reported: brightness sheet "La mieux est la D"; saturation sheet "B est le plus 
 
 ### 6. Both frames back on planes
 expected: The 13.3-inch wall frame and the 7.3-inch frame both show the plane screen again (no photo, no "écran éteint" in the app).
-result: [pending]
+result: pass
+reported: "oui"
 
 ## Summary
 
 total: 6
-passed: 5
+passed: 6
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 
 ## Gaps
