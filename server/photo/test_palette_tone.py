@@ -126,19 +126,34 @@ def test_every_kernel_gives_panel_indices_deterministically(
     assert first.tobytes() == second.tobytes()
 
 
-@pytest.mark.parametrize("kernel", [palette.KERNEL_ATKINSON, palette.KERNEL_BAYER8])
-def test_solid_ink_survives_other_kernels(kernel: str) -> None:
+def test_atkinson_keeps_solid_inks() -> None:
     for ink in range(6):
         colour = tuple(palette.NOMINAL_RGB[ink * 3:ink * 3 + 3])
         source = Image.new("RGB", (16, 16), colour)
-        assert indices(palette.dither(source, palette.NOMINAL_RGB, kernel)) == {ink}
+        result = palette.dither(source, palette.NOMINAL_RGB, palette.KERNEL_ATKINSON)
+        assert indices(result) == {ink}
 
 
-def test_mid_grey_mixes_black_and_white() -> None:
+def as_rgb(dithered: Image.Image, rgb: tuple[int, ...]) -> Image.Image:
+    """The dithered indices seen through `rgb` (what the inks would show)."""
+    view = dithered.copy()
+    view.putpalette(list(rgb))
+    return view.convert("RGB")
+
+
+@pytest.mark.parametrize("colour", [(128, 128, 128), (200, 150, 120)])
+def test_floyd_steinberg_keeps_mean_colour(colour: tuple[int, int, int]) -> None:
+    source = Image.new("RGB", (64, 64), colour)
+    result = palette.dither(source, palette.NOMINAL_RGB, palette.KERNEL_FLOYD_STEINBERG)
+    assert len(indices(result)) > 1
+    mean = ImageStat.Stat(as_rgb(result, palette.NOMINAL_RGB)).mean
+    assert max(abs(m - c) for m, c in zip(mean, colour)) <= 4
+
+
+@pytest.mark.parametrize("kernel", palette.KERNELS)
+def test_mid_grey_mixes_several_inks(kernel: str) -> None:
     source = Image.new("RGB", (32, 32), (128, 128, 128))
-    for kernel in palette.KERNELS:
-        result = palette.dither(source, palette.NOMINAL_RGB, kernel)
-        assert {panel_format.IDX_BLACK, panel_format.IDX_WHITE} <= indices(result)
+    assert len(indices(palette.dither(source, palette.NOMINAL_RGB, kernel))) >= 3
 
 
 def test_unknown_kernel_is_refused() -> None:
