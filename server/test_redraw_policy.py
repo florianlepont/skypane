@@ -2,6 +2,7 @@
 """The pure redraw-period rules: which saved values are valid, when a period
 is in force, what counts as a render input, and how a queued detection ages.
 """
+import json
 import os
 import sys
 
@@ -115,6 +116,7 @@ def test_a_render_input_changes_the_signature(changes):
     {"quiet_hours_enabled": True, "quiet_hours_start": "22:00"},
     {"display_enabled": False},
     {"redraw_interval_s": 7200},
+    {"display_mode": "photo"},
 ])
 def test_an_input_that_is_not_drawn_leaves_the_signature(changes):
     assert signature(**changes) == signature()
@@ -143,6 +145,43 @@ def test_the_signature_reads_only_the_render_keys_of_a_real_config(tmp_path):
     assert redraw_policy.settings_signature(device_config.load_device_config(state_dir)) == before
     device_config.save_device_config(state_dir, layout="c")
     assert redraw_policy.settings_signature(device_config.load_device_config(state_dir)) != before
+
+
+def test_the_display_mode_is_not_a_render_input():
+    """A deploy that teaches the loader the display mode must not release
+    every frame's redraw hold, so the key stays out of the render inputs."""
+    assert "display_mode" not in redraw_policy.RENDER_INPUT_KEYS
+
+
+@pytest.mark.parametrize("raw", [
+    BASE_CFG,
+    {},
+    {"theme": "black", "tracked_runway": "02-20", "layout": "c", "redraw_interval_s": 900},
+    dict(BASE_CFG, display_mode="photo"),
+])
+def test_loading_a_stored_config_keeps_its_signature(tmp_path, raw):
+    """The signature of a loaded config is the one it had before the loader
+    returned a display mode, and a stored "photo" changes nothing."""
+    state_dir = str(tmp_path)
+    with open(device_config.device_config_path(state_dir), "w") as handle:
+        json.dump(raw, handle)
+    loaded = device_config.load_device_config(state_dir)
+    without = {key: value for key, value in loaded.items() if key != "display_mode"}
+    assert redraw_policy.settings_signature(loaded) == redraw_policy.settings_signature(without)
+    assert redraw_policy.settings_signature(dict(loaded, display_mode="photo")) == (
+        redraw_policy.settings_signature(without))
+
+
+def test_a_saved_file_and_its_load_have_the_same_signature(tmp_path):
+    state_dir = str(tmp_path)
+    device_config.save_device_config(
+        state_dir, theme="black", tracked_runway="02-20", layout="c", redraw_interval_s=900,
+        timezone="Europe/Lisbon")
+    with open(device_config.device_config_path(state_dir)) as handle:
+        raw = json.load(handle)
+    assert "display_mode" not in raw
+    loaded = device_config.load_device_config(state_dir)
+    assert redraw_policy.settings_signature(loaded) == redraw_policy.settings_signature(raw)
 
 
 @pytest.mark.parametrize("stored,expected", [
