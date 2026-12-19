@@ -75,10 +75,10 @@ Every phase marked **UI hint: yes** (companion pages, Console, on-panel screens)
 - [x] 87-04-PLAN.md — Photo render filling the visible window; import isolation tests
 - [x] 87-05-PLAN.md — Trial tool part 1: six-ink chart and palette extraction
 - [x] 87-06-PLAN.md — Trial tool part 2: contact sheets and bench
-- [ ] 87-07-PLAN.md — On glass 1: inks shown on both frames, measured palette (owner)
-- [ ] 87-08-PLAN.md — On glass 2: palette approval, owner photos, round 1 palette x kernel (owner)
-- [ ] 87-09-PLAN.md — On glass 3: round 2 tone/saturation, full review, written approval (owner)
-- [ ] 87-10-PLAN.md — Restore frames, clean trial traces, freeze parameters, golden hashes
+- [x] 87-07-PLAN.md — On glass 1: inks shown on both frames, measured palette (owner)
+- [x] 87-08-PLAN.md — On glass 2: palette approval, owner photos, round 1 palette x kernel (owner)
+- [x] 87-09-PLAN.md — On glass 3: round 2 tone/saturation, full review, written approval (owner)
+- [x] 87-10-PLAN.md — Restore frames, clean trial traces, freeze parameters, golden hashes
 
 ### Phase 88: Frame Profile and Mode
 
@@ -212,7 +212,7 @@ Phases 87 and 88 may start together. Phase 89 follows 87 and 88. Phase 90 follow
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 87. Photo Rendering Pipeline | v1.4 | 6/10 | In Progress | - |
+| 87. Photo Rendering Pipeline | v1.4 | 10/10 | Verifying | - |
 | 88. Frame Profile and Mode | v1.4 | 0/TBD | Not started | - |
 | 89. Photo Storage, Upload Endpoint and Privacy | v1.4 | 0/TBD | Not started | - |
 | 90. Photo Cycle, Rotation and Sleep | v1.4 | 0/TBD | Not started | - |
