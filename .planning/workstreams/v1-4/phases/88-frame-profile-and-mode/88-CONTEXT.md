@@ -80,6 +80,16 @@ Requirements: PROF-01, PROF-02, PROF-04.
   calibration screen would stay on the panel or cap sleep at 60 s); a newly
   claimed Photo frame counts the wizard's place, style and colour steps as
   done (the real photo path of the wizard is Phase 93).
+- Decided during planning (orchestrator, plan check, 19 Dec):
+  a pending frame's profile is changeable too, from its Console page (PROF-01
+  says "change it later from the frame's Console page", and a pending frame has
+  a page): the pending page carries the same Profile tiles row and the route
+  accepts pending ids (`p_…`, status pending only; retired frames show no
+  profile). Switching a frame to a mode that shows photos is refused while its
+  calibration-screen record is active ("Finish the calibration screen first,
+  then change the profile." / « Terminez d’abord l’écran de calibrage, puis
+  changez de profil. »), so the calibration screen is never left on a Photo
+  frame's panel.
 
 ### Owner review of the mockups (19 Dec)
 - **D-10:** Console frame page Profile control = three icon tiles (Photo,

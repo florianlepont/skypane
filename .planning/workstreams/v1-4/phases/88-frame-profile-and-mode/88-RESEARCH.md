@@ -427,12 +427,16 @@ Note: a frame with no row that is "changed" to `plane` should be a no-op too (it
 | A2 | No busy guard is needed for a profile change (meta write only) | Pattern 6 | If the owner wants "Frame is busy" parity with lifecycle actions, add `busy_guard` (cheap) |
 | A3 | Refusing calibration on Photo frames until Phase 90 is acceptable | Pitfall 6 | Owner wanted to calibrate a Photo frame now; alternative is calibration-first with the screen staying until Phase 90 |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Wizard for a newly claimed Photo frame.** `companion/wizard/steps.py` has place, style and colour steps; `wizard_flow.unless_open` wraps Home. A Photo frame claimed in this phase would walk through plane steps (Pitfall 11: "A Photo-profile frame can still reach the place step"). Recommendation: treat place/style/colour as done for a frame whose effective mode is photo (State gains a `photo` flag) so the wizard goes name → frame name → ready; Phase 93 adds the photo path. Alternative: leave the wizard alone and rely on A1. Planner should pick one explicitly; the first is ~20 lines.
+   **RESOLVED:** the wizard counts the place, style and colour steps as done for a Photo frame (plan 06 Task 3): name → frame name → ready.
 2. **Order of the photo-keep branch vs calibration and holds.** Recommended: photo-keep before holds and calibration, plus refusing calibration start on Photo frames (Pitfall 6). Confirm with owner if calibrating a Photo frame now matters.
+   **RESOLVED:** photo-keep runs before holds and calibration; the calibration screen is refused for Photo frames until Phase 90 (plan 03 Task 2), and switching a frame to Photo is refused while a calibration record is active (plan 03 Task 1).
 3. **"Les deux" user choice.** The coordinator's thread shows the owner asking whether a Both user could choose ("je pensais qu'on s'était dit qu'un utilisateur « les deux » pouvait choisir"). In the locked decisions that switch is PROF-03, Phase 91 (D-08). Phase 88 should keep the model ready (`display_mode`, `may_choose_mode`) but ship no switch; the coordinator should confirm this with the owner before planning finalises.
+   **RESOLVED:** the Both user's switch is Phase 91 (PROF-03); the owner confirmed it (D-12). Phase 88 ships the model only, no switch.
 4. **Brand-new Photo frame panel.** `device_dirs.provision_device_dir` seeds a white `panel.bin`; with no poll render, a new Photo frame shows white (or the wizard's "continue on your phone" screen while the wizard is open) until Phase 90. Matches D-05's "no placeholder"; flagged so nobody is surprised.
+   **RESOLVED:** accepted per D-05: a new Photo frame shows a white panel until Phase 90.
 
 ## Environment Availability
 

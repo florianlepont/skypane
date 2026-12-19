@@ -262,8 +262,9 @@ colour), the wake interval row 2 (`--console-zebra`), and so on; the existing se
 Order of a live frame's page is unchanged: State, Settings (Profile, How often the frame connects, Image refresh,
 …, Change Wi-Fi), Access, Tools, Identity, Diagnostics.
 
-A **pending** frame's page (prepared, waiting to be paired) shows the profile as a read-only **State** row
-"Profile · Photo" (no control): it is changed once the frame is paired. A **retired** frame's page shows no profile.
+A **pending** frame's page (prepared, waiting to be paired) shows the same Profile tiles row (amendment A) in its own
+**Settings** section after State, with the same confirmations, so the profile can be changed before pairing (decided at
+plan check; supersedes the earlier read-only State row). A **retired** frame's page shows no profile.
 The Fleet list rows do not show the profile (no change to the list).
 
 ### Desktop 1440px (Console from 960px: one-line setting in three columns)
@@ -367,7 +368,7 @@ Buttons, right-aligned: **Cancel** / **Annuler** (secondary, existing `frame_opt
 | Row name | Profile | Profil |
 | Bubble / description column | What the frame shows | Ce que le cadre affiche |
 | No-script submit | Change | Modifier |
-| Pending frame State row | Profile | Profil |
+| Pending frame Settings section (same tiles row) | Settings · Profile | Réglages · Profil |
 
 ---
 
@@ -513,7 +514,9 @@ Behaviour over source (`companion/test_suite_guards.py`): tests assert served HT
 - The Factory reset page has no profile field; a reset keeps the stored profile.
 - The frame page's Profile row is the **first row of Settings**, its own form, with a **compact confirmation**
   (script) and a noscript direct post; the confirm is primary, never red.
-- A pending frame shows the profile read-only in State; retired frames and the Fleet list show none.
+- ~~A pending frame shows the profile read-only in State~~ (superseded at plan check, 19 Dec, see 88-CONTEXT.md): a
+  pending frame's page carries the same Profile tiles row and confirmations as a live frame, in its own Settings
+  section after State, so its profile can be changed before pairing; retired frames and the Fleet list show none.
 - Hidden companion pages redirect (303) to the frame's Home; the quiet-hours sentence drops its Location link for a
   Photo frame.
 - Home note: a glass card with an `icon-picture` badge and the compact empty state, in the flight card's place.
