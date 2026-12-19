@@ -21,7 +21,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from PIL import Image, ImageCms, ImageDraw, ImageFile
+from PIL import Image, ImageCms, ImageDraw, ImageFile, ImageStat
 from skypane_test_support import REPO_ROOT, child_env
 
 from server.photo import ingest
@@ -86,9 +86,7 @@ def stored(data: bytes) -> Image.Image:
 
 
 def mean_rgb(im: Image.Image, box: tuple[int, int, int, int]) -> tuple[float, ...]:
-    region = im.crop(box).convert("RGB")
-    pixels = list(region.getdata())
-    return tuple(sum(p[c] for p in pixels) / len(pixels) for c in range(3))
+    return tuple(ImageStat.Stat(im.crop(box).convert("RGB")).mean)
 
 
 def is_red(rgb: tuple[float, ...]) -> bool:
