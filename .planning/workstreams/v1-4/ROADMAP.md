@@ -68,7 +68,17 @@ Every phase marked **UI hint: yes** (companion pages, Console, on-panel screens)
 **Open decisions** (settled at discuss-phase): the stored master size (1600 px or about 2000 px long side); the dithering palette (the existing on-glass-adjusted palette or a measured one) and kernel, after the skin-tone trial; whether a render on VPS-1 is fast enough for the fleet deadline or needs pre-rendering.
 **Must not break**: plane golden fixtures, `stub-server/test_measured_fields_freeze.py`, the illustration upload path.
 **Research**: on-glass skin-tone trial needed.
-**Plans**: TBD
+**Plans**: 10 plans (7 waves)
+- [ ] 87-01-PLAN.md — Ingest: allow-list, pixel cap, upright, sRGB, 1600 px JPEG with no metadata
+- [ ] 87-02-PLAN.md — Geometry, photo-only palette and kernels, natural tone pre-processing
+- [ ] 87-03-PLAN.md — CI guard refusing image files outside a reviewed baseline
+- [ ] 87-04-PLAN.md — Photo render filling the visible window; import isolation tests
+- [ ] 87-05-PLAN.md — Trial tool part 1: six-ink chart and palette extraction
+- [ ] 87-06-PLAN.md — Trial tool part 2: contact sheets and bench
+- [ ] 87-07-PLAN.md — On glass 1: inks shown on both frames, measured palette (owner)
+- [ ] 87-08-PLAN.md — On glass 2: palette approval, owner photos, round 1 palette x kernel (owner)
+- [ ] 87-09-PLAN.md — On glass 3: round 2 tone/saturation, full review, written approval (owner)
+- [ ] 87-10-PLAN.md — Restore frames, clean trial traces, freeze parameters, golden hashes
 
 ### Phase 88: Frame Profile and Mode
 
@@ -202,7 +212,7 @@ Phases 87 and 88 may start together. Phase 89 follows 87 and 88. Phase 90 follow
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 87. Photo Rendering Pipeline | v1.4 | 0/TBD | Not started | - |
+| 87. Photo Rendering Pipeline | v1.4 | 0/10 | Planned | - |
 | 88. Frame Profile and Mode | v1.4 | 0/TBD | Not started | - |
 | 89. Photo Storage, Upload Endpoint and Privacy | v1.4 | 0/TBD | Not started | - |
 | 90. Photo Cycle, Rotation and Sleep | v1.4 | 0/TBD | Not started | - |
