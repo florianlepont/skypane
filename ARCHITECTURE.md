@@ -383,6 +383,17 @@ Detection and rendering:
   (`frame_state_dirs`); `fleet_default_types.py` and `fleet_set_defaults.py`
   are the two one-time default-type steps `server/fleet_migrate.py` runs at
   deploy time.
+- `server/photo/`: the photo render, not yet wired to any frame.
+  `ingest.py` turns an upload into a metadata-free JPEG at panel size
+  (format allow-list, pixel cap before decode, EXIF orientation, sRGB);
+  `render.py` fits, pre-processes (`tone.py`) and dithers (`palette.py`) a
+  photo for one panel type and orientation, with the look approved on the
+  glass per type (`tone.natural_params`, recorded in
+  `hardware/PHOTO-PALETTE.md`). It shares only `panel_format`, `hardware`
+  and `visible_window` with the plane path and never imports
+  `server/plane/`, which `server/photo/test_isolation.py` checks; the plane
+  palette is read, never changed. `trial*.py` are the owner-run tools of
+  the on-glass trial (charts, ink measurement, contact sheets).
 
 Fleet data:
 

@@ -19,16 +19,16 @@ Runs in a workstream (`v1-4`) beside the last phases of v1.3 (84, 85). Phase num
 
 - [ ] **PHOTO-01**: The owner or a co-manager uploads photos to a frame from the companion on a phone or a computer (JPEG, PNG, WebP; iPhone photos arrive as JPEG or are refused with a clear message in English and French).
 - [ ] **PHOTO-02**: A frame holds at most 50 photos; the 51st upload is refused with a clear message.
-- [ ] **PHOTO-03**: Each upload is oriented from its EXIF data, reduced to the panel's size and recompressed; the original file and every metadata field (GPS included) are never stored.
+- [x] **PHOTO-03**: Each upload is oriented from its EXIF data, reduced to the panel's size and recompressed; the original file and every metadata field (GPS included) are never stored.
 - [ ] **PHOTO-04**: The owner or a co-manager sees the frame's photos as a list and deletes any of them.
 - [ ] **PHOTO-05**: Uploads are hardened: size and pixel caps, strict image validation, no trusted file name, rate limit.
 
 ### Rendering and fit
 
-- [ ] **FIT-01**: A photo fills the frame's calibrated visible window by default, on both panel sizes.
+- [x] **FIT-01**: A photo fills the frame's calibrated visible window by default, on both panel sizes.
 - [ ] **FIT-02**: The owner or a co-manager moves and adjusts the crop of each photo, and sees a 6-colour preview made by the same render the frame receives before saving.
-- [ ] **FIT-03**: Photos get a pre-processing step (contrast and saturation) before 6-colour dithering, chosen after a trial that includes skin tones on a real panel.
-- [ ] **FIT-04**: Photo rendering is a separate path: plane rendering and its golden fixtures stay byte-identical.
+- [x] **FIT-03**: Photos get a pre-processing step (contrast and saturation) before 6-colour dithering, chosen after a trial that includes skin tones on a real panel.
+- [x] **FIT-04**: Photo rendering is a separate path: plane rendering and its golden fixtures stay byte-identical.
 
 ### Orientation
 
@@ -100,13 +100,13 @@ Runs in a workstream (`v1-4`) beside the last phases of v1.3 (84, 85). Phase num
 | PROF-04 | Phase 88 | Pending |
 | PHOTO-01 | Phase 91 | Pending |
 | PHOTO-02 | Phase 89 | Pending |
-| PHOTO-03 | Phase 87 | Pending |
+| PHOTO-03 | Phase 87 | Complete |
 | PHOTO-04 | Phase 91 | Pending |
 | PHOTO-05 | Phase 89 | Pending |
-| FIT-01 | Phase 87 | Pending |
+| FIT-01 | Phase 87 | Complete |
 | FIT-02 | Phase 91 | Pending |
-| FIT-03 | Phase 87 | Pending |
-| FIT-04 | Phase 87 | Pending |
+| FIT-03 | Phase 87 | Complete |
+| FIT-04 | Phase 87 | Complete |
 | ORI-01 | Phase 91 | Pending |
 | ORI-02 | Phase 90 | Pending |
 | ROT-01 | Phase 91 | Pending |
