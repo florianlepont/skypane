@@ -42,7 +42,7 @@ Every phase marked **UI hint: yes** (companion pages, Console, on-panel screens)
 - Integer phases are planned milestone work, continuing from v1.3 (last Phase 86).
 - Decimal phases are urgent insertions created only when needed.
 
-- [ ] **Phase 87: Photo Rendering Pipeline** - A photo becomes a clean, panel-sized, metadata-free image that fills the frame's visible window in six colours on both panel sizes, through a path separate from the plane render.
+- [x] **Phase 87: Photo Rendering Pipeline** - A photo becomes a clean, panel-sized, metadata-free image that fills the frame's visible window in six colours on both panel sizes, through a path separate from the plane render.
 - [ ] **Phase 88: Frame Profile and Mode** - An administrator gives each frame a profile (Photo, Plane or Both) in the Console, and every existing frame stays a Plane frame with nothing changed on the wall.
 - [ ] **Phase 89: Photo Storage, Upload Endpoint and Privacy** - Photos are stored per frame within a hardened 50-photo quota, seen only by the frame's owner and co-managers, truly removed on every deletion path, kept out of backups, and described in `/frame-data` and `COMPLIANCE.md`.
 - [ ] **Phase 90: Photo Cycle, Rotation and Sleep** - A photo frame shows its next photo at each rotation, sleeps until then, shows an invitation screen when it has no photo, and is never reported missing while it sleeps.
@@ -68,7 +68,17 @@ Every phase marked **UI hint: yes** (companion pages, Console, on-panel screens)
 **Open decisions** (settled at discuss-phase): the stored master size (1600 px or about 2000 px long side); the dithering palette (the existing on-glass-adjusted palette or a measured one) and kernel, after the skin-tone trial; whether a render on VPS-1 is fast enough for the fleet deadline or needs pre-rendering.
 **Must not break**: plane golden fixtures, `stub-server/test_measured_fields_freeze.py`, the illustration upload path.
 **Research**: on-glass skin-tone trial needed.
-**Plans**: TBD
+**Plans**: 10 plans (7 waves)
+- [x] 87-01-PLAN.md — Ingest: allow-list, pixel cap, upright, sRGB, 1600 px JPEG with no metadata
+- [x] 87-02-PLAN.md — Geometry, photo-only palette and kernels, natural tone pre-processing
+- [x] 87-03-PLAN.md — CI guard refusing image files outside a reviewed baseline
+- [x] 87-04-PLAN.md — Photo render filling the visible window; import isolation tests
+- [x] 87-05-PLAN.md — Trial tool part 1: six-ink chart and palette extraction
+- [x] 87-06-PLAN.md — Trial tool part 2: contact sheets and bench
+- [x] 87-07-PLAN.md — On glass 1: inks shown on both frames, measured palette (owner)
+- [x] 87-08-PLAN.md — On glass 2: palette approval, owner photos, round 1 palette x kernel (owner)
+- [x] 87-09-PLAN.md — On glass 3: round 2 tone/saturation, full review, written approval (owner)
+- [x] 87-10-PLAN.md — Restore frames, clean trial traces, freeze parameters, golden hashes
 
 ### Phase 88: Frame Profile and Mode
 
@@ -87,16 +97,16 @@ Every phase marked **UI hint: yes** (companion pages, Console, on-panel screens)
 **Research**: standard patterns (existing `meta` keys and the `device_config` normaliser).
 **Plans**: 10 plans (5 waves)
 
-- [ ] 88-01-PLAN.md — wave 1: Build the frame profile foundation every other plan of this phase reads: the stdlib-only server module
-- [ ] 88-02-PLAN.md — wave 2: The server half of choosing a profile at preparation (D-01, D-03) and its Activity wording: `prepare_commit` learns an
-- [ ] 88-03-PLAN.md — wave 2: The server side of changing a profile later from the Console (D-01, D-09): an admin-only, CSRF, audited POST route,
-- [ ] 88-04-PLAN.md — wave 4: Draw the profile on the Console frame page as the owner approved it (D-10, UI-SPEC "Owner review amendments" A, which
-- [ ] 88-05-PLAN.md — wave 2: Stop polling ADS-B for frames that show photos and keep their last panel image (D-05): the fleet loop holds photo
-- [ ] 88-06-PLAN.md — wave 2: Hide and close the plane-only parts of the companion for a frame that shows photos (D-06, D-08): one server-side gate
-- [ ] 88-07-PLAN.md — wave 3: Give the owner of a Photo frame a Home that looks like their usual Home with the flight card shown empty (D-07 as
-- [ ] 88-08-PLAN.md — wave 5: Record the new state and the new UI patterns where the project keeps them, and run the phase gate: the persistent-state
-- [ ] 88-09-PLAN.md — wave 3: Let an administrator choose the frame's profile when preparing it (D-01, D-02, D-03): a required native select in
-- [ ] 88-10-PLAN.md — wave 4: Close the last gap of D-02 at the server boundary: after plan 09 the Prepare route always sends a profile, so
+- [x] 88-01-PLAN.md — wave 1: Build the frame profile foundation every other plan of this phase reads: the stdlib-only server module
+- [x] 88-02-PLAN.md — wave 2: The server half of choosing a profile at preparation (D-01, D-03) and its Activity wording: `prepare_commit` learns an
+- [x] 88-03-PLAN.md — wave 2: The server side of changing a profile later from the Console (D-01, D-09): an admin-only, CSRF, audited POST route,
+- [x] 88-04-PLAN.md — wave 4: Draw the profile on the Console frame page as the owner approved it (D-10, UI-SPEC "Owner review amendments" A, which
+- [x] 88-05-PLAN.md — wave 2: Stop polling ADS-B for frames that show photos and keep their last panel image (D-05): the fleet loop holds photo
+- [x] 88-06-PLAN.md — wave 2: Hide and close the plane-only parts of the companion for a frame that shows photos (D-06, D-08): one server-side gate
+- [x] 88-07-PLAN.md — wave 3: Give the owner of a Photo frame a Home that looks like their usual Home with the flight card shown empty (D-07 as
+- [x] 88-08-PLAN.md — wave 5: Record the new state and the new UI patterns where the project keeps them, and run the phase gate: the persistent-state
+- [x] 88-09-PLAN.md — wave 3: Let an administrator choose the frame's profile when preparing it (D-01, D-02, D-03): a required native select in
+- [x] 88-10-PLAN.md — wave 4: Close the last gap of D-02 at the server boundary: after plan 09 the Prepare route always sends a profile, so
 **UI hint**: yes
 
 ### Phase 89: Photo Storage, Upload Endpoint and Privacy
@@ -213,8 +223,8 @@ Phases 87 and 88 may start together. Phase 89 follows 87 and 88. Phase 90 follow
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 87. Photo Rendering Pipeline | v1.4 | 0/TBD | Not started | - |
-| 88. Frame Profile and Mode | v1.4 | 0/TBD | Not started | - |
+| 87. Photo Rendering Pipeline | v1.4 | 10/10 | Complete | 2026-12-19 |
+| 88. Frame Profile and Mode | v1.4 | 10/10 | Executed, verifying | - |
 | 89. Photo Storage, Upload Endpoint and Privacy | v1.4 | 0/TBD | Not started | - |
 | 90. Photo Cycle, Rotation and Sleep | v1.4 | 0/TBD | Not started | - |
 | 91. Companion Photos Pages | v1.4 | 0/TBD | Not started | - |

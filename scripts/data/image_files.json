@@ -1,0 +1,953 @@
+{
+  "files": {
+    ".planning/notes/plane-screen-design-brief/bebas-vs-anton-1.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "d3a061058d5f8dff29aebc5253a32f01c151ec2032e36984f79b1f9dab86e1e0"
+    },
+    ".planning/notes/plane-screen-design-brief/bebas-vs-anton-2.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "4ad038184cda1d2250a2cce93e13a1d7c13efb268c4acc406d3694169f7e324f"
+    },
+    ".planning/notes/plane-screen-design-brief/cases-arriving-and-generic.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "4ee7c7da8b1fe82d4634388a1592ba0e7676d6b5c14e4e9fac18de3fae605b21"
+    },
+    ".planning/notes/plane-screen-design-brief/cities-hand-split.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "8684f17bda2ada0a162decf560023b8c267bcc7980da1989ae1b55af7cb4bf3c"
+    },
+    ".planning/notes/plane-screen-design-brief/colour-pairings.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "d5ebebcc28f5f4ca206f7ee2d233b008ded69c2149ebbc2e3f8cd36cd5fa5685"
+    },
+    ".planning/notes/plane-screen-design-brief/diagonal-band-colours-light-lettering.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "c59e6de710bb00f00559c0a464b9cae2bb396bacc135a10aa0b8e8d192ae27be"
+    },
+    ".planning/notes/plane-screen-design-brief/diagonal-band-colours.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "62a2a46983b69e6888c9db4ec2f85a82250196956ab6d4720ae5848bb16f04ac"
+    },
+    ".planning/notes/plane-screen-design-brief/diagonal-band-flight-right-nose-tail.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "38facd9d4df8ad566f60571b242d71565bcd995e44bbb890c78bd612c61b59a6"
+    },
+    ".planning/notes/plane-screen-design-brief/diagonal-band-flight-right-whole.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "0fb9fc24e32cff8d895fb32140ffe2c51c819e717faf6f5e6fc34017af2db06c"
+    },
+    ".planning/notes/plane-screen-design-brief/diagonal-band-whole-aircraft.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "92cf7252a519f10fe1fbfd306c6a74cc7d649a27127e638efa8f4f73f9012598"
+    },
+    ".planning/notes/plane-screen-design-brief/diagonal-band.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "639b796bdd4f1efcf9ffdd89af580a8c98e6e33a8bb9729e9b50447a30851032"
+    },
+    ".planning/notes/plane-screen-design-brief/fonts-six-marseille.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "33f9b29f04982db8808cacf9babb1ad32ed095944aea939839d5f6157ab94a92"
+    },
+    ".planning/notes/plane-screen-design-brief/fonts-six-newyork.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "adb37f4aaccd0f2b891a0eea84da8b561f79e0989460989ad442fb756f7ef77e"
+    },
+    ".planning/notes/plane-screen-design-brief/landscape-800x480.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "f242932194aafacca4350ac27632d5102e5a19679a2f78c855dbc4df47772636"
+    },
+    ".planning/notes/plane-screen-design-brief/landscape-diagonal-nose-tail.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "ebabe256b796bb8cbf3075264892762af5620304c5ae52c72fba35d12de17298"
+    },
+    ".planning/notes/plane-screen-design-brief/landscape-diagonal-whole.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "e19f9a80e3d4dcbbc281485df6e40484f23e7e8f67ce0185196d120847a46937"
+    },
+    ".planning/notes/plane-screen-design-brief/layouts-departing.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "a785161ab90f465d3927e5a16b15da256fe3b8492c0226a8f93976b2f37c4408"
+    },
+    ".planning/notes/plane-screen-design-brief/long-names-1.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "ff4c309ba604f3b03397362fceded60e8f3c88f1aa61365ff9885ac57d7eb663"
+    },
+    ".planning/notes/plane-screen-design-brief/long-names-2.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "8f4ed4d688fda5d489c5eb523fe29f93a2ebca7604eebdfde0ea6f72027e0782"
+    },
+    ".planning/notes/plane-screen-design-brief/primary-layout-1200x1600.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "ea4b0b06922bc507cf6d700be232c46f643847dd5998f56984af1ee845a9cb9d"
+    },
+    ".planning/notes/plane-screen-design-brief/short-names-two-vs-one-line.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "8200081b78d06e1b82e8a7cf7f5b58a5b5987cda379da6bc59409c9086ad8a2e"
+    },
+    ".planning/notes/plane-screen-design-brief/status-screens-calm.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "3541cb647afb7b8ef9c1993664787c7e92aedabcdbfabbe7de77c3b31c056c7b"
+    },
+    ".planning/notes/plane-screen-design-brief/status-screens-current.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "4cdcf7e8ae47f81f6fba2ac285a9b5f890d2fab0ec1eef3de00c6697a7dd50a1"
+    },
+    ".planning/notes/plane-screen-design-brief/status-screens-icon-end.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "bac38958be1a71babaddc58ac79a4e9764627439e05e372356e9d036f3f90fba"
+    },
+    ".planning/notes/plane-screen-design-brief/status-screens-icon-footer.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "5398da4030dbf2f82ef583fdedfd575546fab04d090c484cb8546d311bea6a52"
+    },
+    ".planning/notes/plane-screen-design-brief/status-screens-icon-label.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "b5e9bda7b28e2c0d5d3a8427009a9e4dea7f1518e7a30074cb81e7b4b1b2747f"
+    },
+    ".planning/notes/plane-screen-design-brief/status-screens-icon-start.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "8da9fc747adc619bd4bea69ad53424c80829683feeae7cc5b49f49728819d594"
+    },
+    ".planning/notes/plane-screen-design-brief/status-screens-new.png": {
+      "provenance": "planning design-brief render",
+      "sha256": "738c541844be150cdba50212e75c07c58f75d7565813ce1fb804e756f4f6dd47"
+    },
+    ".planning/quick/260902-l0b-redesign-the-companion-health-page-batte/evidence/health-1280-battery-card-light.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "978a64405a1dc41959c768c2fe2d77a8b083ac6a5900cb0fa8dbb17651a31da9"
+    },
+    ".planning/quick/260902-l0b-redesign-the-companion-health-page-batte/evidence/health-375-battery-38pt-just-under-threshold.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "568fce2518c783615a168c76ea91242790639a3f8b3ab1c0a1d5f14fb1ec5291"
+    },
+    ".planning/quick/260902-l0b-redesign-the-companion-health-page-batte/evidence/health-375-battery-card-centered.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "a2c6201521981057c6880ac15aa1a6239a77f2e1fd7b61b529a3c329adcf5233"
+    },
+    ".planning/quick/260902-l0b-redesign-the-companion-health-page-batte/evidence/health-375-battery-card-dark.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "91cd28a664fee03cdebd5be81863c0455ecf4646ff05469f3d25ccbbbc18d147"
+    },
+    ".planning/quick/260902-l0b-redesign-the-companion-health-page-batte/evidence/health-375-battery-empty-state.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "5bd37ad35fe148939270614be74c6ab99a0245bf68163d2292065b4c95c5387c"
+    },
+    ".planning/quick/260902-l0b-redesign-the-companion-health-page-batte/evidence/health-375-battery-sameday-fallback.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "6774c7de4cc904f1b25ace4e05192c70efd53a57d678cdc660b0e8f9d9f68a43"
+    },
+    ".planning/quick/260902-l0b-redesign-the-companion-health-page-batte/evidence/health-375-fullpage-multiday.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "3dd53c0d4d8d9373c3d66e6e480eece70a1c6079a63c2ec5b4748475001024de"
+    },
+    ".planning/quick/260902-l0b-redesign-the-companion-health-page-batte/evidence/health-375-viewport-top.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "134e0d03fcb48c6e3bd341fa7d11c673aa26f31198dbf9b2726a4c17142a0537"
+    },
+    ".planning/quick/260902-l9w-fix-the-runway-picker-s-hidden-native-ra/evidence/settings-1280px-postfix-runway-section.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "1d94f82e2c3ce0314932af32cd36a0cade3a0cda327be0242e3b34f4640774f9"
+    },
+    ".planning/quick/260902-l9w-fix-the-runway-picker-s-hidden-native-ra/evidence/settings-375px-postfix-after-click-piste4.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "3ea7f4da1f39abf96b77c9112356a81f44d811f7bd9cedcb8e8bfe6bfd2fbc8a"
+    },
+    ".planning/quick/260902-l9w-fix-the-runway-picker-s-hidden-native-ra/evidence/settings-375px-postfix-runway-section.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "18447bdfa8b016f75a520bcc7e62f9d3e22e47eba1e3e6f3bcd4c86a36a63255"
+    },
+    ".planning/quick/260902-qkm-restore-mobile-nav-link-s-touch-friendly/verification/1280px-sidebar.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "fef23ee6cfca57cf24e34903aea9574e0c6f83b1eed4d6c55b3988c0ef9feeef"
+    },
+    ".planning/quick/260902-qkm-restore-mobile-nav-link-s-touch-friendly/verification/375px-dropdown-open.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "f4c84ac091f244e3e56dca0fa8fc63693a36f933ad1a9f5533ebd49f6078594d"
+    },
+    ".planning/quick/260923-fr4-battery-empty-screen-before-the-pack-die/battery-empty-preview.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "f3a1cd738f0e4dec56d1afc40afa55495015d857ea3adf2712b398e371c2fd44"
+    },
+    ".planning/quick/260923-fr4-battery-empty-screen-before-the-pack-die/hold-screens-side-by-side.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "0e0dd0bbe2c52d43e62c9d9897608f0a869598d8ba89e9ddf206833217e4d45c"
+    },
+    ".planning/quick/260924-u7n-device-06-local-no-connection-fault-scre/no-connection-preview.png": {
+      "provenance": "quick-task verification screenshot or panel preview",
+      "sha256": "4479c1677193b6c07be7fe81350828863dba1ab597399c23309685bfad6b83f5"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/01-white-departing-plate.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "5e6a3260340130b7355a0854cf9c82b53f64dc6ee84c01def3d77036b54cf616"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/02-white-arriving-plate.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "d8b0d45116cb928344ad1992069606c18f8b4f5ce5b18e5decb8b04083ebc5eb"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/10-sky-departing-plate-BASELINE.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "7f5010195d0f80fa188915d7cd6d5e7ac38aec0eae01c4c84a4fc711b54912e1"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/11-sky-arriving-plate-BASELINE.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "c1a2174d961d545efdea235f64ae5658e187174b1ec12c05ca6c26429903d113"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/20-sky-departing-none.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "3adc72e56d2265ec6ec575437ee2782e7fa8d90bed4411bce97b132eb9d2c65c"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/21-sky-arriving-none.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "fbbe05256e3000b564506405164e66b600dd954ac7d5fa9a441ea107f77c759d"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/30-sky-departing-outline-w3.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "e9c06dffeebc271f2d64dbb7c437326dff3ec958b0c0e621b90d13d247dd75a0"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/31-sky-arriving-outline-w3.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "ab0d1f178d359ca373e38cec1818258de5c2d2c1382398183f2b694677480449"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/32-sky-departing-outline-w1.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "9dd2ff31fb945f8beeeda8c2495c4fa70c400a1d1820ccd43fe61204c70ffddb"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/33-sky-departing-outline-w2.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "795beb9b715cc850c989d9784c72f9a1f43326f7d4874c21924dd1403a5d9d50"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/34-sky-departing-outline-w2-FULL.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "795beb9b715cc850c989d9784c72f9a1f43326f7d4874c21924dd1403a5d9d50"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/35-sky-arriving-outline-w2-FULL.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "b4b49a8535a7eb9e114023c4d5fe5a44d26acc4475a65342ab9219ede026f71e"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/40-sky-departing-shadow.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "d82d53bd64b2c5805a62ca9a5093e12fd3d60aad999cae9804fd98411e1bc43e"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/41-sky-arriving-shadow.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "26ca2b6db90ea793306486cc3daeb2e3a7001d8fd0f6a94c2e1fae1039e79bc0"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/50-sky-departing-none-PTBOLD.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "5feb30ca6534e2bbb71a48e8f86da554d06be699986394c44ff0ac7d417c8d13"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/51-sky-arriving-none-PTBOLD.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "26c599161378a1261b6c2d2143ca20c5e186b3d1d4bfe63735eca50aa1808b6d"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/60-sky-departing-none-ZILLA-SEMIBOLD.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "1425dea9737b623c66de3068c4ec4b3fc2261078833a44be93d92bf3d5ad523a"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/61-sky-arriving-none-ZILLA-SEMIBOLD.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "4cb6727a1ccc505b804062151e324a1f5c951f08d12ee23fd53a178e74f2c9e0"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/62-sky-departing-none-ZILLA-BOLD.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "69150c412f47a9ae083196239b3fa4438d7398ccf1ec92010b4c236dc31a9a54"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/63-sky-arriving-none-ZILLA-BOLD.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "6a6dbfddee895c0f60ccf448a51d9719105f81a618ba55d4f7dc6d0e61a789e9"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/70-white-departing-BOLD-nofix-FINAL.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "ec2b290317abc73761c4c2226958e74e3c67751f4971d03f0b8c1adb1f2b900a"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/71-white-arriving-BOLD-nofix-FINAL.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "8394dbae5200f2964497d0504dcb5db257c8979de5518790b631c047f347ddd9"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/72-sky-arriving-BOLD-nofix-FINAL.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "26c599161378a1261b6c2d2143ca20c5e186b3d1d4bfe63735eca50aa1808b6d"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/80-white-departing-nocallsign.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "4674d54e98fc0e7ba3f5581cd164903ef8ea51cdb3389ea1d86903138129d802"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/81-sky-arriving-nocallsign.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "8c8e33cb3769e90767616040d8004e17815b48f9a5eb2d4cbd439e8648b46db2"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/90-white-departing-iata-flightnum.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "bb4cb2004f63e4f8bb39792c23fc1f0559ae8bbd3ee0fd4ef17453374a0090c2"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/91-final-withtype-and-airlineonly-fallback.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "7542ebbf61dde030946303b6940dcf399e72e6a876055f5b960c0f3fc2eddc03"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/92-final-full-miss-fallback.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "9a4f04713235a771048dfec481fa846817a987574d79f09148357f0307b459d1"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/93-airlineonly-noline1.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "eee6ac20f9ec741aae900df8247440109905517ff1f02a1029269a0f82c31790"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/94-airlineonly-noline1-mainslot.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "baef70e94006986de05988c10d025bd9a79f1c3e6ec4b70c649f7db3848e0233"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/95-alignment-guide-and-bigger-subline.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "5ae83ed2484d112e642f33c49c7d43726a2c237f62c24b04b4dbdb5897c24833"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/96-prev-text-nudged-left-15px.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "f1cfc3db4c994fac22228ff38dc8dd36fca2df22e8ecb18913edd22a6ce528a0"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/97-prev-text-nudged-left-20px.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "b879638215da0f8249cbc743a72dac5f75bb77fb81f9cda2dc1a8dc564fa8249"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/colours/contact_sheet.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "953f63d348a41840602a283bcd022f7617f3dcc12f39d3497d7bbda6ec8251a2"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/colours/sw-black-flat-BOLD-noplate.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "2106e202d70257c9c5bc33a4d01f6d641043d4906db361ba09985798a32567f9"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/colours/sw-blue-flat-BOLD-noplate.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "a4329657b5d6e51468e57cf18f6beac6ad668700388102334fdcd6e613e753dd"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/colours/sw-green-flat-BOLD-noplate.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "3f3e38114b6fe80fcdfe70307c912479c1e432689aa9c95043261e9e0fd1be85"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/colours/sw-red-flat-BOLD-noplate.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "bb2ce749e484c61a7d3eadf5b7afbb1c71970009ac82091d606cbc9c644c27f8"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/colours/sw-white-flat-BOLD-noplate.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "ec2b290317abc73761c4c2226958e74e3c67751f4971d03f0b8c1adb1f2b900a"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/colours/sw-yellow-flat-BOLD-noplate.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "dd4f312ba230183212a8525df51139dfecbf32d6dac777ae4f69a8a3e0e988a6"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/crops/compare2_prev_caption.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "305b87129873d19687b555c3c9fb0242c99de319de59502cad6e0578b4f3ddf4"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/crops/compare2_top_tag.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "8073fe96372140cb87135a7779fdbcf5a847b2d1a7f00da094167f4730fdcf55"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/crops/compare3_main_line.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "d0cf6f26864d797238b952f7c6de3054e4f74973bfbfc51a221d05e3a24b9a79"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/crops/compare3_prev_caption.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "9d4a99e617f551c5bd26431d6f41cbcc23110ce167b80e8590cad7299b168cc0"
+    },
+    ".planning/spikes/001-panel-theme-colours/renders/crops/compare3_top_tag.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "6c532ee5592eea9ca787cf21f55a2eb9c37b96e83bb20992406934068bc55b9f"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/baseline-0px-grey-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "e03ce4899c12c92c44d00de93e029aee6937daefe1279542e78c548a392f8ace"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/baseline-0px-grey-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "7690644ca4c11c42045fdfbc6d7df34871ea08a5232d92f8d741b363978a9026"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/baseline-0px-grey-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "d3700e03520bb7d98100e8c7adce247214481abd33ca1b8bd758b477dc7b9d87"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/baseline-0px-grey-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "03a7fa33e5c064c1651d1cd0d3cf07bd9246ba3e099587a0d6e2296970c80bb1"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/baseline-0px-white-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "f4eb95ac1510c9454e34329098fe2e76c31c5d2fdaf7e6b4c87581a00248c3ea"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/baseline-0px-white-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "77e4e93f5178922f67a5c5c41e5b1bc2ebd6bc03b5cb2e6da26137156eca9c19"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/baseline-0px-white-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "2e49b9ba47a60cf424c8f72144386a1dea0f46487e60b4e6f25c193f61e8ef48"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/baseline-0px-white-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "0e78eea6d5efdcaac53dff8e58ec1cb12257a85180fc8b27f4f280991c0d8a50"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/contact_sheet_white_departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "b07af00fb7716f1ec813f0ad85d48b73f6c0782a1fbd29965046dff91f24db4f"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/rhythm-grey-departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "fc78d66522c146a3d71eb1eb9d5111ea08729b8095aafc68e9349585065b8ce8"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/rhythm-white-arriving.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "5d0fbb1c21d393bb76949f27ec9bcc987a87d140829770e75cc2d67af8953194"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/rhythm-white-departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "34346e3688df1795605d5f003c4c7d902581cd1272f9e1b821bf204aab1b75d0"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/smaller-tracked-6px-grey-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "867ea27f56704438b9a183bd7e2150a5564b3c68ad9ac73a537c69a45590c4b4"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/smaller-tracked-6px-grey-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "5a9f433e12279e8a2865e8b61d79bb13352160ccecfd79950becc02d730e8543"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/smaller-tracked-6px-grey-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "c36019d39632e84ddb705a284f6cb7c02717ee16a25dce051a35bc15278c2cd4"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/smaller-tracked-6px-grey-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "663614500d397e8a201fcc766461fa8ec413de6ed93ee1a9e1f98e71f554d003"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/smaller-tracked-6px-white-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "aaa9e2475e5ba6e647bea730c8dfded0fc49ff737fc039ca8fc101c497e992ee"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/smaller-tracked-6px-white-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "8d57cdfd3fdbf5ce098ad62a6fcac900c5c93ee842ac7a6f559dffc896d08888"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/smaller-tracked-6px-white-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "10807b90caacb723d1838e90a01d42391c9d851818bc25c8ba07e0723e5b3ad8"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/smaller-tracked-6px-white-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "848a3f5d78daf841dd99b9a6d9c53cdadb94d529e9e27e879c6a06d6c80a1032"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-2px-grey-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "93e393e6554ffa2b1e1a2210e6db80789768e5b6917fbbca7cdfb59c9ab07cb9"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-2px-grey-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "11697f6de3b49e7a3175a3470c79d64b5e76236e97959ea0642a2f694816b6ed"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-2px-grey-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "4f59aea14554c8237c197a33ce5b67ffe1749075a506efcef43c2dff3c7112ee"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-2px-grey-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "462a93d6c372ec38abd85fd4d24dce49a6dd843b7993cf3cc734c5710fb1e5ed"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-2px-white-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "0bfa3cdb6d3b062237c3eedc102ecd6cd9c000d38a971331d4b6232a7ea24722"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-2px-white-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "cd1c9b6a535053ae512c08f82e57add014856f87fbfa6ed0acd0bf4133c8d343"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-2px-white-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "d38a4a9e541d4dee91f0f47a68877b862fcfaeb03b4ba2a4a080d8984821ae08"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-2px-white-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "8c9879c1a12cdafa3ecfd2f18d1a660d2d4eb2081405cf3743d80fbbed7ef63a"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-4px-grey-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "84460a55fc149fb7f70d08263bcce223362e1bc3de2db6a3e08e73d79d4e83de"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-4px-grey-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "8698d48ab607627ebab664312ec40e04a31a6eeb3d0c074163c3990ecb3d4fcc"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-4px-grey-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "71b5e9151d4e0c916c1a2228d255c7b66e403c1bdf7d30e25e7c1e6e9c7fd642"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-4px-grey-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "229148920ae76e221d1cf05739108338e009d0da9ebdd801415767756c6e4c7b"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-4px-white-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "82e65e37d10b7f470e94003d1b5c9f323e4ba41a6aa879c7759c59454501ee53"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-4px-white-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "60331bbff582feff478fc9ea6a309fc565a28eba6b3bb8deb4d88075cb949d24"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-4px-white-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "7a74d5a057ee2f2e2ea8d886cd95c67c2d9fa6b47297cef6b42a242ab1bdea98"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-4px-white-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "ca97d6aacaf691ae5b978f7e7460ef18ea68f48941e337a5ea588e355479ec9b"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-6px-grey-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "8aa192bf4fb1f7ee65b5a4ae8e4296c7475dec0568375d7706d92d0fa09e455f"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-6px-grey-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "e7e0334fe8bb1ecb77d4bed88cc14ac4f332ace5071cbf6a7f7ef95bf687094f"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-6px-grey-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "2e2819b0a69beb9cb3719eeabd7b643d3ddab2a863cb838a507ccfdfff46d315"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-6px-grey-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "b3f39ae6db9fed92ec2a63404452bbe23370bb6a07a10aa7e839787de8c4ce43"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-6px-white-arriving-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "979321b39c58290a117152b2d39dd9ffa471412960cb8d1ef0cf417a4988d99f"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-6px-white-arriving-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "f7f94889955e9e973089c6d8f0a9c1a151b1ec3f56a3e5130bead0a2bfcd7545"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-6px-white-departing-crop3x.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "5db121b6742bd675388d8151e703c3e1118eb39a438cf3457c23a571fba5a1a0"
+    },
+    ".planning/spikes/002-small-labels-and-white-rhythm/renders/tracked-6px-white-departing-full.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "6000df860918f51d1df760b3bb160976ae19957eb21d1ddaf387ffb1632c9232"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/black-flat-shallow-departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "a5c9d6f3edf3a9b8d4d7f13227f17d8e9d876a89ab0ca14c6b923bf816429d1a"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/blue-dithered-shallow-departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "7874fcd27fa0f70e1f5f0133e527088799e57f0543a7079af59f7c51ab331a89"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/blue-dithered-tier1-identifier-and-city.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "c645123a1233f5d879e6df39d217dd6773bab8abdbcf14126d550cbedca78000"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/blue-dithered-tier2-city-only.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "f0eebebfc93de3bb8247cd487d6e915f45111c1505b19a3302a13a373cece579"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/blue-dithered-tier3-airline-only.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "afc03ec5225694fcd970040315856393fed597061d7bfe73a2e339df40f63490"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/blue-dithered-tier4-nothing-resolved.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "2d2646d8559ef8d6f0575592ba4d6c94cecb41cc27de210f1a0339adc0adc445"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/blue-flat-narrow-departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "1d6438d2be57900daee535882e12775ce5b4bc95a86a9d03a737de3a6bfa5d71"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/blue-flat-shallow-departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "84a78acc9235d854749129b5a367db6b7c09fafb52e7c7a29a11d8c0b452f4f3"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/blue-flat-steep-departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "96a61737b4da17ef1ec88f36183a71dc8550651845de8908d17c77b349465f9e"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/blue-flat-wide-departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "2e9c04aec59c25e580b1b0168a3c7143b969d689bec34888372c715430a3f6b1"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/contact_sheet_band_candidates.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "25d04552b5e8fc21597931fc5014cbc7ac7f9048367a51822057614ea624ed4d"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/contact_sheet_full_composition.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "4a5c555c88d0e64fb4c157f2d217d9a16a2e153043603dff0084d0a8204a62dc"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/green-dithered-shallow-departing.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "cdd710e05f6dbaccc3fb13e24f8219ce155e9aeed3d369b4a91257cd949d8908"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/ref-band-black-flat-full-composition.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "3e014a2637b3377dd927bea2788492614350a44efdaee7fca5f6b427c07612ea"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/ref-band-blue-dithered-full-composition.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "1bef2b5222e0cb6dad382412012dbc1ffab7eb84da417c4b28ead1e1ef36d8cc"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/ref-band-blue-flat-full-composition.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "df4c681b47d0ec4a4494d5f72615fa95706b8ccd7818d03f3477e627b1801116"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/ref-band-green-dithered-full-composition.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "a5b1ee670481bb8b9ac21490cbfca660733ed4be327330fe1924985aef8d71bc"
+    },
+    ".planning/spikes/003-diagonal-band-theme/renders/ref-band-red-flat-full-composition.png": {
+      "provenance": "planning spike render or screenshot",
+      "sha256": "7178e98701222f928e7ace328a4fd4e3203e7d65d61eea62872854dc6bfffae8"
+    },
+    "companion/static/apple-touch-icon.png": {
+      "provenance": "companion static asset made in this project",
+      "sha256": "ab6f9e9adb73dc9c8f5516a05284eb7e6f8272f98defb83eb8c39d38ad0262ca"
+    },
+    "companion/static/runway-02-20.png": {
+      "provenance": "companion static asset made in this project",
+      "sha256": "b5e669cc46fa958c6e3b118f968bbebefdad2034116dbb977449adf418cc5fff"
+    },
+    "companion/static/runway-06-24.png": {
+      "provenance": "companion static asset made in this project",
+      "sha256": "b175b89afb750708fbfafdd261f5370e1aa04713f61ced889f102efeec7dbf93"
+    },
+    "companion/static/runway-3.png": {
+      "provenance": "companion static asset made in this project",
+      "sha256": "8e252fe58e708d769413822dcccacee65da9c02064ea6b9aef8e0a4f20b5ca89"
+    },
+    "companion/static/wifi-setup-landscape-en.png": {
+      "provenance": "companion static asset made in this project",
+      "sha256": "3adbb3b2c75d7e178a193be803c514193c031703f4c217a099b03f184ebe08a4"
+    },
+    "companion/static/wifi-setup-landscape-fr.png": {
+      "provenance": "companion static asset made in this project",
+      "sha256": "7b4050adaa7c5e67f2758b4e85399f3f1d12027542a3ccec3bb0eb50dbf288bc"
+    },
+    "companion/static/wifi-setup-portrait-en.png": {
+      "provenance": "companion static asset made in this project",
+      "sha256": "7584f2a5b1c54a6c602a8b7ce1b7e861eddac48c4946bed7798b794aeca67807"
+    },
+    "companion/static/wifi-setup-portrait-fr.png": {
+      "provenance": "companion static asset made in this project",
+      "sha256": "f577af5098877813b6abf5e4b9a838529b5ca14ef3321ad6f59946af184ceda5"
+    },
+    "docs/panel-preview.png": {
+      "provenance": "rendered panel preview shown in README.md",
+      "sha256": "2669d155e7f707fa80895c74b3d7992c315e8403a97643920ee9df05f94a4a9a"
+    },
+    "firmware/main/portal_a320.webp": {
+      "provenance": "setup portal picture embedded in the firmware, see firmware/VENDOR.md",
+      "sha256": "8a8b765a4addcb9d74e5dd948559f910af4e810338df938f67025dd36c1461b1"
+    },
+    "firmware/main/portal_panel.webp": {
+      "provenance": "setup portal picture embedded in the firmware, see firmware/VENDOR.md",
+      "sha256": "635948c57fcf0112b899b3372aa2501816995c66a6f8712bdbcf2c9fd350b55e"
+    },
+    "server/assets/icons/aircraft-silhouette.png": {
+      "provenance": "aircraft icon rendered from the SVG beside it, see server/assets/icons/VENDOR.md",
+      "sha256": "864c9fb27bb88c8fdbcf4adc35cf71fa566302f27849677bac4b2b03ef7ae66a"
+    },
+    "server/assets/icons/illustrations/air-algerie.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "9c519bca126c416715893bd672b41340a3f8617e5fc9205fe4c87a73bcb141e6"
+    },
+    "server/assets/icons/illustrations/air-caraibes-a330.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "71a1e71069599c931421859cdb5c3110274b7d00668d08c0d8c6d9e26b101ffd"
+    },
+    "server/assets/icons/illustrations/air-caraibes-a350-1000.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "1cba6996aaf0101444bad48a401b3ddecc27a181690e5db1ba71f0009e24f478"
+    },
+    "server/assets/icons/illustrations/air-caraibes-atr72.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "f7a682ae42c45a351949797eb2f62cb2eb51537cc2320a2e7189390e1843f8d3"
+    },
+    "server/assets/icons/illustrations/air-caraibes.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "e0e4679ddc236206e446669a970d29c527f88687e8a522c05758edf7b921dc98"
+    },
+    "server/assets/icons/illustrations/air-corsica-atr72.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "ee422917de57506d77420b491eee6971a841620a10dc60cf138bc3d6f2fb86e8"
+    },
+    "server/assets/icons/illustrations/air-corsica.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "21abe6cf667e955f4274b50ab9bbf489d743e5599f1f451ebf3a14547e32d6d4"
+    },
+    "server/assets/icons/illustrations/air-europa.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "5cf3fd251f28ae55634f4681cdb857082c6d0a83988c309807922ec6a3384068"
+    },
+    "server/assets/icons/illustrations/air-france-hop-atr72.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "6994215f6b85048f084cdf1900a86ad826f38cdecba569a92d9f6f8db69e3121"
+    },
+    "server/assets/icons/illustrations/air-france-hop.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "20eb212ce74e744e7972a248d107a9cacae7b4003652f1d53a783861d8c1c995"
+    },
+    "server/assets/icons/illustrations/air-france.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "eeeeb53cb687b6f2ab054984fcb7f4910c781be7641e2215ada947ad340a96d4"
+    },
+    "server/assets/icons/illustrations/amelia-erj145.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "284e4947fe2f1b30c51ddd0bc9b6af6489ba3bd92f526800260435f65141aa53"
+    },
+    "server/assets/icons/illustrations/amelia.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "58598c69094b4a77c79a61f588343c5159d38cce474b59f3fb431e4723f5cdd4"
+    },
+    "server/assets/icons/illustrations/asl-airlines-france.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "09d7fe175aff73c8b98eb6f99400fce81a502a99d45d22ca59aff3ef1c34701d"
+    },
+    "server/assets/icons/illustrations/chalair-aviation.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "7554aabfbb89b4d9f0e47a523da02050367e686e9073bf7852d8b56776f4335b"
+    },
+    "server/assets/icons/illustrations/corsair.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "0cab4949fe62f79eb9a7275a76ab0c703eefaedc0a393ef492f97d3aa6a5baf2"
+    },
+    "server/assets/icons/illustrations/easyjet.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "79f3295f07367da9187fae7ad9eaa7bfe73781ff3f3b0d57a02486e6b2bc12ad"
+    },
+    "server/assets/icons/illustrations/french-air-force.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "62c25be8aa5595e1aac24a3a44051d3bf783dc486cbcf8a4b919ef452b20e17d"
+    },
+    "server/assets/icons/illustrations/french-bee.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "6b7209d25f09076067665fd0729b9b8f43851738aab942a7b1e23506891927f7"
+    },
+    "server/assets/icons/illustrations/gendarmerie-nationale.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "a9f86fe875de9033c4bb3068b71f8ee0a0145970e7a17ba30686c9ee37df7079"
+    },
+    "server/assets/icons/illustrations/generic-a220.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "4ee7f3c0c1673b4e6ffd7b5522e89fbfdebce483f22ecc39f25d3b09891e4379"
+    },
+    "server/assets/icons/illustrations/generic-a300.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "f5827262f6a6939cd9a782bc7a79ddd68b76a7f1e75910d667fa1078707af92d"
+    },
+    "server/assets/icons/illustrations/generic-a320.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "bb4e2aefe0fdb337b77eda1713a20308ba024992ee6f5c330249ccc09bd5d2bf"
+    },
+    "server/assets/icons/illustrations/generic-a330.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "9668b91ff52283ad44d514eb74e528991dadb0792749923ca6968d019386a0e7"
+    },
+    "server/assets/icons/illustrations/generic-a350.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "459fa39fa8df935cd01480aebcec2e7e83c9f6a9f1904e8b23d427130263c9eb"
+    },
+    "server/assets/icons/illustrations/generic-a380.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "540c8d8523605d2df919e1dac13840f9cbafa479b021df6637dd8e31e24a1525"
+    },
+    "server/assets/icons/illustrations/generic-atr72.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "1dd0a7ea19381f440ff55f39776d08a65933ea1c10a1e4759f27bdd6d1c3943d"
+    },
+    "server/assets/icons/illustrations/generic-b737.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "f4fb6c57b2834afd2cc15d92496f9c8a6d0f16cbc4bff8d4abeef88167b35bad"
+    },
+    "server/assets/icons/illustrations/generic-b747.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "3bdbf482ca22ef3240d6b0cd2182265be2f606870fa8491a67ca5c2d41437065"
+    },
+    "server/assets/icons/illustrations/generic-b757.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "16913930bf1a402d1f7c3ecc2c91d965b35e7ccafc414b18caf5d0651348a2be"
+    },
+    "server/assets/icons/illustrations/generic-b767.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "fb7b74b75a481f3d9261e2164dbc7fd8d59f1a9d22bc0f7397e4966009be1220"
+    },
+    "server/assets/icons/illustrations/generic-b777.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "09ae81d2cc358a55933b9470cb888979f895d8b1fdfe6df87cee345985b43a47"
+    },
+    "server/assets/icons/illustrations/generic-b787.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "cc019d118e49337bb3a3929de0e9cdd9f44336d5c975444904d0d94d82b0a742"
+    },
+    "server/assets/icons/illustrations/generic-beechcraft1900d.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "388c14cfb9cb064c97ed0c61206b86ac7e13aa203bfe1d8e2eccfe8f4f70dc14"
+    },
+    "server/assets/icons/illustrations/generic-bizjet.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "4b5f9816618dd61d965a2b85b5b6e4fa1c7d6c1b8022175da92dfc904eed7f70"
+    },
+    "server/assets/icons/illustrations/generic-bizjetlarge.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "f04a92a28b50d9359e64679a8afe3edbedb596c8d5e1defdb0c0b7474269833b"
+    },
+    "server/assets/icons/illustrations/generic-crj.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "26caab5ad5001e0e793e2f0ef8e257f55034aa0968d2f29522303b229e7e4b21"
+    },
+    "server/assets/icons/illustrations/generic-embraer.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "ba78794a0d37200291b53b8f2f7cdc7f8d1ca0949aab0a6e4da5f2b26b7f6723"
+    },
+    "server/assets/icons/illustrations/generic-erj145.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "bbb978d8928d08775003251d6a5d71163f5a8fef5292944030bed73dc56afc41"
+    },
+    "server/assets/icons/illustrations/generic-falcon.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "79cdea6f73439ed6efaaf6d6257c78621b152ecd3fc90637d5117e0d6eebb8c2"
+    },
+    "server/assets/icons/illustrations/generic-fallback.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "1e09d2ce8c251c861d4ec0bff4d76044228ae69b9b718a6fc49ac9f8a63fb11f"
+    },
+    "server/assets/icons/illustrations/generic-gahigh.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "f3a84378a07bd90b4402737d71ee7b6d796e0ce1ac13591368d0eb48e4728f62"
+    },
+    "server/assets/icons/illustrations/generic-helicopter.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "31885a4e977d5779a2fbd36bb522fb35974755bb2681d9eb9c367e385ab2f029"
+    },
+    "server/assets/icons/illustrations/generic-kingair.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "0b3dc2e2a714d82a18470ebea8b5c64c63dd774eb34a1e80d7d9ff7ef77b319d"
+    },
+    "server/assets/icons/illustrations/generic-other.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "06d462fdf8c589fedaf1dcb63680cd0d643f4d01c16e2c2632e893dbd412705e"
+    },
+    "server/assets/icons/illustrations/generic-pc12.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "55fd38360f47369740c33ac55ae8c503bd3dc61202d34f321f01f5c467325240"
+    },
+    "server/assets/icons/illustrations/iberia-airlines.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "9873a243c6c75b65a5417b77486659fa94b72b8a8d193f3e94a2af4b624c7339"
+    },
+    "server/assets/icons/illustrations/iraqi-government.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "195c9a0003f7b04627d9671f61acd48c002bb4fbd9733f1ce17e2eb37e1348d1"
+    },
+    "server/assets/icons/illustrations/ita-airways.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "27840fae3041edd404f2b109026eca42e2319ef0709a140fb1a83dcb7df8d568"
+    },
+    "server/assets/icons/illustrations/klasjet.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "628557ff3171001d9dfd6b847f9c5471da9c6b6657b1006edc0d40d54a5e5f20"
+    },
+    "server/assets/icons/illustrations/km-malta-airlines.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "57317df5cbb460889afd1358be7579f45d5f3742abfb594b222f7715f55bd38f"
+    },
+    "server/assets/icons/illustrations/la-compagnie.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "dac378213479dd11c0bc39f53cc8865b98d26a707b11920d07052d1a6c59fb57"
+    },
+    "server/assets/icons/illustrations/lot-polish-airlines.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "8f972d953b1fcd0407e83661b18c07f64266f2dc18d75b67e78fbf91fd53da45"
+    },
+    "server/assets/icons/illustrations/pegasus-airlines.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "b973d7eb11d77d4f8f4e2a683007ee90e5e371d796eb7891c9b569cb5808f07c"
+    },
+    "server/assets/icons/illustrations/qatar-amiri-flight.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "bd51442b076d59e935fd8c9f56fbdaada4c11de90e8e08f3448e198bad7d32ee"
+    },
+    "server/assets/icons/illustrations/royal-air-maroc-embraer.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "91079825f60d821e26cd787f95547934a5fc077f54bcb189f9a23a0f08161cd2"
+    },
+    "server/assets/icons/illustrations/royal-air-maroc.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "462775d3534dad7fce8733ac6888c783a221c9aa73bcc602e7ccc80afdbc99ba"
+    },
+    "server/assets/icons/illustrations/royal-jordanian.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "57080774427d928944e5b951e00bc3486a6ff955cf7cf6b545d789b2f8abd569"
+    },
+    "server/assets/icons/illustrations/saudi-royal-aviation.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "93b11b160b24a7168800b9789f38888dfb29e87746f43eec7f0c67e292063c44"
+    },
+    "server/assets/icons/illustrations/saudia.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "99a7cba14c1306e93d024b349843a7c5f0094aff5897c6dc241f1ffbfc73b0be"
+    },
+    "server/assets/icons/illustrations/south-korea-government.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "1b4c9b91bd50aec20d6051777e755094c262037184900ec6deafeb16dc4ed4d7"
+    },
+    "server/assets/icons/illustrations/tap-portugal.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "984fa5682f53b82a35f2f974ce604e07d1b5810bc1cc8cf08c03648293f81164"
+    },
+    "server/assets/icons/illustrations/transavia-france-a320.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "0b38cd60da537c2d86a1371d9469b0ae282a64c9b674540ea9babcf78c5b62c1"
+    },
+    "server/assets/icons/illustrations/transavia-france.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "a793210007eedaeb950e09f42459967e337dbc4c411d9bc41380e4a3c72cc933"
+    },
+    "server/assets/icons/illustrations/tuifly-belgium.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "71605dfeee854ba4c296b242d31831a3fcee12d86d15d848dacb2b395d7390ea"
+    },
+    "server/assets/icons/illustrations/tunisair.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "d837b45ae6b9caa506cbda3994ae14166afcfe2b8d32bfa2f44ae89f88443a80"
+    },
+    "server/assets/icons/illustrations/twin-jet.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "073ae62ffbb389cf9a354e8a3215006f0a708d2f38050df038f4ee61531f7529"
+    },
+    "server/assets/icons/illustrations/volotea.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "c6d7b4a47cdc03165982f3582129d68b13dd8f34c199c9ec92eb4e57a7ca7e01"
+    },
+    "server/assets/icons/illustrations/vueling-airlines.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "331ed5c7cfa763c48e7209ed3dfa61c989b387f1b12d5fa48470b297fd12322a"
+    },
+    "server/assets/icons/illustrations/wizz-air.png": {
+      "provenance": "generated aircraft illustration, see server/assets/icons/VENDOR.md",
+      "sha256": "0b5cc7a13751c811076b7638fd473e30d7911a2f88a632bc6434bb037d59f164"
+    },
+    "server/assets/icons/plane-landing.png": {
+      "provenance": "aircraft icon rendered from the SVG beside it, see server/assets/icons/VENDOR.md",
+      "sha256": "dbbd9b0b0824ea93af11b5440360aa1b529f12c8856998d12120622807284cc9"
+    },
+    "server/assets/icons/plane-takeoff.png": {
+      "provenance": "aircraft icon rendered from the SVG beside it, see server/assets/icons/VENDOR.md",
+      "sha256": "50be2cfd677e98048f9a11b2777ce3dd00579c30c9b5ff65dad40c590efa6f26"
+    },
+    "server/assets/setup/casing-back-1200x1600.png": {
+      "provenance": "render of this project's enclosure CAD, see server/assets/setup/VENDOR.md",
+      "sha256": "8097d46a9be83b5f4a0b6474189701849b93ccdb031c3a99dc2cd7106e2feb39"
+    },
+    "server/assets/setup/casing-back-800x480.png": {
+      "provenance": "render of this project's enclosure CAD, see server/assets/setup/VENDOR.md",
+      "sha256": "a1677c8086f1d3aa38d3d55aa787e3a73256e57b2d84a3944562bf94c5a246fb"
+    }
+  },
+  "version": 1
+}

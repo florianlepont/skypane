@@ -1,0 +1,72 @@
+{
+  "cases": {
+    "seeed-ee04-7in3-spectra6+window/0/test_card": {
+      "bytes": 192000,
+      "sha256": "d4ed382aab66cd20afed2e5b16a19dc209c66a61d1cd0e387ff6e9ac6de14b88"
+    },
+    "seeed-ee04-7in3-spectra6/0/skin_gradient": {
+      "bytes": 192000,
+      "sha256": "b91ec2646bbf6892e6742d30d1a9051c9cc7743b5ad6d7a86a3e1b9ccd7a9ad8"
+    },
+    "seeed-ee04-7in3-spectra6/0/test_card": {
+      "bytes": 192000,
+      "sha256": "37a589bc5a902186d74daae047e47c8bb5756e043f8eee01fb2822f8ffd456a4"
+    },
+    "seeed-ee04-7in3-spectra6/180/skin_gradient": {
+      "bytes": 192000,
+      "sha256": "4a3af5a787d516bb4314d7ac6e2d2a1a89e12f7f75d8ff4142d0c4de1b67ee73"
+    },
+    "seeed-ee04-7in3-spectra6/180/test_card": {
+      "bytes": 192000,
+      "sha256": "4aa2881674e56dec279f2ce4c1660bfb61873afd523064fc42bb8f070cb9d5c2"
+    },
+    "seeed-ee04-7in3-spectra6/270/skin_gradient": {
+      "bytes": 192000,
+      "sha256": "0c332b1f11ef400f59a079a60de492302292b8989233d81627900d14272c6a42"
+    },
+    "seeed-ee04-7in3-spectra6/270/test_card": {
+      "bytes": 192000,
+      "sha256": "33135cb8aa0388f31a8336472db19caf668523f2e6b2220d66293f3933e3f238"
+    },
+    "seeed-ee04-7in3-spectra6/90/skin_gradient": {
+      "bytes": 192000,
+      "sha256": "23ae68c76b32d23753e3da616264b9ec4e62d34d100e08bdccab5551b656dec2"
+    },
+    "seeed-ee04-7in3-spectra6/90/test_card": {
+      "bytes": 192000,
+      "sha256": "4feda8c7d4608cbccfde0da1b73f27f406cdca35173aa4ba5ef0af8ea22ccc17"
+    },
+    "xiao-ee02-13in3-spectra6/0/skin_gradient": {
+      "bytes": 960000,
+      "sha256": "61bef85e89adf8a94e6c9b5b95fc73fbaa65b3eb2108d6a7629dbbfa6ce82e00"
+    },
+    "xiao-ee02-13in3-spectra6/0/test_card": {
+      "bytes": 960000,
+      "sha256": "813c6db8a316bfc374ba6c2ace3eeb39997e614fe34913571bd3a209ea7b2399"
+    },
+    "xiao-ee02-13in3-spectra6/180/skin_gradient": {
+      "bytes": 960000,
+      "sha256": "05234a097181276250aa6ca1b0237d616022b169ce1c774587a2097ef2f80552"
+    },
+    "xiao-ee02-13in3-spectra6/180/test_card": {
+      "bytes": 960000,
+      "sha256": "feeebf78aa343fd3d1fcf11439b4b9a691408f5e7031fdfe6e6821fc630dc825"
+    },
+    "xiao-ee02-13in3-spectra6/270/skin_gradient": {
+      "bytes": 960000,
+      "sha256": "2726c401819583d87d9fa5701eaf15fdf1f2f33ad74c0bbc25529644acfcd069"
+    },
+    "xiao-ee02-13in3-spectra6/270/test_card": {
+      "bytes": 960000,
+      "sha256": "828477a0aa8ec39d40502d07c86263cab393e0702f1175059400baf503510a30"
+    },
+    "xiao-ee02-13in3-spectra6/90/skin_gradient": {
+      "bytes": 960000,
+      "sha256": "eb177ad11ef9dadc7d267403d0fb288e6140ecb00bc5cc6a94bcfc2476fa41d1"
+    },
+    "xiao-ee02-13in3-spectra6/90/test_card": {
+      "bytes": 960000,
+      "sha256": "b8af8ba5e914ec88aef181916280b4865490e165df041c605c6d435da78bc8d0"
+    }
+  }
+}
