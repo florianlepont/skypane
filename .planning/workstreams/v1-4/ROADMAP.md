@@ -85,7 +85,18 @@ Every phase marked **UI hint: yes** (companion pages, Console, on-panel screens)
 **Open decisions** (settled at discuss-phase): where the profile is stored (`fleet.db` meta key, per the research) and where the mode is stored (`device_config.json`); what a Plane frame's owner sees if the profile is changed to Photo before any photo exists.
 **Must not break**: the Console Prepare flow, the route x role x owner matrix, byte-identical plane renders for existing config fixtures.
 **Research**: standard patterns (existing `meta` keys and the `device_config` normaliser).
-**Plans**: TBD
+**Plans**: 10 plans (5 waves)
+
+- [ ] 88-01-PLAN.md — wave 1: Build the frame profile foundation every other plan of this phase reads: the stdlib-only server module
+- [ ] 88-02-PLAN.md — wave 2: The server half of choosing a profile at preparation (D-01, D-03) and its Activity wording: `prepare_commit` learns an
+- [ ] 88-03-PLAN.md — wave 2: The server side of changing a profile later from the Console (D-01, D-09): an admin-only, CSRF, audited POST route,
+- [ ] 88-04-PLAN.md — wave 4: Draw the profile on the Console frame page as the owner approved it (D-10, UI-SPEC "Owner review amendments" A, which
+- [ ] 88-05-PLAN.md — wave 2: Stop polling ADS-B for frames that show photos and keep their last panel image (D-05): the fleet loop holds photo
+- [ ] 88-06-PLAN.md — wave 2: Hide and close the plane-only parts of the companion for a frame that shows photos (D-06, D-08): one server-side gate
+- [ ] 88-07-PLAN.md — wave 3: Give the owner of a Photo frame a Home that looks like their usual Home with the flight card shown empty (D-07 as
+- [ ] 88-08-PLAN.md — wave 5: Record the new state and the new UI patterns where the project keeps them, and run the phase gate: the persistent-state
+- [ ] 88-09-PLAN.md — wave 3: Let an administrator choose the frame's profile when preparing it (D-01, D-02, D-03): a required native select in
+- [ ] 88-10-PLAN.md — wave 4: Close the last gap of D-02 at the server boundary: after plan 09 the Prepare route always sends a profile, so
 **UI hint**: yes
 
 ### Phase 89: Photo Storage, Upload Endpoint and Privacy
