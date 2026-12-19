@@ -26,16 +26,18 @@ import urllib.parse
 
 from companion import access, prefs
 from server import (
-    device_config, device_dirs, fast_checkins, fleet_db, frame_calibration, frame_window,
-    hardware, history_db, state_store, wake, wifi_setup_request)
+    device_config, device_dirs, fast_checkins, fleet_db, frame_calibration, frame_profile,
+    frame_window, hardware, history_db, state_store, wake, wifi_setup_request)
 
 # Never carries a MAC, token or secret: the type is safe to hand to templates.
 # `margins` is the frame's four hidden-pixel counts (a frame_window.Margins) or
-# None when the frame uses its type's window.
+# None when the frame uses its type's window. `frame_profile` is what the frame
+# shows (server.frame_profile: photo, plane or both), plane when none is stored;
+# the MAC it is read by is only a lookup key and never becomes a field.
 Device = collections.namedtuple(
     "Device",
-    "id name hardware_type state_path state_dir owner_user_id margins",
-    defaults=(None, None))
+    "id name hardware_type state_path state_dir owner_user_id margins frame_profile",
+    defaults=(None, None, frame_profile.DEFAULT_PROFILE))
 
 # Mirrors the byos `--sleep` default: the interval assumed for a device whose
 # own wake interval was never set.
@@ -76,27 +78,39 @@ def _window_margins(conn):
         if window.margins is not None}
 
 
+def _frame_profiles(conn):
+    """{mac: profile} of the frames with a stored profile; empty on any
+    problem, so a failed read leaves every frame a plane frame and keeps the
+    rows. The MACs are keys of this mapping only and never reach a Device."""
+    try:
+        return frame_profile.fleet_profiles(conn)
+    except (sqlite3.Error, ValueError, TypeError):
+        return {}
+
+
 def _fleet_rows(root):
-    """(rows, margins) of a migrated, readable fleet.db: the device rows and
-    {mac: Margins} for the frames that have margins, read on one connection;
-    ([], {}) on any problem."""
+    """(rows, margins, profiles) of a migrated, readable fleet.db: the device
+    rows, {mac: Margins} for the frames that have margins and {mac: profile}
+    for the frames with a stored profile, read on one connection;
+    ([], {}, {}) on any problem."""
     try:
         conn = fleet_db.connect_readonly(root)
     except (fleet_db.FleetDbError, sqlite3.Error, OSError):
-        return [], {}
+        return [], {}, {}
     try:
         if fleet_db.meta_get(conn, fleet_db.META_MIGRATED) is None:
-            return [], {}
-        return fleet_db.list_devices(conn), _window_margins(conn)
+            return [], {}, {}
+        return fleet_db.list_devices(conn), _window_margins(conn), _frame_profiles(conn)
     except (fleet_db.FleetDbError, sqlite3.Error, OSError):
-        return [], {}
+        return [], {}, {}
     finally:
         conn.close()
 
 
-def _device_from_row(root, row, real_devices=None, margins=None):
+def _device_from_row(root, row, real_devices=None, margins=None, profiles=None):
     """A Device for the row, or None when its state_path is unusable.
-    `margins` maps a MAC to its margins; the MAC is only a lookup key here."""
+    `margins` and `profiles` map a MAC to the frame's margins and profile;
+    the MAC is only a lookup key here."""
     state_path = str(row["state_path"])
     device_id = str(row["id"])
     if state_path != device_dirs.state_path_for(device_id):
@@ -112,7 +126,8 @@ def _device_from_row(root, row, real_devices=None, margins=None):
         state_path=state_path,
         state_dir=state_dir,
         owner_user_id=_owner_of(row),
-        margins=_row_margins(row, margins))
+        margins=_row_margins(row, margins),
+        frame_profile=_row_profile(row, profiles))
 
 
 def _row_margins(row, margins):
@@ -123,19 +138,42 @@ def _row_margins(row, margins):
         return None
 
 
+def _row_profile(row, profiles):
+    """The profile `profiles` (by MAC) holds for `row`; plane otherwise."""
+    try:
+        stored = (profiles or {}).get(str(row["mac"]))
+    except (IndexError, KeyError):
+        stored = None
+    return frame_profile.normalise_profile(stored)
+
+
+def photo_mode(device):
+    """True when `device` draws photos now: a Photo frame, or a Both frame
+    whose configuration chose photo. False for no device."""
+    if device is None:
+        return False
+    cfg = {}
+    if device.frame_profile == frame_profile.PROFILE_BOTH:
+        try:
+            cfg = device_config.load_device_config(device.state_dir)
+        except (OSError, ValueError):
+            cfg = {}
+    return frame_profile.effective_mode(device.frame_profile, cfg) == frame_profile.MODE_PHOTO
+
+
 def load_devices(root):
     """Every frame by name then id. Never raises."""
-    rows, margins = _fleet_rows(root)
-    return _devices_from_rows(root, rows, margins)
+    rows, margins, profiles = _fleet_rows(root)
+    return _devices_from_rows(root, rows, margins, profiles)
 
 
-def _devices_from_rows(root, rows, margins=None):
+def _devices_from_rows(root, rows, margins=None, profiles=None):
     """Devices for `rows`, by name then id; a row whose directory is unusable
     is left out."""
     real_devices = device_dirs.real_devices_dir(root)
     devices = [
         device for device in (
-            _device_from_row(root, row, real_devices, margins) for row in rows)
+            _device_from_row(root, row, real_devices, margins, profiles) for row in rows)
         if device is not None]
     devices.sort(key=lambda d: (d.name, d.id))
     return devices
@@ -172,12 +210,12 @@ def load_devices_for(root, principal):
     if principal is None or principal.role != access.USER:
         return load_devices(root)
     shared = _co_managed_ids(root, principal.user_id)
-    rows, margins = _fleet_rows(root)
+    rows, margins, profiles = _fleet_rows(root)
     visible = [
         row for row in rows
         if principal.user_id is not None and (
             _owner_of(row) == principal.user_id or str(row["id"]) in shared)]
-    return _devices_from_rows(root, visible, margins)
+    return _devices_from_rows(root, visible, margins, profiles)
 
 
 def personal_frames_for(root, principal):
@@ -186,11 +224,11 @@ def personal_frames_for(root, principal):
     if principal is None or principal.user_id is None:
         return []
     shared = _co_managed_ids(root, principal.user_id)
-    rows, margins = _fleet_rows(root)
+    rows, margins, profiles = _fleet_rows(root)
     mine = [
         row for row in rows
         if _owner_of(row) == principal.user_id or str(row["id"]) in shared]
-    return _devices_from_rows(root, mine, margins)
+    return _devices_from_rows(root, mine, margins, profiles)
 
 
 def default_frame_for(root, principal):
@@ -208,10 +246,10 @@ def find_device(root, device_id):
     a row whose stored state_path fails validation."""
     if not isinstance(device_id, str) or not device_dirs.is_valid_device_id(device_id):
         return None
-    rows, margins = _fleet_rows(root)
+    rows, margins, profiles = _fleet_rows(root)
     for row in rows:
         if str(row["id"]) == device_id:
-            return _device_from_row(root, row, None, margins)
+            return _device_from_row(root, row, None, margins, profiles)
     return None
 
 

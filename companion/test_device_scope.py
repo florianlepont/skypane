@@ -332,7 +332,7 @@ class TestMargins:
         assert listed[seeded.dev_a.id].margins is None
         assert device_scope.Device._fields == (
             "id", "name", "hardware_type", "state_path", "state_dir", "owner_user_id",
-            "margins")
+            "margins", "frame_profile")
         for frame in listed.values():
             for value in frame:
                 assert value != seeded.landscape.mac

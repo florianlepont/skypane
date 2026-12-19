@@ -248,6 +248,9 @@ _UNCHANGED_IN_FRENCH = frozenset({
     "admin_prepare.region_app", "admin_prepare.region_secret",
     # "Message" is the French word too, for the heading of a tester's feedback.
     "retours.section_message",
+    # "Photo" is the French word too, for the frame profile; "%s → %s" is
+    # only the two profile names and an arrow.
+    "frame_profile.name_photo", "frame_profile.option_photo", "frame_profile.audit_change",
 })
 
 
