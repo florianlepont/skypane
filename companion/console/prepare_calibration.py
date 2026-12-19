@@ -12,6 +12,8 @@ Security invariants:
 - The POST reads a fixed list of field names and refuses any other or repeated name
   before a value is looked at; the four counts are allowed for a save only.
 - Every refusal is a fixed answer with a closed code and writes nothing.
+- The calibration screen is never asked for on a frame that shows photos: nothing
+  would draw it there, and the record would cap the frame's sleep.
 - Refused attempts are counted per session and overall, apart from the preparation
   routes' own counts; a locked caller is answered 429 before the database is opened.
 - A save stores the counts, writes one audit line with the old and the new counts and
@@ -21,8 +23,10 @@ import time
 
 from companion import audit, route_types
 from companion.console import prepare
+from companion.console import profile as console_profile
 from server import (
-    device_dirs, fleet_db, fleet_ops, frame_calibration, frame_window, hardware, poll_cycle)
+    device_dirs, fleet_db, fleet_ops, frame_calibration, frame_profile, frame_window, hardware,
+    poll_cycle)
 
 CALIBRATION_PATH = prepare.PREPARE_PATH + "/calibration"
 CALIBRATION_PREFIX = CALIBRATION_PATH + "/"
@@ -42,6 +46,7 @@ THROTTLE = prepare.RefusalThrottle(
 _UNKNOWN_FRAME = {"error": "unknown_frame"}
 _UNAVAILABLE = {"error": "unavailable"}
 _WHOLE_SCREEN = {"error": "whole_screen"}
+_SHOWS_PHOTOS = {"error": "held_photo"}
 # The hold the poll would put the frame in (poll_cycle.peek_hold) and the code it earns.
 _HOLD_CODES = {
     "display_off": "held_off",
@@ -134,6 +139,9 @@ def _hold_code(h, frame):
 def _start(conn, h, frame, now):
     if not frame.takes_window():
         return prepare.Answer(409, _WHOLE_SCREEN, True)
+    if console_profile.shows_photos(
+            frame_profile.profile_of(conn, frame.mac), h.args.state_dir, frame.state_path):
+        return prepare.Answer(409, _SHOWS_PHOTOS, True)
     try:
         held = _hold_code(h, frame)
     except ValueError:

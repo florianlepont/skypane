@@ -293,8 +293,7 @@ def test_skip_is_immediate_and_the_next_frame_can_start(start, flow):
     assert page.evaluate(_STEP_TEXT_JS) == before, "no later text changes the step"
     assert _result(page) == {
         "outcome": "skipped", "checks": {"wifi": "unknown", "battery": "unknown", "display": "unknown"}}
-    page.click("#prepare-another")
-    fp.wait_registered(page, "idle")
+    fp.next_frame(page)
     assert page.locator("#prepare-connect").is_visible()
 
 
@@ -350,8 +349,7 @@ def test_prepare_the_next_frame_stops_everything_and_starts_with_nothing_from_th
     page.locator("#prepare-done").wait_for(state="visible")
     assert _result(page)["outcome"] == "failed"
 
-    page.click("#prepare-another")
-    fp.wait_registered(page, "idle")
+    fp.next_frame(page)
 
     assert page.locator(STEP).get_attribute("data-reached") == "false"
     assert page.locator(STEP).get_attribute("data-selftest-state") is None
@@ -987,8 +985,7 @@ def test_a_run_with_no_result_posts_nothing_whatever_happens_afterwards(start, f
     page.locator("#prepare-done").wait_for(state="visible")
 
     page.evaluate("() => window.dispatchEvent(new Event('pagehide'))")
-    page.click("#prepare-another")
-    fp.wait_registered(page, "idle")
+    fp.next_frame(page)
 
     _nothing_posted_for_a_while(rig)
 
@@ -1076,8 +1073,7 @@ def test_a_refused_or_failed_post_changes_nothing_the_administrator_sees(start, 
     assert page.locator("#prepare-status").inner_text() == _text(page, "done")
     assert page.locator("#prepare-label-link").is_visible()
     assert _lines(rig) == []
-    page.click("#prepare-another")
-    fp.wait_registered(page, "idle")
+    fp.next_frame(page)
     assert page.locator("#prepare-connect").is_visible()
 
 
@@ -1089,8 +1085,7 @@ def test_a_refused_post_does_not_block_preparing_the_next_frame(start):
     _wait_selftest(page, "passed")
     page.click("#prepare-selftest-done")
     page.locator("#prepare-done").wait_for(state="visible")
-    page.click("#prepare-another")
-    fp.wait_registered(page, "idle")
+    fp.next_frame(page)
 
     page.evaluate("(mac) => window.__fakeChip.configure({mac})", _prepare_mac(2))
     _play(page, PASS)

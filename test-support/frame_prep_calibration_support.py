@@ -134,7 +134,7 @@ def register_paired(server, mac=MAC, hardware_type=SECOND, margins=None):
     conn = fleet_db.connect(state_dir)
     try:
         done = fleet_ops.prepare_commit(
-            conn, state_dir, mac, hardware_type, TAG, OLD_HASH, ACTOR)
+            conn, state_dir, mac, hardware_type, TAG, OLD_HASH, ACTOR, profile="plane")
     finally:
         conn.close()
     directory = fleet_ops.pairing_dir(state_dir, done.pending_id)

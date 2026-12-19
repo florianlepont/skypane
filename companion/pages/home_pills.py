@@ -98,7 +98,8 @@ def pills_html(cfg, place, place_href, battery_html, screen_panel_id="", setting
     that never checked in; `screen_panel_id` the screen-off panel's id;
     `settings_href` the Frame settings address, or None for no settings pill;
     `feedback_html` the Feedback pill (after the place, before the battery)
-    or "" for none."""
+    or "" for none. `place_href` None leaves the place pill out (a frame that
+    shows photos has no Location page)."""
     return (
         '<section class="home-pills reveal" aria-labelledby="home-frame-controls">'
         '<h2 class="visually-hidden" id="home-frame-controls">%s</h2>'
@@ -107,5 +108,6 @@ def pills_html(cfg, place, place_href, battery_html, screen_panel_id="", setting
         escape_html(i18n.t(SECTION_LABEL)),
         settings_pill_html(settings_href) if settings_href else "",
         screen_pill_html(cfg.get("display_enabled") is not False, screen_panel_id),
-        quiet_pill_html(cfg), place_pill_html(cfg, place, place_href), feedback_html,
+        quiet_pill_html(cfg),
+        place_pill_html(cfg, place, place_href) if place_href is not None else "", feedback_html,
         battery_html)

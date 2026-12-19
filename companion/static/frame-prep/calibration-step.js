@@ -71,7 +71,7 @@ const STATUS_TEXT = {
   ended: "calibration_ended",
 };
 // The notices a failed or refused request can leave, each worded as calibration_<name>.
-const HOLD_NOTICES = ["held_off", "held_quiet", "held_battery"];
+const HOLD_NOTICES = ["held_off", "held_quiet", "held_battery", "held_photo"];
 const REFUSAL_TEXT = {
   window_too_small: "calibration_refusal_too_small",
   outside_panel: "calibration_refusal_outside",

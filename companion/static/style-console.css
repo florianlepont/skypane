@@ -2175,3 +2175,148 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
   }
 }
+
+/* The Profile row of a frame's page (Photo, Plane, Both): three tiles in the segmented control's
+ * look, one solid pill for the stored profile, a muted "early testers" line under Both. Each
+ * radio lies invisibly over its tile; the tile holding the focused one shows the focus ring. */
+@media screen {
+  .dashboard-shell--console .profile-choice-form {
+    margin: 0;
+  }
+
+  .dashboard-shell--console .profile-choice {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--space-sm);
+    row-gap: 2px;
+  }
+
+  .dashboard-shell--console .profile-choice__option {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-6);
+    min-width: 0;
+    border: 1px solid var(--seg-edge);
+    border-radius: var(--radius-control);
+    background: var(--glass-solid);
+    color: var(--color-text);
+    font-size: var(--font-label-size);
+    cursor: pointer;
+  }
+
+  /* The radio is the whole tile, out of sight: a tap anywhere on the tile is a tap on it. */
+  .dashboard-shell--console .profile-choice__input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .dashboard-shell--console .profile-choice__option:not(:has(> input:checked)):hover {
+    background: color-mix(in srgb, var(--color-text) 4.5%, var(--glass-solid));
+  }
+
+  .dashboard-shell--console .profile-choice__option:has(> input:checked) {
+    border-color: var(--seg-selected-bg);
+    background: var(--seg-selected-bg);
+    color: var(--seg-selected-fg);
+    box-shadow: var(--shadow-control);
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .profile-choice__option:has(> input:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .dashboard-shell--console .profile-choice__icons {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+  }
+
+  .dashboard-shell--console .profile-choice__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console .profile-choice__hint {
+    grid-column: 3;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    text-align: center;
+  }
+
+  .dashboard-shell--console .profile-choice__submit {
+    min-height: var(--console-control-h);
+    margin-block-start: var(--space-xs);
+  }
+
+  /* With the Profile row first, the settings rows and the Change Wi-Fi row after it take the
+   * next tints of the section: the Profile row is the first, untinted one. */
+  .dashboard-shell--console #fleet-section-settings:has(> .fleet-profile-list) .config-form .fleet-tiles--rows > li:nth-child(odd),
+  .dashboard-shell--console #fleet-section-settings:has(> .fleet-profile-list):has(.config-form .fleet-tiles--rows > li:last-child:nth-child(odd)) .fleet-wifi-list > li:nth-child(even),
+  .dashboard-shell--console #fleet-section-settings:has(> .fleet-profile-list):has(.config-form .fleet-tiles--rows > li:last-child:nth-child(even)) .fleet-wifi-list > li:nth-child(odd) {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console #fleet-section-settings:has(> .fleet-profile-list) .config-form .fleet-tiles--rows > li:nth-child(even),
+  .dashboard-shell--console #fleet-section-settings:has(> .fleet-profile-list):has(.config-form .fleet-tiles--rows > li:last-child:nth-child(odd)) .fleet-wifi-list > li:nth-child(odd),
+  .dashboard-shell--console #fleet-section-settings:has(> .fleet-profile-list):has(.config-form .fleet-tiles--rows > li:last-child:nth-child(even)) .fleet-wifi-list > li:nth-child(even) {
+    background: transparent;
+  }
+}
+
+/* From 960px the tiles are one 400px line at the right edge of the row, 30px tall, each icon
+ * beside its name. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--profile {
+    padding-block: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--profile > .fleet-tile__text {
+    align-self: flex-start;
+    min-height: var(--console-control-h);
+  }
+
+  /* Named in full ink like the other settings. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--profile .fleet-tile__label {
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .fleet-tile--profile .profile-choice-form {
+    flex: none;
+    width: 400px;
+  }
+
+  .dashboard-shell--console .profile-choice__option {
+    height: var(--console-control-h);
+    padding-inline: var(--space-sm);
+  }
+
+  .dashboard-shell--console .profile-choice__icons svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .dashboard-shell--console .profile-choice__hint {
+    font-size: 11px;
+  }
+}
+
+/* Under a finger the 30px tiles keep a 44px hit area: each radio reaches 7px past its tile above
+ * and below. */
+@media screen and (min-width: 960px) and (any-pointer: coarse), screen and (min-width: 960px) and (pointer: coarse) {
+  .dashboard-shell--console .profile-choice__input {
+    inset: -7px 0;
+    height: auto;
+  }
+}

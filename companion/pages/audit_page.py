@@ -21,13 +21,14 @@ import json
 import urllib.parse
 from typing import NamedTuple
 
-from companion import i18n
+from companion import frame_profile_text, i18n
 from companion.pages import frame_calibration as calibration_page
 from companion.ui import console_only, filter as ui_filter, time as ui_time
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
 from companion.ui.base import lazy_ui_components as _ui
+from server import frame_profile
 
 PAGE_SIZE = 50
 CATEGORY_QUERY = "category"
@@ -89,13 +90,15 @@ _OUTCOMES = {"ok": _OUTCOME_OK, "denied": _OUTCOME_DENIED, "failed": _OUTCOME_FA
 
 _ACTION_OTHER = i18n.msg("admin_lifecycle.action_other", "Other action")
 SELFTEST_ACTION = "frame.selftest"
+PREPARE_ACTION = "frame.prepare"
 CALIBRATION_ACTION = calibration_page.ACTION
 ACTION_LABELS = {
     "frame.register": i18n.msg("admin_lifecycle.action_frame_register", "Frame registered"),
-    "frame.prepare": i18n.msg("admin_prepare.action_frame_prepare", "Frame prepared"),
+    PREPARE_ACTION: i18n.msg("admin_prepare.action_frame_prepare", "Frame prepared"),
     "frame.reset": i18n.msg("admin_prepare.action_frame_reset", "Frame reset"),
     SELFTEST_ACTION: i18n.msg("admin_prepare.action_frame_selftest", "Frame self-test"),
     CALIBRATION_ACTION: calibration_page.ACTION_LABEL,
+    frame_profile.ACTION_PROFILE: frame_profile_text.ACTION_CHANGED,
     "pairing.issue": i18n.msg("admin_lifecycle.action_pairing_issue", "Pairing code issued"),
     "pairing.claim": i18n.msg("admin_lifecycle.action_pairing_claim", "Pairing code claimed"),
     "device.reassign": i18n.msg("admin_lifecycle.action_device_reassign", "Frame reassigned"),
@@ -238,6 +241,7 @@ class AuditEvent(NamedTuple):
     note: CoManagerNote | None = None
     checks: tuple | None = None
     margins: tuple | None = None
+    profiles: tuple | None = None
 
 
 class AuditView(NamedTuple):
@@ -299,6 +303,27 @@ def margins_from_detail(action, detail):
         return None
     pair = tuple(_stored_margins(stored[key]) for key in ("old", "new"))
     return None if any(value is False for value in pair) else pair
+
+
+def profiles_from_detail(action, detail):
+    """The profile names a row records: (profile,) for a preparation that
+    chose one, (old, new) for a profile change, None for any other row and
+    for a preparation that chose none. Each value is normalised, so a null,
+    missing or unknown value reads as plane and nothing else stored in a
+    detail is ever shown."""
+    if action not in (PREPARE_ACTION, frame_profile.ACTION_PROFILE):
+        return None
+    try:
+        stored = json.loads(detail or "")
+    except ValueError:
+        stored = None
+    if not isinstance(stored, dict):
+        stored = {}
+    if action == PREPARE_ACTION:
+        if "profile" not in stored:
+            return None
+        return (frame_profile.normalise_profile(stored["profile"]),)
+    return tuple(frame_profile.normalise_profile(stored.get(key)) for key in ("old", "new"))
 
 
 def _stored_margins(value):
@@ -436,6 +461,19 @@ def _margins_items(event):
                      " audit-event__item--margins")]
 
 
+def _profile_items(event):
+    """The profile a preparation chose, or the old and new profile of a
+    change, by name."""
+    if event.profiles is None:
+        return []
+    names = [frame_profile_text.name(profile) for profile in event.profiles]
+    if len(names) == 1:
+        text = names[0]
+    else:
+        text = i18n.t(frame_profile_text.AUDIT_CHANGE) % tuple(names)
+    return [_detail_item(frame_profile_text.ROW_NAME, _esc(text), " audit-event__item--profile")]
+
+
 def _detail_html(event):
     """The fields behind the chevron: target, source address, exact date,
     author and, for a co-manager row, the person and the reason."""
@@ -454,6 +492,7 @@ def _detail_html(event):
         items.append(_detail_item(_COL_REASON, _esc(texts[1])))
     items.extend(_check_items(event))
     items.extend(_margins_items(event))
+    items.extend(_profile_items(event))
     return '<dl class="audit-event__detail">%s</dl>' % "".join(items)
 
 

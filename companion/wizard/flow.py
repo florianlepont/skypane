@@ -47,7 +47,8 @@ def state_for(root, principal, device):
     """The steps' state for `device` and its owner `principal`."""
     return steps.State(
         names(root, principal.user_id), wizard_state.chosen(device.state_dir),
-        wizard_state.first_image_shown(device.state_dir))
+        wizard_state.first_image_shown(device.state_dir),
+        photo=device_scope.photo_mode(device))
 
 
 def open_wizard(h):
@@ -68,6 +69,10 @@ def _note_step(h, device):
     Best effort: a failed write only leaves the screen one step behind."""
     step = steps.for_path(urlsplit(h.path).path)
     if step is None:
+        return
+    # A frame that shows photos never takes a plane step: its screen keeps
+    # the step it is really on.
+    if step.key in steps.PLANE_STEP_KEYS and device_scope.photo_mode(device):
         return
     try:
         wizard_state.note_step(device.state_dir, step.number)

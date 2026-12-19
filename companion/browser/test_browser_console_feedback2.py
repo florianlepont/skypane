@@ -204,7 +204,7 @@ def test_the_menu_dot_is_as_small_as_the_other_dots(new_context, rig):
 
 # --- 14 and 17. settings: key | description | control -----------------------------------------
 
-_SETTINGS = """() => [...document.querySelectorAll('#fleet-section-settings .fleet-tiles--rows > li')].map(li => {
+_SETTINGS = """() => [...document.querySelectorAll('#fleet-section-settings .config-form .fleet-tiles--rows > li')].map(li => {
   const tile = li.querySelector('.fleet-tile'), t = tile.getBoundingClientRect();
   const box = e => { if (!e || !e.getClientRects().length) { return null; }
     const r = e.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom,

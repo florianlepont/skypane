@@ -345,14 +345,14 @@ def _prepare_events(state_dir):
     try:
         fx.fleet_ops.prepare_commit(
             conn, state_dir, "02:00:00:00:00:01", fx.hardware.LEGACY_KEY, _RUNNING,
-            "ab" * 32, actor)
+            "ab" * 32, actor, profile="plane")
         fx.fleet_ops.prepare_commit(
             conn, state_dir, fx.MAC_PENDING, fx.hardware.LEGACY_KEY, _RUNNING,
             "cd" * 32, actor, replace=True)
         with pytest.raises(fx.fleet_ops.PrepareRefused):
             fx.fleet_ops.prepare_commit(
                 conn, state_dir, fx.MAC_LIVE, fx.hardware.LEGACY_KEY, _RUNNING,
-                "ef" * 32, actor)
+                "ef" * 32, actor, profile="plane")
     finally:
         conn.close()
 
@@ -417,7 +417,7 @@ def _prepared_label(state_dir):
     try:
         done = fx.fleet_ops.prepare_commit(
             conn, state_dir, "02:00:00:00:00:01", fx.hardware.LEGACY_KEY, _RUNNING,
-            "ab" * 32, fx.ACTOR)
+            "ab" * 32, fx.ACTOR, profile="plane")
     finally:
         conn.close()
     return done.label_id

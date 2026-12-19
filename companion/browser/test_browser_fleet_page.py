@@ -206,10 +206,10 @@ def test_a_frame_that_never_woke_keeps_its_state_text_inside_the_card_and_its_bu
     try:
         page.wait_for_function("() => document.readyState === 'complete'")
         # A frame that never woke has one State tile (Last contact: Never) and the Settings
-        # section three (connection frequency, image refresh, LED) plus the administrator's
-        # Debug mode row, drawn hidden until a debugging period is chosen; their text stays
-        # inside them, as does the Access group's.
-        assert page.locator(".fleet-tile").count() == 5
+        # section four (profile, connection frequency, image refresh, LED) plus the
+        # administrator's Debug mode row, drawn hidden until a debugging period is chosen; their
+        # text stays inside them, as does the Access group's.
+        assert page.locator(".fleet-tile").count() == 6
         # The Console rows (a phone's too) are flat and have no card edge to inset from, so the
         # text only has to stay inside the block.
         read = page.evaluate(_TEXT_INSET, [".fleet-group, .fleet-tile", 0])

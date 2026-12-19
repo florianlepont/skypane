@@ -38,7 +38,8 @@ def _style_page(h, status, device, chosen=None, error=None):
     if colour not in look_page.COLOUR_IDS:
         colour = look_page.COLOUR_IDS[0]
     return h.send_html(status, look_page.render_style(
-        h._resolved_ui_theme(), steps.previous_route("style"), chosen, colour, error))
+        h._resolved_ui_theme(), steps.previous_route("style", photo=device_scope.photo_mode(device)),
+        chosen, colour, error))
 
 
 def _colour_page(h, status, device, chosen=None, error=None):
@@ -47,13 +48,15 @@ def _colour_page(h, status, device, chosen=None, error=None):
     if chosen not in look_page.COLOUR_IDS:
         chosen = look_page.COLOUR_IDS[0]
     return h.send_html(status, look_page.render_colour(
-        h._resolved_ui_theme(), steps.previous_route("colour"), layout_id, chosen, error))
+        h._resolved_ui_theme(), steps.previous_route("colour", photo=device_scope.photo_mode(device)),
+        layout_id, chosen, error))
 
 
 def _choice_get(render):
     def handle(h, m):
         _principal, device = flow.open_wizard(h)
-        if device is None:
+        # A frame that shows photos is never asked a plane choice.
+        if device is None or device_scope.photo_mode(device):
             return h.redirect(steps.START_ROUTE)
         return render(h, 200, device)
     return handle
@@ -64,7 +67,7 @@ def _choice_post(step_key, field, ids, render, save):
     marked chosen, then on to the next step; the page again on a refusal."""
     def handle(h, m):
         _principal, device = flow.open_wizard(h)
-        if device is None:
+        if device is None or device_scope.photo_mode(device):
             return h.redirect(steps.START_ROUTE)
         value = h.read_form().get(field)
         if value not in ids:
@@ -74,7 +77,7 @@ def _choice_post(step_key, field, ids, render, save):
             wizard_state.mark_chosen(device.state_dir, step_key)
         except (ValueError, OSError):
             return render(h, 503, device, value, look_page.UNAVAILABLE)
-        return h.redirect(steps.next_route(step_key))
+        return h.redirect(steps.next_route(step_key, photo=device_scope.photo_mode(device)))
     return handle
 
 
@@ -125,7 +128,9 @@ def handle_ready_get(h, m):
     except OSError:
         pass
     return h.send_html(200, ready_page.render(
-        h._resolved_ui_theme(), steps.previous_route(steps.READY_KEY), _picture_src(device),
+        h._resolved_ui_theme(),
+        steps.previous_route(steps.READY_KEY, photo=device_scope.photo_mode(device)),
+        _picture_src(device),
         updating=_updating(h, device, int(time.time()))))
 
 

@@ -593,7 +593,7 @@ def _prepared_pending(state_dir):
         done = fleet_ops.prepare_commit(
             conn, state_dir, fp.CHIP_MAC, hardware.LEGACY_KEY, fp.RELEASE_TAG,
             hashlib.sha256(b"fake-enrolment-secret-before").hexdigest(),
-            fleet_db.AuditActor(None, "test", "127.0.0.1"))
+            fleet_db.AuditActor(None, "test", "127.0.0.1"), profile="plane")
     finally:
         conn.close()
     directory = fleet_ops.pairing_dir(state_dir, done.pending_id)

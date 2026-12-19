@@ -289,9 +289,13 @@ def _user_can_open(route):
 def _personal_routes(pages):
     """Each of `pages` a user may open, in order. A signed-in principal sees
     them only while the request scope holds at least one frame; a render
-    with no principal is a bare shell and lists them unscoped."""
+    with no principal is a bare shell and lists them unscoped. A frame that
+    shows photos keeps Home alone."""
     if prefs.current_principal() is not None and not device_scope.current_devices():
         return []
+    # A frame that shows photos has no plane pages to go to: Home only.
+    if device_scope.photo_mode(device_scope.current_device()):
+        pages = tuple(route for route in pages if route == HOME_ROUTE)
     return [route for route in pages if _user_can_open(route)]
 
 

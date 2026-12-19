@@ -23,10 +23,12 @@ EMAIL_ROUTE = START_ROUTE + "/address"
 class State(NamedTuple):
     """What the steps are read from: the owner's (first, last) names, the
     steps whose choice was saved, and whether the frame was served its
-    picture after the last choice."""
+    picture after the last choice. `photo`: the frame shows photos, so the
+    plane choices (place, style, colour) are not asked and count as done."""
     names: tuple[str, str]
     chosen: frozenset[str]
     first_image: bool = False
+    photo: bool = False
 
 
 class Step(NamedTuple):
@@ -34,6 +36,16 @@ class Step(NamedTuple):
     route: str
     number: int  # its part of the 9-part step bar
     done: Callable[[State], bool]
+
+
+# The steps that choose how planes are shown: skipped for a frame that shows
+# photos.
+PLANE_STEP_KEYS = frozenset({"place", "style", "colour"})
+
+
+def _plane_choice(key: str) -> Callable[[State], bool]:
+    """Done once the owner saved the choice, or at once for a photo frame."""
+    return lambda state: state.photo or key in state.chosen
 
 
 def _named(state: State) -> bool:
@@ -49,11 +61,11 @@ STEPS: tuple[Step, ...] = (
     Step("frame_name", wizard_frame_name_page.FRAME_NAME_ROUTE, wizard_frame_name_page.STEP,
          lambda state: "frame_name" in state.chosen),
     Step("place", wizard_place_page.PLACE_ROUTE, wizard_place_page.STEP,
-         lambda state: "place" in state.chosen),
+         _plane_choice("place")),
     Step("style", wizard_look_page.STYLE_ROUTE, wizard_look_page.STYLE_STEP,
-         lambda state: "style" in state.chosen),
+         _plane_choice("style")),
     Step("colour", wizard_look_page.COLOUR_ROUTE, wizard_look_page.COLOUR_STEP,
-         lambda state: "colour" in state.chosen),
+         _plane_choice("colour")),
     # Last: done once the frame was served its own picture; leaving the page
     # earlier with "See my frame" closes the wizard too.
     Step("ready", wizard_ready_page.READY_ROUTE, wizard_ready_page.STEP,
@@ -78,16 +90,22 @@ def for_path(path: str) -> Step | None:
     return None
 
 
-def previous_route(key: str) -> str | None:
+def _walked(key: str, photo: bool) -> tuple[list[Step], int]:
+    """The steps the person walks through, and the index of `key` in them.
+    A photo frame skips the plane steps; `key` itself always stays."""
+    walked = [step for step in STEPS
+              if not (photo and step.key in PLANE_STEP_KEYS) or step.key == key]
+    return walked, [step.key for step in walked].index(key)
+
+
+def previous_route(key: str, photo: bool = False) -> str | None:
     """The page Back leads to from step `key`; None for the first step."""
-    keys = [step.key for step in STEPS]
-    index = keys.index(key)
-    return STEPS[index - 1].route if index > 0 else None
+    walked, index = _walked(key, photo)
+    return walked[index - 1].route if index > 0 else None
 
 
-def next_route(key: str) -> str:
+def next_route(key: str, photo: bool = False) -> str:
     """Where Continue leads from step `key`: the next step, or the wizard's
     start for the last one (which then sends the person on)."""
-    keys = [step.key for step in STEPS]
-    index = keys.index(key)
-    return STEPS[index + 1].route if index + 1 < len(STEPS) else START_ROUTE
+    walked, index = _walked(key, photo)
+    return walked[index + 1].route if index + 1 < len(walked) else START_ROUTE

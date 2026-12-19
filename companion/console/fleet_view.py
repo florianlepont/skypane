@@ -53,8 +53,8 @@ FRAME_HREF_PREFIX = "/fleet?%s=" % FRAME_QUERY
 def page_scripts(system=False):
     """The scripts the embedded blocks need: the settings form's dirty bar, value
     controls and the Diagnostic LED quick switch, plus the Install and Revert
-    question dialog on a frame's page, or the System view's registry table copy, filter and
-    lookup helpers on the System view."""
+    question dialog and the Profile row's confirmation on a frame's page, or the System
+    view's registry table copy, filter and lookup helpers on the System view."""
     from companion.ui import base as ui_base
     base = (
         ui_base.DIRTY_STATE_SCRIPT_SRC, ui_base.FRESHNESS_SCRIPT_SRC,
@@ -63,7 +63,7 @@ def page_scripts(system=False):
         return (
             ui_base.UPDATE_QUESTION_SCRIPT_SRC, ui_base.LIST_FILTER_SCRIPT_SRC,
             ui_base.FLEET_ANCHORS_SCRIPT_SRC, ui_base.COPY_BUTTON_SCRIPT_SRC,
-            ui_base.CALIBRATION_PHOTO_SCRIPT_SRC) + base
+            ui_base.CALIBRATION_PHOTO_SCRIPT_SRC, ui_base.PROFILE_CHOICE_SCRIPT_SRC) + base
     return (
         ui_base.COPY_BUTTON_SCRIPT_SRC, ui_base.LIST_FILTER_SCRIPT_SRC,
         ui_base.PANEL_LOOKUP_SCRIPT_SRC) + base
@@ -154,6 +154,12 @@ def _tiles_block(heading_msg, content_html, extra_class, slug):
         ui_groups.section_label(i18n.t(heading_msg), "fleet-block-" + slug), content_html)
 
 
+def settings_section_html(content_html):
+    """A Settings section holding `content_html` (a run of tile lists), for a pending
+    frame's page."""
+    return _tiles_block(_SETTINGS_HEADING, content_html, " fleet-block--settings", SECTION_SETTINGS)
+
+
 def _item(content_html, flush=False):
     """Free content (forms, the battery row, version cards) as one item of a
     block's group; the hairline above it is drawn by the group."""
@@ -203,6 +209,29 @@ def _wifi_row_html(ctx, device, view, contacted=True):
     wifi = wifi_change.view_for(ctx, device, firmware_frames.frame_update_for(ctx, device))
     item = wifi_change_card.console_row_html(wifi, fleet_options.display_name(row))
     return '<ul class="fleet-wifi-list">%s</ul>' % item if item else ""
+
+
+def _settings_block(ctx, device, view, settings_html, contacted):
+    """The Settings section: the Profile row first (its own form), the settings form, then
+    the Change Wi-Fi row. The Profile row's dialogs come from `_profile_dialogs`."""
+    from companion.pages import frame_profile_row
+    from companion.ui import components as ui_components
+    row = next((r for r in view.rows if r.frame_id == device.id), None)
+    profile_html = frame_profile_row.row_html(row, ui_components.csrf_field()) if row else ""
+    return _tiles_block(
+        _SETTINGS_HEADING,
+        profile_html + settings_html + _wifi_row_html(ctx, device, view, contacted),
+        " fleet-block--settings", SECTION_SETTINGS)
+
+
+def _profile_dialogs(device, view):
+    """The Profile row's confirmation dialogs. They close the list of sections: the page's
+    entrance staggers the first six children of that list (`:nth-child`), so a dialog between
+    two sections would push a later section out of the entrance."""
+    from companion.pages import frame_profile_row
+    from companion.ui import components as ui_components
+    row = next((r for r in view.rows if r.frame_id == device.id), None)
+    return frame_profile_row.dialogs_html(row, ui_components.csrf_field()) if row else ""
 
 
 def _options_block(ctx, device, view, contacted=True):
@@ -291,14 +320,12 @@ def frame_html(ctx, device, view, header_html="", focus="", period=None):
         # keyboard order is the order on screen.
         blocks = (
             fleet_tiles.tiles_section_html(device.id, tiles, firmware)
-            + _tiles_block(
-                _SETTINGS_HEADING,
-                settings_html + _wifi_row_html(ctx, device, view, contacted),
-                " fleet-block--settings", "settings")
+            + _settings_block(ctx, device, view, settings_html, contacted)
             + _access_block(device, view.access, view)
             + _options_block(ctx, device, view, contacted)
             + _ids_block(device, view)
-            + _diag_block(ctx, device, frame_health.parse_period(period)))
+            + _diag_block(ctx, device, frame_health.parse_period(period))
+            + _profile_dialogs(device, view))
     return (
         '<div class="fleet-frame">' + header_html
         + '<div class="fleet-blocks"%s>%s</div></div>' % (

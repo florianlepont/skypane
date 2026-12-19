@@ -83,7 +83,7 @@ def sweep_rig(module_app_server_factory, tmp_path_factory):
         try:
             prepared.append(fleet_ops.prepare_commit(
                 conn, state_dir, "02:00:00:00:00:01", fp.LIVE_TYPE, "fw-v1.2.2", "ab" * 32,
-                fx.ACTOR, environ={oidc.ENV_PUBLIC_URL: ORIGIN}).label_id)
+                fx.ACTOR, environ={oidc.ENV_PUBLIC_URL: ORIGIN}, profile="plane").label_id)
         finally:
             conn.close()
 

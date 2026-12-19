@@ -78,6 +78,20 @@ offline (no contact).
   `motion.js` counts numbers up once. The ambient loops rest when the page is idle
   (`html[data-ambient="rest"]`).
 
+**Home of a Photo frame** (`pages/home_photo_card.py`, `style-home.css`; a frame whose profile is Photo, or Both with
+`display_mode` photo, `device_scope.photo_mode`). The usual flight card drawn empty: the same
+`section.home-flight.home-flight--portrait` (`--landscape` and `data-frame-shape="landscape"` for the 7.3 in frame)
+with a visually hidden "Photos" `h2#home-flight`. The picture slot keeps the frame's orientation and holds
+`.preview-frame__image.photo-empty` (`role="img"`, "No photo yet" / « Aucune photo pour l’instant »): a `--glass-solid`
+box with no shimmer and 10% padding around a mat (`.photo-empty__mat`: a 5% text tint, a 10% hairline, a 2px radius)
+with a 24px `icon-picture` at 30% ink and `.photo-empty__text` "This frame will show your photos" / « Ce cadre affichera
+vos photos » (12px, 70% ink). The meta column carries the flight-type pill (`.home-flight__badge`) with `icon-picture`
+and "Photos", then the muted `.home-flight__details` line "Uploading photos is coming soon." / « L’envoi de photos
+arrive bientôt. ». No cycle ring, no countdown, no place pill, no statistics card, no recent-flights strip; the Screen,
+Quiet hours, Feedback and Battery pills stay. The quiet-hours dialog's zone sentence has no Location link ("Time zone:
+{zone}." / « Fuseau : {zone}. »). No animation runs on the empty slot. A Plane or Both-on-plane frame's Home is
+unchanged.
+
 ## Flights (`pages/history_page.py`, `style-flights.css`)
 
 - Under the title the shared filter controls (`ui.filter.controls_html`): search, sort and an info
@@ -359,6 +373,20 @@ key-value rows of 34px, the section headings use the 11px bold uppercase voice, 
 gap. A version is one 34px line (status dot, mono version, its chips, date and age, the notes toggle, the quiet
 Install or Revert at the right). Every button is 28px and the Releases type chooser and the policy page's type strip are 28px tracks (the promote version keeps its 28px mono size); the rollout bar keeps every segment colour and the three counts in words, with
 Pause, Stop promotion, the Critical and Paused chips and every button colour exactly as the pages draw them. Touch: see [console.md](console.md#touch).
+- **Profile row** (`pages/frame_profile_row.py`, `static/profile-choice.js`; first row of a live frame's Settings section,
+  and the only row of a pending frame's own Settings section, after its State; a retired frame and the Fleet list show
+  none): `icon-eye`, "Profile" / « Profil » and "What the frame shows" / « Ce que le cadre affiche », then its own form
+  (`form.profile-choice-form`, posting to `/fleet/frames/<d_ or p_ id>/profile`) holding `.profile-choice`, a
+  `role="radiogroup"` of three tiles `.profile-choice__option`: Photo (`icon-picture`), Plane / Avion (`icon-plane`) and
+  Both / Les deux (both icons in `.profile-choice__icons`), with the muted `.profile-choice__hint` "early testers" /
+  « premiers testeurs » under Both. Each tile is a native radio (`.profile-choice__input`) laid invisibly over the whole
+  tile, so arrow keys move as native radios do; a frame with no stored profile shows Plane. Idle tiles use the segmented
+  control's `--seg-edge` / `--glass-solid` / `--radius-control`; the checked tile `--seg-selected-bg/fg`,
+  `--shadow-control`, `--weight-semibold`. Choosing another tile puts the stored one back at once and opens that
+  target's compact confirmation (the Tools-dialog shape, not red, a cross, "Change “<name>” to <profile>?", an effects
+  box, Cancel and "Change profile" focused); the tile moves only after the change is saved ("Profile changed" toast,
+  one Activity line). The dialogs follow the page's sections. Without script a `<noscript>` "Change" / « Modifier »
+  submit posts the checked radio.
 - **Settings and Access:** Settings are edited inline and saved through the Save bar. Access is one
   compact section: the owner with Reassign, the co-managers and one Add control (no helper
   sentences; the long wording lives in the confirmation dialogs). The personal side's access list
@@ -428,7 +456,8 @@ A pending frame's screen opens on its one action, Pair frame with "Ready to pair
 frame's order: the title, Identity (Console only: Pairing ID, MAC address, Label ID), State (Hardware by its short
 name, Software and Battery from the preparation record when the frame was prepared from the console, First contact
 with an 8px amber dot and Waiting / Enrolled, green once Seen) and Tools (the live frame's rows that apply: Label,
-with its Print… button, when the frame has a label, and Factory reset; no settings or history to reset). The Prepare a frame finished panel shows the
+with its Print… button, when the frame has a label, and Factory reset; no settings or history to reset). A pending
+frame's State is followed by a Settings section holding the Profile row alone. The Prepare a frame finished panel shows the
 same Battery and First contact rows. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
 
 **Console from 960px:** System is a compact list of expandable rows in place of the tiles and the topic groups
@@ -646,7 +675,13 @@ numbered steps and a fourth, the self-test (see "Self-test step" below), in an `
 - `later`: not shown (`display: none`).
 Step 1 "Setup" (FR "Configuration") holds a one-sentence help, the type picker, the release picker (with a
 "Recommended" pill beside its label when the shown release is the registry's recommended one, from the
-policy data and never invented) and a full-width primary "Continue" button. Step 2 "Connection" (FR "Branchement") holds
+policy data and never invented), on Prepare only the required native Profile select (`select#prepare-profile`,
+label "Profile" / « Profil », after Release: a first `value=""` option "Choose…" / « Choisir… » selected and disabled,
+then Photo, Plane / Avion and "Both – early testers only" / « Les deux – premiers testeurs uniquement »; nothing is
+chosen for the administrator) and a full-width primary "Continue" button, disabled until a profile is chosen. The
+collapsed line names it ("Setup · 13.3 in frame (EE02), Plane, version 1.2.2"), Back keeps it, "Prepare the next
+frame" returns it to Choose… and reopens step 1, and a commit refused for a missing profile shows "Not prepared" with
+"Choose the frame's profile, then try again.". Factory reset has no Profile field and keeps the stored profile. Step 2 "Connection" (FR "Branchement") holds
 the plug-in instructions and a full-width primary "Connect the frame" button (it opens the browser's port
 chooser). Step 3 "Installation" (the Reset page calls it "Reset") holds a `dl.prepare-facts` of three rows (Chip, Type, Address; the
 address is a read-only `output`, never an input), no typed field (the page has none; there is no battery pack
@@ -675,9 +710,9 @@ panel is headed "Frame ready" with a check badge, then a `dl.prepare-facts` of t
 recorded pack, hidden when there is none, as on the Reset page) and First contact (an 8px amber dot and
 "Waiting", then Enrolled, Seen with the firmware version, Paired, the dot green once seen or paired) that the
 script polls every five seconds for about ten minutes, then, 16px below, an actions row: a primary "Print the label" link (opens the label page in a new tab) and a secondary
-"Prepare the next frame" button, which returns to step 2 for the next frame on the same cable (the
-hardware type and release stay chosen; the address, alert, status, terminal and finished panel are
-cleared). A secondary "Open in Fleet" link follows them (also on the Reset a frame page): the script points it at
+"Prepare the next frame" button, which returns to step 1 with the profile back at Choose… for the next
+frame on the same cable (the hardware type and release stay chosen; the address, alert, status, terminal and
+finished panel are cleared). A secondary "Open in Fleet" link follows them (also on the Reset a frame page): the script points it at
 the frame's own Fleet page (`/fleet?frame=<id>`, from the commit answer's `frame_id`), so the page is never a dead end. A frame with no stored wake interval reads out the deployed cadence with the Default tag ("30 s" when it is under a minute) instead of a dash.
 
 **Progress of a write.** From the first byte written to the registration, step 3 shows only the progress block

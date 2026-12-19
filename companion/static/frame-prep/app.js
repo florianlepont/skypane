@@ -107,14 +107,17 @@ class StepError extends Error {
     this.status = (cause && cause.status) || 0;
     this.wait = (cause && cause.wait) || "";
     this.detail = (cause && cause.detail) || "";
+    this.reason = (cause && cause.reason) || "";
   }
 }
 
 class HttpError extends Error {
-  constructor(status, retryAfter) {
+  constructor(status, retryAfter, reason) {
     super("request failed");
     this.status = status;
     this.wait = WAIT_SECONDS.test(retryAfter || "") ? String(parseInt(retryAfter, 10)) : "";
+    // The refusal's own word ("profile"), when the answer named one.
+    this.reason = typeof reason === "string" ? reason : "";
   }
 }
 
@@ -405,6 +408,8 @@ function elements() {
     bodies,
     type: byId("prepare-type"),
     release: byId("prepare-release"),
+    // Only on the Prepare page: a reset keeps the frame's profile.
+    profile: byId("prepare-profile"),
     recommended: byId("prepare-recommended"),
     summary: byId("prepare-summary-type"),
     summaryCheck: byId("prepare-summary-check"),
@@ -558,11 +563,19 @@ function start() {
     return ui.release.value.replace(/^fw-v/, "");
   }
 
-  /** The line a finished first step collapses to: the type and the release. */
+  /** The line a finished first step collapses to: the type, the profile's
+   * plain name (Prepare only) and the release. */
   function summaryText() {
     const chosen = ui.type.selectedOptions[0];
     const name = chosen ? chosen.dataset.short || chosen.dataset.name : "";
-    return fill(fill(texts.summary_type, name), versionText());
+    if (!ui.profile) return fill(fill(texts.summary_type, name), versionText());
+    const profile = ui.profile.value ? ui.profile.selectedOptions[0].dataset.short : "";
+    return fill(fill(fill(texts.summary_type_profile, name), profile), versionText());
+  }
+
+  /** Whether step 1 still waits for its profile: never on the reset page. */
+  function profileMissing() {
+    return Boolean(ui.profile) && !ui.profile.value;
   }
 
   /** Everything visible, as a function of the model and the session. */
@@ -602,7 +615,8 @@ function start() {
     const locked = unsupported || model.busy;
     ui.type.disabled = locked;
     ui.release.disabled = locked;
-    ui.next.disabled = locked || !session.files;
+    if (ui.profile) ui.profile.disabled = locked;
+    ui.next.disabled = locked || !session.files || profileMissing();
     ui.connect.disabled = locked || !session.files;
     ui.go.disabled = locked || !run.ready || (reset && !confirmed());
     if (ui.confirm) ui.confirm.disabled = locked || !run.ready;
@@ -708,6 +722,20 @@ function start() {
     return response.json();
   }
 
+  /** Like post, and a refusal carries the word its answer names (`error`). */
+  async function postNamed(url, fields) {
+    const response = await postRaw(url, fields);
+    if (response.ok) return response.json();
+    let reason = "";
+    try {
+      const body = await response.json();
+      reason = body && typeof body.error === "string" ? body.error : "";
+    } catch (_error) {
+      reason = "";
+    }
+    throw new HttpError(response.status, response.headers.get("Retry-After"), reason);
+  }
+
   async function fetchBytes(url) {
     const response = await fetch(url, { credentials: "same-origin", cache: "no-store" });
     if (!response.ok) throw new Error("request failed");
@@ -756,6 +784,7 @@ function start() {
   }
 
   function failureText(error) {
+    if (error.step === "commit" && error.reason === "profile") return texts.profile_refused;
     if (error.step === "check" && error.status === 503) return texts.failed_check_unavailable;
     if (error.step === "check" && error.status === 429) {
       return error.wait ? fill(texts.failed_throttled, error.wait) : texts.failed_throttled_soon;
@@ -950,6 +979,15 @@ function start() {
     });
   }
 
+  /** Prepare the next frame: a new run, and on the Prepare page step 1 opens
+   * again with no profile chosen, so every frame gets one someone picked. */
+  function nextFrame() {
+    beginRun();
+    if (!ui.profile) return;
+    ui.profile.value = "";
+    show({ started: false, status: "" });
+  }
+
   /** Back from step 3 to step 2: the port is released, then a new run. */
   async function backToPort() {
     dropRun();
@@ -1128,7 +1166,8 @@ function start() {
         secret_sha256: secretHash,
         claim_sha256: claimHash,
       };
-      committed = await step("commit", () => post(config.commitUrl, fields));
+      if (ui.profile) fields.profile = ui.profile.value;
+      committed = await step("commit", () => postNamed(config.commitUrl, fields));
       enterStage(describeEvent({ stage: "restart" }));
     } catch (error) {
       failure = error instanceof StepError ? error : new StepError("write");
@@ -1310,7 +1349,8 @@ function start() {
   ui.next.addEventListener("click", () => show({ started: true, status: texts.ready_to_connect }));
   ui.connect.addEventListener("click", guarded(chooseFrame));
   ui.retry.addEventListener("click", guarded(chooseFrame));
-  ui.another.addEventListener("click", beginRun);
+  ui.another.addEventListener("click", nextFrame);
+  if (ui.profile) ui.profile.addEventListener("change", render);
   ui.backType.addEventListener("click", backToType);
   ui.backPort.addEventListener("click", guarded(backToPort));
   if (ui.confirm) ui.confirm.addEventListener("input", render);

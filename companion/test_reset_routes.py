@@ -19,7 +19,7 @@ from companion import prefs
 from companion.console import prepare as console_prepare
 from companion.console import reset as console_reset
 from companion_app_server import DEFAULT_PUBLIC_URL, http_request, with_csrf
-from server import device_dirs, fleet_db, fleet_ops, hardware
+from server import device_dirs, fleet_db, fleet_ops, frame_profile, hardware
 
 LIVE = hardware.LEGACY_KEY
 TAG = "fw-v1.2.2"
@@ -68,9 +68,10 @@ def _commit(server, cookie, **fields):
     return status, headers, json.loads(body)
 
 
-def _prepare_commit(server, cookie, mac, secret_hash=OLD_HASH):
+def _prepare_commit(server, cookie, mac, secret_hash=OLD_HASH, profile="plane"):
     status, _headers, body = fx.post(server, cookie, console_prepare.COMMIT_PATH, {
-        "mac": mac, "hardware_type": LIVE, "release": TAG, "secret_sha256": secret_hash})
+        "mac": mac, "hardware_type": LIVE, "release": TAG, "secret_sha256": secret_hash,
+        "profile": profile})
     assert status == 200
     return json.loads(body)["label_id"]
 
@@ -429,7 +430,7 @@ def test_prepare_cannot_reset_a_pending_or_registered_frame(rig, monkeypatch, ex
     for mac in (fx.MAC_PENDING, fx.MAC_OWNED):
         status, _headers, body = fx.post(server, cookie, console_prepare.COMMIT_PATH, {
             "mac": mac, "hardware_type": LIVE, "release": TAG,
-            "secret_sha256": NEW_HASH, **extra})
+            "secret_sha256": NEW_HASH, "profile": "plane", **extra})
         answer = json.loads(body)
         if extra:
             assert (status, answer) == (400, {"error": "invalid_request"})
@@ -719,3 +720,35 @@ def test_reset_no_secret_in_output_nothing_canary_shaped_is_stored_or_printed(
             continue
     assert CANARY.encode() not in stored
     assert CANARY not in server.read_stdout()
+
+
+# ---- the frame's profile -----------------------------------------------------
+
+
+def _profile_of(state_dir, mac):
+    conn = fleet_db.connect_readonly(state_dir)
+    try:
+        return frame_profile.profile_of(conn, mac)
+    finally:
+        conn.close()
+
+
+def test_reset_profile_a_reset_keeps_the_stored_profile(rig):
+    server, cookie, _seed = rig
+    _prepare_commit(server, cookie, NEW_MAC, profile="photo")
+    status, _headers, answer = _commit(server, cookie, mac=NEW_MAC)
+    assert (status, answer["mode"]) == (200, "replace_pending")
+    assert _profile_of(server.state_dir, NEW_MAC) == "photo"
+    (row,) = fx.audit_rows(server.state_dir, "frame.reset")
+    assert "profile" not in json.loads(row["detail"])
+
+
+@pytest.mark.parametrize("profile", ["photo", "plane", "both", ""])
+def test_reset_profile_a_posted_profile_is_refused_like_any_unknown_field(rig, profile):
+    server, cookie, _seed = rig
+    _prepare_commit(server, cookie, NEW_MAC, profile="both")
+    before = [line for line in _logical(server.state_dir) if "audit_log" not in line]
+    status, _headers, answer = _commit(server, cookie, mac=NEW_MAC, profile=profile)
+    assert (status, answer) == (400, {"error": "invalid_request"})
+    assert [line for line in _logical(server.state_dir) if "audit_log" not in line] == before
+    assert _profile_of(server.state_dir, NEW_MAC) == "both"

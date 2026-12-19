@@ -448,3 +448,14 @@ def test_wording_the_prepare_alert_link_is_in_both_languages(rig):
         assert config["texts"]["reset_link"] == text
         assert config["resetUrl"] == "/fleet/reset"
     assert prepare_page.SCRIPT_TEXTS["reset_link"]
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
+def test_reset_page_states_a_reset_asks_for_no_profile(rig, lang):
+    server, cookie = rig
+    page = _page(server, cookie, lang=lang)[2]
+    assert 'id="prepare-profile"' not in page and 'name="profile"' not in page
+    step = _steps(page)[0][2]
+    assert 'for="prepare-profile"' not in step
+    assert ">Profile<" not in step and ">Profil<" not in step
+    assert "profile" not in html.unescape(step).lower()

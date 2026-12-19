@@ -144,7 +144,9 @@ def test_a_pending_frame_opens_its_own_page_with_the_pairing_action(fleet):
     assert 'data-fleet-mode="other"' in page
     assert 'href="/fleet/pair/%s"' % seed.pending_id in main and "Pair frame" in main
     assert "Choose its hardware and its owner." in main
-    assert "fleet-block--settings" not in main
+    # Its Settings section holds the Profile row alone, never the frame settings form.
+    assert "fleet-block--settings" in main and "profile-choice-form" in main
+    assert 'id="settings-form"' not in main
 
 
 def test_retired_and_pending_frames_never_appear_on_a_frames_page(fleet):
@@ -442,7 +444,8 @@ def test_a_prepared_pending_frame_states_its_release_pack_contact_and_prints_its
     conn = fleet_db.connect(server.state_dir)
     try:
         done = fleet_ops.prepare_commit(
-            conn, server.state_dir, mac, hardware.LEGACY_KEY, "fw-v1.2.2", "a" * 64, fx.ACTOR)
+            conn, server.state_dir, mac, hardware.LEGACY_KEY, "fw-v1.2.2", "a" * 64, fx.ACTOR,
+            profile="plane")
         pending_id = fleet_db.get_pending_by_mac(conn, mac)["id"]
         conn.execute("UPDATE pending_devices SET last_seen_at = 1, fw_version = 'fw-v1.2.2' "
                      "WHERE mac = ?", (mac,))

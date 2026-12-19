@@ -25,7 +25,7 @@ import companion.ui.modal as ui_modal
 import companion.user_view as user_view
 from companion.pages import (
     home_battery_row, home_diag_note, home_feedback, home_flight_card, home_info_panels, home_notice,
-    home_pills, home_recent_strip, home_state, home_stats)
+    home_photo_card, home_pills, home_recent_strip, home_state, home_stats)
 from companion.settings import quiet_hours, wake_interval
 from server import history_db
 from server.plane import name_overrides
@@ -200,6 +200,15 @@ def _notice_html(ctx, status, percent):
     return home_notice.notification_html(facts, status, contact)
 
 
+def _detection_href():
+    """The Location page's time-zone card for the Quiet hours dialog's
+    sentence, or None for a frame that shows photos (it has no Location
+    page)."""
+    if device_scope.photo_mode(device_scope.current_device()):
+        return None
+    return device_scope.scoped(DETECTION_PATH) + "#details"
+
+
 def quiet_hours_dialog_html(ctx, errors=None, submitted=None):
     """The Quiet hours dialog, rendered open when a save was refused. It is
     a sibling of the swapped regions, never inside one, so a background
@@ -211,7 +220,7 @@ def quiet_hours_dialog_html(ctx, errors=None, submitted=None):
         quiet_hours.QUIET_DIALOG_ID, i18n.t(STATE_QUIET_TEXT),
         device_scope.scoped(QUICK_QUIET_HOURS_WINDOW_ACTION, "POST"), layout.csrf_field(),
         quiet_hours.quiet_hours_dialog_body_html(
-            cfg, device_scope.scoped(DETECTION_PATH) + "#details", errors, submitted),
+            cfg, _detection_href(), errors, submitted),
         i18n.t(quiet_hours.QUIET_DIALOG_SAVE_LABEL), i18n.t(CLOSE_LABEL),
         device_scope.scoped(layout.HOME_ROUTE), open_=bool(errors),
         focus_title=True)
@@ -242,17 +251,65 @@ def feedback_dialogs_html(feedback):
         home_feedback.thank_you_html(home) if feedback.sent else "")
 
 
+def _photo_history(ctx):
+    """A frame that shows photos reads only its latest battery reading: no
+    flight, statistics or strip rows are read for it."""
+    reading = _read(ctx, history_db.latest_device_health)
+    if reading is _DB_UNAVAILABLE:
+        return None
+    return SimpleNamespace(rows=[], battery=reading)
+
+
+def _pills_html(ctx, cfg, place, place_href, percent, feedback):
+    """The pills section; `place_href` None leaves the place pill out."""
+    return home_pills.pills_html(
+        cfg, place, place_href, home_battery_row.pill_html(
+            percent, _row_battery_level(ctx, percent),
+            percent is not None and _charging_likely(ctx),
+            home_info_panels.BATTERY_DIALOG_ID),
+        screen_panel_id=home_info_panels.SCREEN_OFF_DIALOG_ID,
+        settings_href=device_scope.scoped(FRAME_SETTINGS_PATH),
+        feedback_html=home_feedback.feedback_pill_html() if feedback.show_pill else "")
+
+
+def _plane_middle_html(ctx, view, history, place, feedback):
+    """The flight card, the pills, the statistics card and the strip."""
+    rows = history.rows if history else []
+    cfg = ctx.device_config or {}
+    profile = device_scope.profile_for(device_scope.current_device())
+    return (
+        home_flight_card.card_html(
+            ctx, rows[0] if rows else None,
+            ring=home_flight_card.ring_html(view.next_triple, ctx.now)
+            if view.status.key == frame_status.KEY_UP_TO_DATE else "",
+            cadence=home_state.card_cadence_html(view.next_triple, ctx.now, view.base_interval_s)
+            if view.in_card else "")
+        + _pills_html(ctx, cfg, place, device_scope.scoped(DETECTION_PATH), view.percent, feedback)
+        + _stats_html(history, ctx.now, cfg)
+        + home_recent_strip.recent_strip_html(
+            rows, ctx.now, ctx.state_dir, ctx.gallery_entries or [], landscape=profile.width > profile.height))
+
+
+def _photo_middle_html(ctx, view, feedback):
+    """The empty photo card and the pills without the place pill."""
+    return (
+        home_photo_card.card_html(ctx)
+        + _pills_html(ctx, ctx.device_config or {}, None, None, view.percent, feedback))
+
+
 def render(ctx, quiet_errors=None, quiet_submitted=None, place=None, feedback=None):
     """Render Home. `quiet_errors`/`quiet_submitted` re-render the Quiet
     hours dialog open after a refused save. `place` is the frame's own
     position row (or None), which the place pill names in position mode.
     `feedback` (a home_feedback.HomeFeedback, None for nothing) decides the
-    Feedback pill, the invitation, the sheet and the thank-you."""
+    Feedback pill, the invitation, the sheet and the thank-you. A frame that
+    shows photos gets the empty photo card and none of the flight blocks."""
     ctx = page_context.coerce(ctx)
     feedback = feedback or home_feedback.HomeFeedback()
-    history = _read_history(ctx, name_overrides.names_by_prefix(ctx.name_overrides))
+    photo = device_scope.photo_mode(device_scope.current_device())
+    history = _photo_history(ctx) if photo else _read_history(
+        ctx, name_overrides.names_by_prefix(ctx.name_overrides))
     rows = history.rows if history else []
-    cfg = ctx.device_config or {}
     next_triple, base_interval_s = home_state.summary(ctx)
     percent = 0 if ctx.battery_critical is True else _battery_percent(
         history.battery if history else None, ctx)
@@ -260,8 +317,10 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None, feedback=No
     # On time, the next-picture lines sit in the flight card beside the
     # picture they are about; with no flight shown they stay under the title.
     in_card = bool(rows) and home_state.cadence_in_card(next_triple, ctx.now, status)
+    view = SimpleNamespace(
+        next_triple=next_triple, base_interval_s=base_interval_s, percent=percent,
+        status=status, in_card=in_card)
     notice = _notice_html(ctx, status, percent)
-    profile = device_scope.profile_for(device_scope.current_device())
     # The silent marker keeps Home on freshness.js's background refresh
     # without a visible freshness line. The page's one h1 is the frame name.
     header = layout.page_header(
@@ -273,23 +332,8 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None, feedback=No
         + home_state.section_html(
             ctx, next_triple, base_interval_s, status, line_in_card=in_card)
         + '<div class="home-facts">' + _facts_html(ctx, notice, feedback) + "</div>"
-        + home_flight_card.card_html(
-            ctx, rows[0] if rows else None,
-            ring=home_flight_card.ring_html(next_triple, ctx.now)
-            if status.key == frame_status.KEY_UP_TO_DATE else "",
-            cadence=home_state.card_cadence_html(next_triple, ctx.now, base_interval_s)
-            if in_card else "")
-        + home_pills.pills_html(
-            cfg, place, device_scope.scoped(DETECTION_PATH), home_battery_row.pill_html(
-                percent, _row_battery_level(ctx, percent),
-                percent is not None and _charging_likely(ctx),
-                home_info_panels.BATTERY_DIALOG_ID),
-            screen_panel_id=home_info_panels.SCREEN_OFF_DIALOG_ID,
-            settings_href=device_scope.scoped(FRAME_SETTINGS_PATH),
-            feedback_html=home_feedback.feedback_pill_html() if feedback.show_pill else "")
-        + _stats_html(history, ctx.now, cfg)
-        + home_recent_strip.recent_strip_html(
-            rows, ctx.now, ctx.state_dir, ctx.gallery_entries or [], landscape=profile.width > profile.height)
+        + (_photo_middle_html(ctx, view, feedback) if photo
+           else _plane_middle_html(ctx, view, history, place, feedback))
         + "</div>"
         + quiet_hours_dialog_html(ctx, quiet_errors, quiet_submitted)
         + feedback_dialogs_html(feedback)

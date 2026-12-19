@@ -16,7 +16,7 @@ import uuid
 import fleet_console_support as fx
 import pytest
 
-from server import device_dirs, fleet_db, fleet_ops, hardware
+from server import device_dirs, fleet_db, fleet_ops, frame_profile, hardware
 
 HW = hardware.LEGACY_KEY
 SECOND = hardware.EVALUATION_KEY
@@ -44,6 +44,10 @@ SECOND_ON = {hardware.SECOND_ENV_VAR: "1"}
 
 def _commit(conn, root, mac=MAC, hardware_type=HW, secret_sha256=HASH, now=1700000000,
             release=RELEASE, actor=ACTOR, environ=None, **options):
+    # A preparation carries the frame's profile unless a test names one (or None); a Reset
+    # (replace=True) carries none.
+    if not options.get("replace"):
+        options.setdefault("profile", "plane")
     return fleet_ops.prepare_commit(
         conn, root, mac, hardware_type, release, secret_sha256, actor,
         now=now, environ=environ, **options)
@@ -141,7 +145,8 @@ def test_commit_registers_a_pending_frame_with_the_posted_hash_and_one_audit_row
         "ok", "pending", result.pending_id)
     detail = json.loads(rows[0]["detail"])
     assert detail == {
-        "hardware_type": HW, "mac": MAC, "release": RELEASE, "mode": "new", "pack_mah": 10000}
+        "hardware_type": HW, "mac": MAC, "release": RELEASE, "mode": "new", "pack_mah": 10000,
+        "profile": "plane"}
     assert HASH not in rows[0]["detail"]
 
 
@@ -641,7 +646,7 @@ def test_audit_rows_carry_allow_listed_facts_and_no_secret(conn, root):
     assert [(r["action"], r["outcome"]) for r in rows] == [
         ("frame.prepare", "ok"), ("frame.prepare", "denied")]
     assert sorted(json.loads(rows[0]["detail"])) == [
-        "hardware_type", "mac", "mode", "pack_mah", "release"]
+        "hardware_type", "mac", "mode", "pack_mah", "profile", "release"]
     assert json.loads(rows[1]["detail"]) == {"reason": "already_registered"}
     text = json.dumps(rows)
     for secret in (HASH, "cd" * 32):
@@ -760,3 +765,80 @@ def test_no_schema_step_and_only_four_tables_change(tmp_path):
         assert fleet_db.meta_get(readonly, "frame_prep:" + MAC) is not None
     finally:
         readonly.close()
+
+
+def _stored_profile(conn, mac=MAC):
+    return fleet_db.meta_get(conn, frame_profile.PROFILE_META_PREFIX + mac)
+
+
+@pytest.mark.parametrize("profile", frame_profile.PROFILES)
+def test_a_preparation_stores_its_profile_and_names_it_in_its_audit_row(conn, root, profile):
+    _commit(conn, root, profile=profile)
+
+    assert _stored_profile(conn) == profile
+    [row] = _audit(conn)
+    assert row["outcome"] == "ok"
+    assert json.loads(row["detail"])["profile"] == profile
+    assert _audit(conn, frame_profile.ACTION_PROFILE) == []
+
+
+@pytest.mark.parametrize("bad", ["other", "", "Photo", "photo\n"])
+def test_an_unknown_profile_is_refused_before_any_write(conn, root, bad):
+    before = fleet_db.dump_logical(conn)
+    with pytest.raises(ValueError):
+        _commit(conn, root, profile=bad)
+    assert fleet_db.dump_logical(conn) == before
+    assert fleet_db.get_pending_by_mac(conn, MAC) is None
+    assert _stored_profile(conn) is None
+
+
+def test_a_reset_with_a_profile_is_refused_before_any_write(conn, root):
+    fx.seed_fleet(root)
+    before = fleet_db.dump_logical(conn)
+    with pytest.raises(ValueError):
+        _commit(conn, root, mac=fx.MAC_PENDING, replace=True, profile="plane")
+    assert fleet_db.dump_logical(conn) == before
+    assert _stored_profile(conn, fx.MAC_PENDING) is None
+
+
+def test_a_reset_keeps_the_stored_profile_and_its_audit_row_names_none(conn, root):
+    fx.seed_fleet(root)
+    frame_profile.set_profile(conn, ACTOR, fx.MAC_PENDING, "photo")
+
+    _commit(conn, root, mac=fx.MAC_PENDING, replace=True)
+
+    assert _stored_profile(conn, fx.MAC_PENDING) == "photo"
+    [row] = _audit(conn, fleet_ops.ACTION_RESET)
+    assert "profile" not in json.loads(row["detail"])
+
+
+def test_a_refused_preparation_stores_no_profile(conn, root):
+    fleet_ops.register_frame(conn, MAC, "cd" * 32, HW, ACTOR)
+    with pytest.raises(fleet_ops.PrepareRefused):
+        _commit(conn, root, profile="photo")
+    assert _stored_profile(conn) is None
+    assert [r["outcome"] for r in _audit(conn)] == ["denied"]
+
+
+def test_an_identical_retry_with_its_profile_writes_nothing_more(conn, root):
+    first = _commit(conn, root, profile="both")
+    after_first = fleet_db.dump_logical(conn)
+
+    second = _commit(conn, root, now=1700009999, profile="both")
+
+    assert second == first
+    assert fleet_db.dump_logical(conn) == after_first
+    assert _stored_profile(conn) == "both"
+
+
+def test_a_preparation_without_profile_is_refused_before_any_write(conn, root):
+    before = fleet_db.dump_logical(conn)
+    with pytest.raises(ValueError):
+        _commit(conn, root, profile=None)
+    with pytest.raises(ValueError):
+        fleet_ops.prepare_commit(conn, root, MAC, HW, RELEASE, HASH, ACTOR, now=1700000000)
+    assert fleet_db.dump_logical(conn) == before
+    assert fleet_db.get_pending_by_mac(conn, MAC) is None
+    assert fleet_db.meta_get(conn, "frame_prep:" + MAC) is None
+    assert _stored_profile(conn) is None
+    assert _audit(conn) == []

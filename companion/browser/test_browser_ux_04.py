@@ -25,7 +25,7 @@ import os
 import pytest
 from PIL import Image
 
-from companion import auth, illustration_normalize
+from companion import auth, frame_profile_text, illustration_normalize
 from companion.pages import airlines_page, config_page
 from companion.settings import redraw_period
 from server import device_config
@@ -761,12 +761,14 @@ def test_a_settings_card_title_renders_identically_on_both_settings_pages(new_co
                     by_page[key].append(entry)
 
         # Clause (a): Display has settings-card titles to compare; the Device settings are
-        # three tiles named like the State tiles, with no card title of their own.
+        # four tiles named like the State tiles (the profile, then the three settings), with no
+        # card title of their own.
         if not by_page["/display"]:
             raise AssertionError(
                 "expected at least one settings-card title on /display, got NONE - a "
                 "comparator with an empty side would pass vacuously")
         allowed_device_texts = [
+            frame_profile_text.ROW_NAME,
             config_page.WAKE_INTERVAL_SECTION_HEADING, redraw_period.REDRAW_LABEL,
             config_page.LED_SECTION_HEADING]
         for labels in tile_labels:

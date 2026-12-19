@@ -118,7 +118,10 @@ class FleetRow(NamedTuple):
     its calibration screen (off, requested or showing; "" when unknown) and
     `calibration_until` the epoch second it ends. `attention` holds a live
     frame's `frame_attention.Reason`s, highest priority first; empty for a
-    frame that needs nothing and for every pending or retired frame."""
+    frame that needs nothing and for every pending or retired frame.
+    `frame_profile` is what a live or pending frame shows (photo, plane or
+    both, as fleet.db stores it); plane for a frame with no stored profile and
+    for every retired frame."""
     kind: str
     frame_id: str
     name: str
@@ -143,6 +146,7 @@ class FleetRow(NamedTuple):
     calibration: str = ""
     calibration_until: int | None = None
     attention: tuple = ()
+    frame_profile: str = "plane"
 
 
 class FleetView(NamedTuple):

@@ -182,6 +182,8 @@ def test_the_fleet_settings_carry_no_detection_card(rig):
     status, page = rig.get("admin", "/fleet?frame=%s" % rig.fleet.owner_device)
     assert status == 200
     assert "detection-card" not in page
+    # The Profile row's confirmations name the location among what a change keeps.
+    page = re.sub(r'<dialog class="modal" id="profile-to-.*?</dialog>', "", page, flags=re.S)
     assert "Location" not in page
     assert "Charles de Gaulle" not in _text(page)
     assert page.index("Diagnostic LED") > 0

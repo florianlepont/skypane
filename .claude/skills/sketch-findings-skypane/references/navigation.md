@@ -16,7 +16,13 @@ bar. The earlier hamburger design lives only in `sources/002-mobile-hamburger-na
 
 The personal pages are one table (`_PERSONAL_PAGES` in `ui/nav.py`) read by both the sidebar
 and the bar, so the two can never disagree: **Home, Flights, Airlines, Style, Location**, then
-Account. The Console pages are likewise one list: **Fleet, Users, Editor, Activity, System**, then
+Account. A frame that shows photos (profile Photo, or Both with `display_mode` photo) keeps **Home** alone, then
+Account: one filter in `nav._personal_routes`, so the sidebar (Home, the Console link for an administrator, Account)
+and the bar (Home + Account for a user, Home + More for an administrator) agree in both languages. Its hidden pages
+and their writes are closed on the server for every person (`companion/photo_gate.py`: Flights, Airlines, Manage
+airlines, Location, Style and its views answer a 303 to that frame's Home; their POSTs write nothing), and its
+getting-started wizard goes name → frame name → ready. A Plane or Both-on-plane frame keeps the full order. The
+Console pages are likewise one list: **Fleet, Users, Editor, Activity, System**, then
 Account. A test pins that the bar labels equal the sidebar labels in the same order, in both
 languages, for an administrator and an owner.
 
@@ -157,5 +163,6 @@ A new page picks its name and, only if it must fit the bar, a short word. French
 - Tests: `test_nav_personal_console.py`, `test_nav_spaces.py`, `test_browser_nav_spaces.py`,
   `test_browser_tab_bar_roles.py`, `test_browser_nav_alignment.py`,
   `test_browser_navigation_assist.py`.
-- Planned: a photo-frame type would make the personal bar depend on the frame type (Home, Photos,
-  Style, Account). Rewrite this file before it lands.
+- The personal bar depends on the frame's profile (see "One page order"): a photo frame lists Home alone until
+  its Photos pages exist. Tests: `test_photo_frame_nav.py`, `test_browser_photo_frame_nav.py`,
+  `test_photo_frame_access.py`.

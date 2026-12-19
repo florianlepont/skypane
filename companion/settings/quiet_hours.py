@@ -656,6 +656,8 @@ QUIET_DIALOG_OFF_ATTR = "data-quiet-off"
 QUIET_DIALOG_ZONE_SENTENCE = i18n.msg(
     "home.quiet_hours_zone_sentence",
     "Time zone: {zone}. Change it in {card}.")
+QUIET_DIALOG_ZONE_SENTENCE_PHOTO = i18n.msg(
+    "home.quiet_hours_zone_sentence_photo", "Time zone: {zone}.")
 
 
 def _dialog_enabled(submitted, current_enabled):
@@ -747,13 +749,25 @@ def _dialog_switch_row_html(enabled):
             button_type="button"))
 
 
+def _zone_sentence_html(zone, detection_href):
+    """The dialog's time-zone sentence: with a link to the Location page's
+    card, or the zone alone when `detection_href` is None."""
+    if detection_href is None:
+        return escape_html(i18n.t(QUIET_DIALOG_ZONE_SENTENCE_PHOTO)).replace(
+            "{zone}", escape_html(timezone_label_text(zone)))
+    link = '<a class="text-link" href="%s">%s</a>' % (
+        escape_html(detection_href), escape_html(i18n.t(TIMEZONE_NOTE_CARD)))
+    return escape_html(i18n.t(QUIET_DIALOG_ZONE_SENTENCE)).replace(
+        "{zone}", escape_html(timezone_label_text(zone))).replace("{card}", link)
+
+
 def quiet_hours_dialog_body_html(cfg, detection_href, errors=None, submitted=None):
     """The fields of the Quiet hours dialog: the "Use quiet hours" switch
     row (script only), the intro, the preset cards, the "Use quiet hours"
     checkbox (the posted field the switch and the cards drive; with a script
     it is hidden, without one it is the visible control and the cards and the
     switch row are hidden), the Start and End tiles and the time-zone
-    sentence with its link. `cfg` is the stored device config; `submitted` (the posted form)
+    sentence with its link (no link when `detection_href` is None). `cfg` is the stored device config; `submitted` (the posted form)
     repopulates the fields after a refusal, escaped, and `errors` maps a
     field name to its message."""
     start = _submitted_or_current(
@@ -762,10 +776,7 @@ def quiet_hours_dialog_body_html(cfg, detection_href, errors=None, submitted=Non
         submitted, "quiet_hours_end", cfg.get("quiet_hours_end") or device_config.DEFAULT_QUIET_HOURS_END)
     enabled = _dialog_enabled(submitted, cfg.get("quiet_hours_enabled") is True)
     zone = device_config.normalise_timezone(cfg.get("timezone"))
-    link = '<a class="text-link" href="%s">%s</a>' % (
-        escape_html(detection_href), escape_html(i18n.t(TIMEZONE_NOTE_CARD)))
-    sentence = escape_html(i18n.t(QUIET_DIALOG_ZONE_SENTENCE)).replace(
-        "{zone}", escape_html(timezone_label_text(zone))).replace("{card}", link)
+    sentence = _zone_sentence_html(zone, detection_href)
     return (
         '%s<div class="quiet-body"%s>'
         '<p class="text-label quiet-intro">%s</p>'

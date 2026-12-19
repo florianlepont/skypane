@@ -130,6 +130,27 @@ def test_device_server_import_never_loads_detection():
         "loading the device server pulled in poll-side modules: %r" % (loaded,))
 
 
+def test_frame_profile_import_loads_nothing_beyond_fleet_db():
+    """Importing server.frame_profile in a fresh interpreter loads no
+    repository module that importing server.fleet_db alone does not, so the
+    device server, the poll and the companion can read a frame's profile
+    without pulling in the hardware registry, the device configuration or
+    any companion code."""
+    script = (
+        "import json, sys\n"
+        "import server.fleet_db\n"
+        "def ours():\n"
+        "    return {n for n in sys.modules if n.split('.')[0] in ('server', 'companion')}\n"
+        "before = ours()\n"
+        "import server.frame_profile\n"
+        "print(json.dumps(sorted(ours() - before - {'server.frame_profile'})))\n"
+    )
+    result = _run_child(script)
+    assert result.returncode == 0, result.stdout + result.stderr
+    extra = json.loads(result.stdout.strip().splitlines()[-1])
+    assert extra == [], "server.frame_profile pulled in: %s" % ", ".join(extra)
+
+
 def _raise_import_error(name):
     raise ImportError("could not import package %s while listing modules" % name)
 

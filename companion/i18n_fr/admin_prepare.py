@@ -27,6 +27,11 @@ MESSAGES = {
     "admin_prepare.step_check": "Installation",
     "admin_prepare.step_type_help":
         "Choisissez le type de matériel du cadre et la version à y écrire.",
+    "admin_prepare.step_type_help_profile":
+        "Choisissez le type de matériel, la version à écrire et le profil du cadre.",
+    "admin_prepare.profile_placeholder": "Choisir…",
+    "admin_prepare.summary_type_profile": "%s, %s, version %s",
+    "admin_prepare.profile_refused": "Choisissez le profil du cadre, puis réessayez.",
     "admin_prepare.port_done": "branché en USB",
     "admin_prepare.continue": "Continuer",
     "admin_prepare.recommended": "Recommandée",

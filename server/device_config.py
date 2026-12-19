@@ -286,10 +286,26 @@ def normalise_redraw_interval_s(value: Any) -> int | None:
     return redraw_policy.normalise_period_s(value)
 
 
+# What a Both frame draws: the same two words as server.frame_profile's
+# MODE_PLANE / MODE_PHOTO and its DISPLAY_MODE_KEY. Kept here rather than
+# imported so this leaf module does not pull in fleet.db.
+DISPLAY_MODE_KEY = "display_mode"
+DISPLAY_MODE_PLANE = "plane"
+DISPLAY_MODE_PHOTO = "photo"
+
+
+def normalise_display_mode(value: Any) -> str:
+    """The display mode `value` names: "photo" only for exactly "photo",
+    "plane" for anything else, absence included.
+    The value only matters for a frame whose administrator-set profile is
+    both (see server.frame_profile.effective_mode)."""
+    return DISPLAY_MODE_PHOTO if value == DISPLAY_MODE_PHOTO else DISPLAY_MODE_PLANE
+
+
 def load_device_config(state_dir: str) -> dict[str, Any]:
     """Read device_config.json; a missing/unreadable/malformed/non-dict
     file falls back to an empty dict, never raises. Always returns all
-    seventeen keys with valid values via the normalise_*() functions above,
+    eighteen keys with valid values via the normalise_*() functions above,
     so a hostile or stale value on disk never reaches a caller.
     `theme_arriving`, `calendar_theme_id` are read with
     `.get()` so an older file missing them resolves to their documented
@@ -300,7 +316,9 @@ def load_device_config(state_dir: str) -> dict[str, Any]:
     `redraw_interval_s` (an offered period or `None`) is a sixth.
     `update_mode` is "auto" when the key is absent and "ask" for any
     stored value other than "auto": an unrecognised value never installs
-    anything without the owner's accept.
+    anything without the owner's accept. `display_mode` is "plane" unless
+    the file holds exactly "photo"; the file carries the key only at
+    "photo", so it is absent at its default.
 
     The loader returns only the registry's own keys, so a key an older
     file still carries (one a removed feature left behind) never reaches
@@ -332,6 +350,7 @@ def load_device_config(state_dir: str) -> dict[str, Any]:
         "update_accepted_version": update_settings.normalise_accepted_version(data.get("update_accepted_version")),
         "redraw_interval_s": normalise_redraw_interval_s(data.get("redraw_interval_s")),
         "redraw_debug_until_s": redraw_policy.normalise_deadline_s(data.get("redraw_debug_until_s")),
+        DISPLAY_MODE_KEY: normalise_display_mode(data.get(DISPLAY_MODE_KEY)),
     }
 
 
@@ -496,7 +515,8 @@ def _merged_config(
     """The dict `save_device_config()` writes (ten keys, plus `timezone`
     only when it differs from `DEFAULT_TIMEZONE` and `detection` only
     when set, `layout` only when it differs from the default, and the
-    update keys and `redraw_interval_s` only when an owner set them): every supplied
+    update keys and `redraw_interval_s` only when an owner set them, and
+    `display_mode` only when the stored one is "photo"): every supplied
     (non-`None`) field wins, everything else carries `current`'s value
     forward. `theme_arriving`'s three-state contract (sentinel clears,
     non-None sets, None carries forward) is unchanged from before the
@@ -546,6 +566,10 @@ def _merged_config(
     new_deadline = _merged_debug_deadline(current, redraw_interval_s, redraw_debug_until_s)
     if new_redraw is not None and new_deadline is not None and redraw_policy.is_debug_period(new_redraw):
         merged["redraw_debug_until_s"] = new_deadline
+    # No save sets the display mode; a stored "photo" is carried forward and
+    # the default is left out, so no existing file gains a key.
+    if current[DISPLAY_MODE_KEY] == DISPLAY_MODE_PHOTO:
+        merged[DISPLAY_MODE_KEY] = DISPLAY_MODE_PHOTO
     return merged
 
 
