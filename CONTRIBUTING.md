@@ -21,6 +21,9 @@ take a few days.
 - Run `./scripts/run-all-tests.sh`, `server/.venv/bin/ruff check .`,
   `server/.venv/bin/mypy`, `scripts/check_comment_history.py check`,
   `scripts/check_spdx_headers.py check`,
+  `scripts/check_image_files.py check` (every tracked image needs a
+  reviewed entry in `scripts/data/image_files.json`, and no photograph is
+  accepted; a test generates the images it needs),
   `scripts/check_function_size.py check --max 80 server stub-server companion deploy scripts adsb-test hardware test-support firmware`,
   `scripts/check-attribution.sh` and
   `scripts/ci_shards.py check --browser-shards <n> --core-shards <n>` (the
@@ -32,7 +35,7 @@ take a few days.
   CI's Linux environment inside a container (see the README's Tests
   section).
 - CI runs these jobs in parallel: static checks (ruff, mypy, the function-size,
-  comment-history and SPDX-header gates, shellcheck, systemd scoring,
+  comment-history, SPDX-header and image-file gates, shellcheck, systemd scoring,
   attribution, and the check that every test file is in exactly one shard), the non-browser tests in
   shards, and the browser tests in shards. One aggregate check named
   `Lint, test, coverage, attribution` needs all of them and checks the
