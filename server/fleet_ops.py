@@ -39,7 +39,8 @@ from contextlib import AbstractContextManager
 from typing import NamedTuple
 
 from server import (
-    device_dirs, fleet_db, hardware, history_archive, wizard_fast, wizard_state,
+    device_dirs, fleet_db, frame_profile, hardware, history_archive, wizard_fast,
+    wizard_state,
 )
 from server.pairing import code as pairing_code
 
@@ -1233,13 +1234,17 @@ def _reset_detail(
     mode: str,
     record: Mapping[str, object],
     applied: _Applied,
+    profile: str | None = None,
 ) -> dict[str, object]:
-    """The audit detail of a commit: what was written and, for a registered
+    """The audit detail of a commit: what was written, the profile chosen
+    with a preparation (absent when none was), and, for a registered
     frame that left its owner's account, who it left (the user id only) and
     how many co-managers went with it. Never a secret, a hash or a name."""
     detail: dict[str, object] = {
         "mac": mac, "hardware_type": hardware_type, "release": release,
         "mode": mode, "pack_mah": record["pack_nominal_mah"]}
+    if profile is not None:
+        detail["profile"] = profile
     if applied.detached is not None:
         device_id, owner, co_managers = applied.detached
         detail.update(
@@ -1260,6 +1265,7 @@ def _commit_in_transaction(
     now: int | None,
     environ: Mapping[str, str] | None,
     replace: bool,
+    profile: str | None = None,
 ) -> tuple[PrepareResult, str | None]:
     verdict = prepare_verdict(conn, state_root, mac, hardware_type, environ)
     preparable = _preparable_type(hardware_type, environ)
@@ -1275,6 +1281,8 @@ def _commit_in_transaction(
         _now(now), environ)
     label_id = str(record["label_id"])
     fleet_db.meta_set(conn, PREPARE_META_PREFIX + mac, json.dumps(record, sort_keys=True))
+    if profile is not None:
+        frame_profile.write_profile(conn, mac, profile)
     fleet_db.meta_set(conn, LABEL_META_PREFIX + label_id, mac)
     target_type, target_id = (
         ("device", applied.detached[0]) if applied.detached is not None
@@ -1282,7 +1290,7 @@ def _commit_in_transaction(
     fleet_db.audit_append(
         conn, actor, ACTION_RESET if replace else ACTION_PREPARE,
         target_type, target_id, "ok",
-        _reset_detail(mac, hardware_type, release, mode, record, applied))
+        _reset_detail(mac, hardware_type, release, mode, record, applied, profile))
     return PrepareResult(label_id, applied.pending_id, None, mode), applied.replaced
 
 
@@ -1308,6 +1316,7 @@ def prepare_commit(
     *,
     replace: bool = False,
     claim_sha256: str | None = None,
+    profile: str | None = None,
 ) -> PrepareResult:
     """Register a frame whose flash was verified, in one transaction.
 
@@ -1324,7 +1333,12 @@ def prepare_commit(
     database error propagates: an unreadable database never yields an
     answer. `claim_sha256`, when given, is the SHA-256 of the frame's claim
     token and is stored on the pending row written here (the token itself
-    never reaches the server)."""
+    never reaches the server).
+
+    `profile`, when given, is what the frame shows (one of
+    frame_profile.PROFILES); it is stored with the preparation in the same
+    transaction and named in its audit row. A Reset never sets one
+    (ValueError) and keeps whatever profile is stored."""
     mac = _prepare_mac(mac)
     # fullmatch: `$` would let a trailing newline through.
     if not _SHA256_RE.fullmatch(secret_sha256):
@@ -1333,12 +1347,16 @@ def prepare_commit(
         raise ValueError("claim_sha256 must be 64 lowercase hex characters")
     if not _RELEASE_RE.fullmatch(release):
         raise ValueError("invalid release name")
+    if profile is not None and profile not in frame_profile.PROFILES:
+        raise ValueError("profile must be one of photo, plane, both")
+    if replace and profile is not None:
+        raise ValueError("a Reset keeps the stored profile and takes none")
     action = ACTION_RESET if replace else ACTION_PREPARE
     try:
         with fleet_db.transaction(conn):
             result, replaced = _commit_in_transaction(
                 conn, state_root, mac, hardware_type, release, secret_sha256,
-                actor, now, environ, replace)
+                actor, now, environ, replace, profile)
             if claim_sha256 is not None and result.pending_id is not None:
                 fleet_db.set_pending_claim(conn, result.pending_id, claim_sha256)
     except PrepareRefused as refusal:
