@@ -79,7 +79,7 @@ def seed_label(state_dir):
     try:
         return fleet_ops.prepare_commit(
             conn, state_dir, _LABEL_MAC, hardware.LEGACY_KEY, "fw-v1.2.2", "ab" * 32,
-            fx.ACTOR).label_id
+            fx.ACTOR, profile="plane").label_id
     finally:
         conn.close()
 

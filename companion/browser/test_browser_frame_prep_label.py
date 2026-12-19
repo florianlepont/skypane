@@ -95,7 +95,8 @@ def rig(app_server_in_process):
     conn = fleet_db.connect(server.state_dir)
     try:
         label_id = fleet_ops.prepare_commit(
-            conn, server.state_dir, MAC, LIVE, "fw-v1.2.2", "ab" * 32, fx.ACTOR).label_id
+            conn, server.state_dir, MAC, LIVE, "fw-v1.2.2", "ab" * 32, fx.ACTOR,
+            profile="plane").label_id
     finally:
         conn.close()
     return server, label_id
@@ -221,7 +222,7 @@ def test_print_layout_every_line_fits_inside_the_margin(
     try:
         label_id = fleet_ops.prepare_commit(
             conn, server.state_dir, mac, type_key, "fw-v1.2.2", "cd" * 32, fx.ACTOR,
-            environ={hardware.SECOND_ENV_VAR: "1"}).label_id
+            environ={hardware.SECOND_ENV_VAR: "1"}, profile="plane").label_id
     finally:
         conn.close()
     page = _open(new_context, server, label_id, lang=lang)

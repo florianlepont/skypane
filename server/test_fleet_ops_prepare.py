@@ -44,6 +44,10 @@ SECOND_ON = {hardware.SECOND_ENV_VAR: "1"}
 
 def _commit(conn, root, mac=MAC, hardware_type=HW, secret_sha256=HASH, now=1700000000,
             release=RELEASE, actor=ACTOR, environ=None, **options):
+    # A preparation carries the frame's profile unless a test names one (or None); a Reset
+    # (replace=True) carries none.
+    if not options.get("replace"):
+        options.setdefault("profile", "plane")
     return fleet_ops.prepare_commit(
         conn, root, mac, hardware_type, release, secret_sha256, actor,
         now=now, environ=environ, **options)
@@ -141,7 +145,8 @@ def test_commit_registers_a_pending_frame_with_the_posted_hash_and_one_audit_row
         "ok", "pending", result.pending_id)
     detail = json.loads(rows[0]["detail"])
     assert detail == {
-        "hardware_type": HW, "mac": MAC, "release": RELEASE, "mode": "new", "pack_mah": 10000}
+        "hardware_type": HW, "mac": MAC, "release": RELEASE, "mode": "new", "pack_mah": 10000,
+        "profile": "plane"}
     assert HASH not in rows[0]["detail"]
 
 
@@ -641,7 +646,7 @@ def test_audit_rows_carry_allow_listed_facts_and_no_secret(conn, root):
     assert [(r["action"], r["outcome"]) for r in rows] == [
         ("frame.prepare", "ok"), ("frame.prepare", "denied")]
     assert sorted(json.loads(rows[0]["detail"])) == [
-        "hardware_type", "mac", "mode", "pack_mah", "release"]
+        "hardware_type", "mac", "mode", "pack_mah", "profile", "release"]
     assert json.loads(rows[1]["detail"]) == {"reason": "already_registered"}
     text = json.dumps(rows)
     for secret in (HASH, "cd" * 32):
@@ -827,7 +832,7 @@ def test_an_identical_retry_with_its_profile_writes_nothing_more(conn, root):
 
 
 def test_a_preparation_without_a_profile_stores_none_and_names_none(conn, root):
-    _commit(conn, root)
+    _commit(conn, root, profile=None)
     assert _stored_profile(conn) is None
     [row] = _audit(conn)
     assert "profile" not in json.loads(row["detail"])

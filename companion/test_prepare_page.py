@@ -107,7 +107,8 @@ def _prepare_frame(state_dir, mac, hardware_type=LIVE, now=1_700_000_000):
     conn = fleet_db.connect(state_dir)
     try:
         return fleet_ops.prepare_commit(
-            conn, state_dir, mac, hardware_type, TAG, SECRET_HASH, fx.ACTOR, now=now).label_id
+            conn, state_dir, mac, hardware_type, TAG, SECRET_HASH, fx.ACTOR, now=now,
+            profile="plane").label_id
     finally:
         conn.close()
 

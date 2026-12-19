@@ -444,7 +444,8 @@ def test_a_prepared_pending_frame_states_its_release_pack_contact_and_prints_its
     conn = fleet_db.connect(server.state_dir)
     try:
         done = fleet_ops.prepare_commit(
-            conn, server.state_dir, mac, hardware.LEGACY_KEY, "fw-v1.2.2", "a" * 64, fx.ACTOR)
+            conn, server.state_dir, mac, hardware.LEGACY_KEY, "fw-v1.2.2", "a" * 64, fx.ACTOR,
+            profile="plane")
         pending_id = fleet_db.get_pending_by_mac(conn, mac)["id"]
         conn.execute("UPDATE pending_devices SET last_seen_at = 1, fw_version = 'fw-v1.2.2' "
                      "WHERE mac = ?", (mac,))

@@ -90,7 +90,7 @@ def _prepared_pending(state_dir, mac=fp.CHIP_MAC):
     conn = fleet_db.connect(state_dir)
     try:
         done = fleet_ops.prepare_commit(
-            conn, state_dir, mac, LIVE, fp.RELEASE_TAG, OLD_HASH, ACTOR)
+            conn, state_dir, mac, LIVE, fp.RELEASE_TAG, OLD_HASH, ACTOR, profile="plane")
     finally:
         conn.close()
     directory = fleet_ops.pairing_dir(state_dir, done.pending_id)

@@ -32,6 +32,9 @@ def conn(root):
 
 
 def _commit(conn, root, mac=MAC, **options):
+    # A preparation carries the frame's profile; a Reset (replace=True) carries none.
+    if not options.get("replace"):
+        options.setdefault("profile", "plane")
     return fleet_ops.prepare_commit(
         conn, root, mac, HW, RELEASE, SECRET, ACTOR, now=1700000000, **options)
 

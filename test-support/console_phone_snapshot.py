@@ -133,7 +133,7 @@ def _prepare_one_frame(state_dir, seed):
     try:
         seed.label_id = fleet_ops.prepare_commit(
             conn, state_dir, "02:00:00:00:00:01", hardware.LEGACY_KEY, "fw-v1.2.2", "ab" * 32,
-            fx.ACTOR).label_id
+            fx.ACTOR, profile="plane").label_id
     finally:
         conn.close()
 
