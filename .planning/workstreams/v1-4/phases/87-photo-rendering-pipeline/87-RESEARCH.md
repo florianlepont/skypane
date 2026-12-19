@@ -452,14 +452,18 @@ def unpack(packed: bytes, width: int, height: int) -> list[list[int]]:
 | A5 | A 1600 px stored JPEG at q 85 is about 250–450 KB for a real photo (D-01 says about 300 KB) | Ingest | Storage budget in phase 89; measure on Florian's photos during the trial |
 | A6 | The 13.3" wall frame hides no panel edge (no mat window), so the whole panel is the visible area | Geometry | If a mat hides edges, portrait margins need a `frame_window` change (plane-affecting, out of scope). Ask Florian to check the edges on the trial chart |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does the 13.3" wall frame's mount hide any edge pixels?**
    - What we know: EE02 has no window in the registry and the code refuses portrait margins.
    - Recommendation: the trial chart includes a 1 px coloured border plus rulers at 5 px steps along each edge, so Florian reports what he sees. If pixels are hidden, record it and open a follow-up; do not widen `takes_window()` in this phase.
+   - RESOLVED: chart border and rulers in 87-05, owner reports edges in 87-07.
 2. **Which EE04 for the trial: production or bench?** Recommendation: production (same mechanism, no Mac session). Confirm with Florian.
+   - RESOLVED: decision card in 87-07 Task 1.
 3. **Should Atkinson stay a candidate given its cost?** Recommendation: include it in round 2 on faces only. If it wins, write down the cache requirement for phases 89/90 rather than optimising now.
+   - RESOLVED: Atkinson kept as a round-1 candidate in 87-08; cache note in 87-10 if it wins.
 4. **Orientation vocabulary for phase 91** (portrait, landscape, upside down → degrees). Recommendation: store degrees here and let phase 91 map labels.
+   - RESOLVED: degrees (0/90/180/270) in 87-02 geometry.
 
 ## Environment Availability
 

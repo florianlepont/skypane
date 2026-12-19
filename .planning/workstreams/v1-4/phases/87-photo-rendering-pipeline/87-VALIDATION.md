@@ -2,7 +2,7 @@
 phase: 87
 slug: photo-rendering-pipeline
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-12-19
 ---
@@ -48,7 +48,7 @@ Filled by the planner per task; requirement-level map:
 | FIT-03 | Golden hashes per profile x orientation with frozen parameters | golden | `pytest server/photo/test_render_golden.py -x` | ❌ (after owner approval) | ⬜ pending |
 | FIT-04 | `server.photo` loads no `server.plane*` and vice versa | unit | `pytest server/photo/test_isolation.py -x` | ❌ W0 | ⬜ pending |
 | FIT-04 | Plane goldens and freeze test unchanged | existing | `pytest server/test_golden_render.py server/test_golden_giant_render.py stub-server/test_measured_fields_freeze.py` | ✅ | ⬜ pending |
-| FIT-04 | CI guard refuses new image files outside baseline | unit + CI | `pytest scripts/test_check_image_files.py -x` | ❌ W0 | ⬜ pending |
+| FIT-04 | CI guard refuses new image files outside baseline | unit + CI | `pytest test-support/test_check_image_files.py -x` | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
