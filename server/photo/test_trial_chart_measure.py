@@ -149,11 +149,13 @@ def test_chart_has_rulers_every_five_pixels_inside_the_border(
     win = window_of(profile)
     right, bottom = win.x + win.width - 1, win.y + win.height - 1
     blue, white = panel_format.IDX_BLUE, panel_format.IDX_WHITE
-    for k in range(2, win.width - 2):
+    # Away from the corners, where the other edge's ticks begin.
+    clear = trial_chart.LONG_TICK + 2
+    for k in range(clear, win.width - clear):
         want = blue if k % 5 == 0 else white
         assert canvas.getpixel((win.x + k, win.y + 1)) == want
         assert canvas.getpixel((win.x + k, bottom - 1)) == want
-    for k in range(2, win.height - 2):
+    for k in range(clear, win.height - clear):
         want = blue if k % 5 == 0 else white
         assert canvas.getpixel((win.x + 1, win.y + k)) == want
         assert canvas.getpixel((right - 1, win.y + k)) == want
