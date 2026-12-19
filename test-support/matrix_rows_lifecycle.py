@@ -20,6 +20,7 @@ ROWS = {
     ("POST", "/fleet/frames/{}/calibration-clear"): "admin-only",
     ("POST", "/fleet/frames/{}/calibration-start"): "admin-only",
     ("POST", "/fleet/frames/{}/calibration-finish"): "admin-only",
+    ("POST", "/fleet/frames/{}/profile"): "admin-only",
     ("GET", "/fleet/pair/{}"): "admin-only",
     ("POST", "/fleet/pair/{}"): "admin-only",
 }
@@ -34,5 +35,6 @@ SAMPLES = {
     "/fleet/frames/{}/calibration-clear": "d_00000000",
     "/fleet/frames/{}/calibration-start": "d_00000000",
     "/fleet/frames/{}/calibration-finish": "d_00000000",
+    "/fleet/frames/{}/profile": "d_00000000",
     "/fleet/pair/{}": "p_00000000",
 }

@@ -24,7 +24,7 @@ from companion import audit, co_managers, device_scope, frame_state, i18n, route
 from companion.console import fleet_view as console_fleet_view, flash as console_flash
 from companion.pages import co_managers_card, fleet_page
 from server import (
-    device_config, fleet_db, fleet_ops, frame_calibration, hardware, state_store)
+    device_config, fleet_db, fleet_ops, frame_calibration, frame_profile, hardware, state_store)
 from server.pairing import code as pairing_code
 
 # Same literals as companion/console/routes.py and the Add a frame page (both
@@ -168,6 +168,30 @@ def _calibration_modes(state_dir, now, macs):
         conn.close()
 
 
+def _frame_profiles(state_dir):
+    """{mac: profile} of every frame with a stored profile; empty when the
+    database cannot be read, so every frame reads as plane."""
+    try:
+        conn = fleet_db.connect_readonly(state_dir)
+    except (sqlite3.Error, fleet_db.FleetDbError, OSError):
+        return {}
+    try:
+        return frame_profile.fleet_profiles(conn)
+    except (sqlite3.Error, fleet_db.FleetDbError, OSError):
+        return {}
+    finally:
+        conn.close()
+
+
+def _with_profiles(rows, profiles):
+    """`rows` with each live and pending frame carrying its stored profile;
+    a retired frame keeps the default."""
+    return [
+        row if row.kind == fleet_page.KIND_RETIRED
+        else row._replace(frame_profile=profiles.get(row.mac, frame_profile.DEFAULT_PROFILE))
+        for row in rows]
+
+
 def _device_rows(state_dir, device_rows, now, labels):
     # Imported on use: page_context loads modules that import this one.
     from companion import page_context
@@ -307,6 +331,7 @@ def build_view(state_dir, principal=None, **state):
     emails = {row["id"]: row["email"] for row in users}
     rows = _device_rows(state_dir, device_rows, now, found[0])
     rows += _pending_rows(pending_rows, emails, found)
+    rows = _with_profiles(rows, _frame_profiles(state_dir))
     owners = owner_options(users)
     return fleet_page.FleetView(
         rows=tuple(fleet_page.sort_rows(rows)), owners=owners,

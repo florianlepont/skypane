@@ -738,6 +738,10 @@
    "location": "/login?expired=1",
    "status": 303
   },
+  "POST /fleet/frames/d_00000000/profile": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /fleet/frames/d_00000000/reassign": {
    "location": "/login?expired=1",
    "status": 303
