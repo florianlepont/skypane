@@ -13,7 +13,8 @@ import datetime
 from companion import frame_attention, frame_status, i18n
 from companion.ui import console_only, entity_list
 from companion.ui import (
-    filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time)
+    components as ui_components, filter as ui_filter, groups as ui_groups, modal as ui_modal,
+    time as ui_time)
 from companion.pages import fleet_page, pair_console_page, prepare_page
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
@@ -444,7 +445,7 @@ def other_page_html(row, view):
         action = '<a class="fleet-option__button" href="%s">%s</a>' % (
             pair_console_page.pair_href(row.frame_id), _t(fleet_page.PAIR_SUBMIT))
         item = _action_row_html(_PAIR_ROW, _PAIR_DETAIL, action)
-        state = _pending_state_html(row)
+        state = _pending_state_html(row) + _pending_settings_html(row)
     block = _section_html(item, heading, "action")
     sections = block + state + _other_options_html(row) + _other_facts_html(row, view)
     return head_html(row, view) + (
@@ -500,10 +501,23 @@ def _other_options_html(row):
         fleet_options.pending_rows_html(row), i18n.t(fleet_options.HEADING), "options")
 
 
+def _pending_settings_html(row):
+    """The Settings section of a pending frame: its Profile row alone, the same tiles and
+    form a live frame's Settings section starts with."""
+    from companion.console import fleet_view
+    from companion.pages import frame_profile_row
+    return fleet_view.settings_section_html(
+        frame_profile_row.row_html(row, ui_components.csrf_field()))
+
+
 def _other_dialogs_html(row):
-    """The dialog of the Tools section, after the page so the page reads on."""
-    from companion.pages import fleet_options
-    return fleet_options.pending_dialogs_html(row)
+    """The dialogs of the Profile row (a pending frame) and of the Tools section, after the
+    page so the page reads on."""
+    from companion.pages import fleet_options, frame_profile_row
+    profile = ""
+    if row.kind == fleet_page.KIND_PENDING:
+        profile = frame_profile_row.dialogs_html(row, ui_components.csrf_field())
+    return profile + fleet_options.pending_dialogs_html(row)
 
 
 def _other_facts_html(row, view):

@@ -90,6 +90,7 @@ _LABEL_BUTTON = i18n.msg("frame_options.label_button", "Print…")
 _LABEL_ARIA = i18n.msg("frame_options.label_aria", "Print the label of %s")
 
 _CANCEL = i18n.msg("frame_options.cancel", "Cancel")
+CANCEL = _CANCEL
 
 LABEL_SUFFIX = "/label"
 RESET_SETTINGS_SUFFIX = "/reset-settings"

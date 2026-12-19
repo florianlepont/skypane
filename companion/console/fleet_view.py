@@ -154,6 +154,12 @@ def _tiles_block(heading_msg, content_html, extra_class, slug):
         ui_groups.section_label(i18n.t(heading_msg), "fleet-block-" + slug), content_html)
 
 
+def settings_section_html(content_html):
+    """A Settings section holding `content_html` (a run of tile lists), for a pending
+    frame's page."""
+    return _tiles_block(_SETTINGS_HEADING, content_html, " fleet-block--settings", SECTION_SETTINGS)
+
+
 def _item(content_html, flush=False):
     """Free content (forms, the battery row, version cards) as one item of a
     block's group; the hairline above it is drawn by the group."""
@@ -203,6 +209,21 @@ def _wifi_row_html(ctx, device, view, contacted=True):
     wifi = wifi_change.view_for(ctx, device, firmware_frames.frame_update_for(ctx, device))
     item = wifi_change_card.console_row_html(wifi, fleet_options.display_name(row))
     return '<ul class="fleet-wifi-list">%s</ul>' % item if item else ""
+
+
+def _settings_block(ctx, device, view, settings_html, contacted):
+    """The Settings section: the Profile row first (its own form), the settings form, then
+    the Change Wi-Fi row; the Profile row's confirmation dialogs follow the section."""
+    from companion.pages import frame_profile_row
+    from companion.ui import components as ui_components
+    row = next((r for r in view.rows if r.frame_id == device.id), None)
+    csrf = ui_components.csrf_field()
+    profile_html = frame_profile_row.row_html(row, csrf) if row else ""
+    return _tiles_block(
+        _SETTINGS_HEADING,
+        profile_html + settings_html + _wifi_row_html(ctx, device, view, contacted),
+        " fleet-block--settings", SECTION_SETTINGS
+    ) + (frame_profile_row.dialogs_html(row, csrf) if row else "")
 
 
 def _options_block(ctx, device, view, contacted=True):
@@ -291,10 +312,7 @@ def frame_html(ctx, device, view, header_html="", focus="", period=None):
         # keyboard order is the order on screen.
         blocks = (
             fleet_tiles.tiles_section_html(device.id, tiles, firmware)
-            + _tiles_block(
-                _SETTINGS_HEADING,
-                settings_html + _wifi_row_html(ctx, device, view, contacted),
-                " fleet-block--settings", "settings")
+            + _settings_block(ctx, device, view, settings_html, contacted)
             + _access_block(device, view.access, view)
             + _options_block(ctx, device, view, contacted)
             + _ids_block(device, view)

@@ -383,6 +383,7 @@ files = [
     "companion/pages/fleet_page.py",
     "companion/pages/fleet_tiles.py",
     "companion/pages/frame_name_page.py",
+    "companion/pages/frame_profile_row.py",
     "companion/pages/frame_settings_page.py",
     "companion/pages/health_page.py",
     "companion/pages/history_fragment.py",

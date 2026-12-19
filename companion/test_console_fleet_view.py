@@ -144,7 +144,9 @@ def test_a_pending_frame_opens_its_own_page_with_the_pairing_action(fleet):
     assert 'data-fleet-mode="other"' in page
     assert 'href="/fleet/pair/%s"' % seed.pending_id in main and "Pair frame" in main
     assert "Choose its hardware and its owner." in main
-    assert "fleet-block--settings" not in main
+    # Its Settings section holds the Profile row alone, never the frame settings form.
+    assert "fleet-block--settings" in main and "profile-choice-form" in main
+    assert 'id="settings-form"' not in main
 
 
 def test_retired_and_pending_frames_never_appear_on_a_frames_page(fleet):
