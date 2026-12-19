@@ -892,6 +892,44 @@ def run_calibration_cycle(ctx: CycleContext, profile: hardware.HardwareProfile) 
     }
 
 
+def run_photo_keep_cycle(ctx: CycleContext) -> _Record:
+    """Cycle of a frame that shows photos: no ADS-B request, no render and
+    no panel or gallery write, so the device keeps the image it shows and
+    its hash never changes (no redraw, no battery spent). Runs before the
+    hold decision, so no display-off, quiet-hours or battery-empty screen
+    replaces the kept image; the device server still applies its own sleep
+    policy from the stored config. The hold latch and the calibration
+    marker are left as they were.
+    """
+    poll_state = ctx.poll_state
+    update_battery_low(ctx)
+    ctx.source_fault = _last_source_fault(ctx.state_dir)
+    ctx.now_iso = history_db.utc_now_iso()
+    ctx.panel_changed = False
+    # Not optional: advances META_LAST_PIPELINE_RUN, or the Console would
+    # flag a frame that shows photos as stale.
+    _record_history(
+        ctx.state_dir, None, None, None, None, ctx.tracked_runway_id,
+        ctx.source_fault, False, ctx.now_iso,
+        wake_interval_s=ctx.effective_wake_interval_s,
+    )
+    state_store.persist_poll_state_if_changed(ctx.state_dir, poll_state, ctx.poll_state_baseline)
+    print(
+        "poll_loop: photo keep battery_low=%s theme=%s tracked_runway=%s"
+        % (ctx.battery_low, ctx.theme_id, ctx.tracked_runway_id)
+    )
+    return {
+        "flight": None,
+        "state": "photo",
+        "panel_changed": False,
+        "theme": ctx.theme_id,
+        "effective_theme": ctx.theme_id,
+        "tracked_runway": ctx.tracked_runway_id,
+        "source_fault": ctx.source_fault,
+        "event_recorded": False,
+    }
+
+
 def update_battery_low(ctx: CycleContext) -> None:
     """Battery-low decision, shared verbatim by the hold and live paths -
     every branch needs it, to thread into a render call or gate a
@@ -1682,6 +1720,7 @@ def run_once(
     profile: hardware.HardwareProfile | None = None,
     location: tuple[float, float] | None = None,
     calibration: bool = False,
+    photo: bool = False,
 ) -> _Record:
     """One poll cycle: detect -> infer -> enrich -> render -> publish
     (atomic panel/gallery write) -> record (history.db), as a sequence of
@@ -1738,6 +1777,11 @@ def run_once(
     The live path itself: `detect_flight`, `load_display_slots`,
     `update_battery_low`, `advance_display_queue`, `render_and_publish`,
     `record`, `persist`, `log_cycle`.
+
+    `photo`: the frame shows photos, so this cycle makes no ADS-B request
+    and writes no panel; the frame keeps the image it shows
+    (`run_photo_keep_cycle()`). It wins over every hold and the
+    calibration screen.
     """
     state_dir = state_dir or DEFAULT_STATE_DIR
     with poll_cycle_lock(state_dir, lock_timeout_s):
@@ -1746,6 +1790,8 @@ def run_once(
                 snapshot, state_dir, geofence, zone_fetch=zone_fetch,
                 route_transport=route_transport, ledger_root=ledger_root, profile=profile,
                 location=location)
+            if photo:
+                return run_photo_keep_cycle(ctx)
             ctx.hold_kind = decide_hold(ctx.battery_critical, ctx.display_enabled, ctx.quiet_remaining)
             if ctx.hold_kind is not None:
                 return run_hold_cycle(ctx)
