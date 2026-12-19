@@ -61,6 +61,10 @@ pages' glass surface and edge (its shape, size, shadow and accent slider are the
   the Tools rows and the owner's Reassign are rows with a chevron: the row's button is laid over the whole row with its
   text kept for assistive technology, a danger action names itself in `--color-status-error`, an unavailable action
   keeps the line that says why, and Cancel the request stays a button.
+- **Profile row on a phone.** The Profile row (first in a frame's Settings) has no shown-value select: its three tiles
+  `.profile-choice__option` sit full width under the row's name and line, equal columns 64px tall with the icon above
+  the label, the "early testers" hint (12px, 70% ink) under Both; the tiles keep a 44px hit area and the confirmation
+  opens as a bottom sheet.
 - **Users and Activity.** Users is flat two-line rows on the page: the address (with a muted "(you)" on your own), then a
   status dot (green active, amber invited, grey archived) and "Role · frames", ending with the status word when the
   person is not active ("· Invited"); no pill and no switch, the row menu at the right and every second row on
@@ -391,6 +395,11 @@ The page does not sample these; each is shown by the page that uses it, describe
 
 - **Buttons and fields.** A button is 30px high, an icon button 30 by 30px; an input, select and search field are 30px
   with the strong edge and 14px text. A dialog's action row uses the same 30px buttons.
+- **Profile tiles.** A frame's Profile row (`companion/pages/frame_profile_row.py`): from 960px one line in the value column, a
+  400px group of three equal tiles (`.profile-choice`, `.profile-choice__option`) 30px tall (`--console-control-h`)
+  with a 16px icon beside the label and the 11px hint under Both; the segmented control's idle and selected tokens;
+  under a coarse pointer each radio reaches 7px past its tile for a 44px hit area. See
+  [page-patterns.md](page-patterns.md) for the confirmation.
 - **Segmented track.** A 30px track of 24px choices (26px on the Battery unit switch and the release type strip).
 - **Switch.** Every switch (the frame's diagnostic LED, Users, Versions) is a 32 by 18px track with a 14px thumb in a 30px
   button; the checked and unchecked track colours are the shared ones, and touch adds the 44px hit area.
