@@ -281,15 +281,15 @@ def seen(colour: tuple[int, int, int]) -> tuple[float, float, float]:
 
 
 def synthetic_photo(seed: int, colours: tuple[tuple[int, int, int], ...] = TRUTH,
-                    checker: float | None = None,
+                    checker: tuple[float, ...] | None = None,
                     glare: tuple[int, int, int, int] | None = None) -> Image.Image:
     import random
 
     rng = random.Random(seed)
-    fills: list[tuple[tuple[int, int, int, int], tuple[float, float, float]]] = [
+    fills: list[tuple[tuple[int, int, int, int], tuple[float, ...]]] = [
         (box, seen(c)) for box, c in zip(BOXES, colours)]
     if checker is not None:
-        fills.append((CHECKER_BOX, (checker, checker, checker)))
+        fills.append((CHECKER_BOX, checker))
     if glare is not None:
         fills.append((glare, (255.0, 255.0, 255.0)))
     w, h = PHOTO_SIZE
@@ -345,8 +345,8 @@ def test_measure_reports_the_checkerboard_linearity_check() -> None:
 
     # A linear camera blurs the 1-px checkerboard to the linear-light mean.
     black, white = seen(TRUTH[0]), seen(TRUTH[1])
-    lin_mean = sum((to_linear(b) + to_linear(w)) / 2 for b, w in zip(black, white)) / 3
-    linear = trial_measure.measure([synthetic_photo(1, checker=to_srgb(lin_mean))],
+    lin_mean = tuple(to_srgb((to_linear(b) + to_linear(w)) / 2) for b, w in zip(black, white))
+    linear = trial_measure.measure([synthetic_photo(1, checker=lin_mean)],
                                    BOXES, CHECKER_BOX)
     assert linear.checker is not None
     measured, expected, difference = linear.checker
@@ -354,8 +354,9 @@ def test_measure_reports_the_checkerboard_linearity_check() -> None:
     assert abs(measured - expected - difference) < 1e-9
     assert 0.4 < expected < 0.6
     # A camera that averaged in sRGB values instead shows a large gap.
-    srgb_mean = sum((b + w) / 2 for b, w in zip(black, white)) / 3
-    curved = trial_measure.measure([synthetic_photo(1, checker=srgb_mean)], BOXES, CHECKER_BOX)
+    srgb_mean = tuple((b + w) / 2 for b, w in zip(black, white))
+    curved = trial_measure.measure([synthetic_photo(1, checker=srgb_mean)],
+                                   BOXES, CHECKER_BOX)
     assert curved.checker is not None
     assert curved.checker[2] < -0.1
 
@@ -369,7 +370,7 @@ def test_measure_refuses_bad_input(photos: int, boxes: tuple[tuple[int, ...], ..
 
     shot = synthetic_photo(1)
     with pytest.raises(ValueError):
-        trial_measure.measure([shot] * photos, boxes)  # type: ignore[arg-type]
+        trial_measure.measure([shot] * photos, boxes)
 
 
 def _write_inputs(tmp_path: pathlib.Path, glare: bool = False) -> list[str]:
