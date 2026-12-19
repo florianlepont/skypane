@@ -250,8 +250,7 @@ def test_label_a_second_frame_replaces_the_panel_and_its_link(start):
 
     page.clock.resume()
     fp.reconfigure_chip(page, mac="02:aa:bb:cc:dd:02")
-    page.click("#prepare-another")
-    fp.wait_state(page, "idle")
+    fp.next_frame(page)
     assert page.locator("#prepare-done").is_hidden(), "Prepare the next frame clears the panel"
     assert fp.choose_port(rig, "ready") == "ready"
     assert page.locator("#prepare-done").is_hidden(), "the first frame's panel is gone"

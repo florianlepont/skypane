@@ -104,8 +104,7 @@ class Run:
         self.scanner.scan_page(self.page)
 
     def another(self):
-        self.page.click("#prepare-another")
-        fp.wait_state(self.page, "idle")
+        fp.next_frame(self.page)
 
     def finish(self):
         """Scan the page, the live server state, then the server's output

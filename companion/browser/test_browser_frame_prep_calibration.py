@@ -216,8 +216,7 @@ def test_skip_leaves_the_grey_line_writes_no_audit_line_and_shows_the_panel(prep
     _wait_mode(rig, frame_calibration.MODE_OFF)
     assert page.locator("#prepare-label-link").is_visible()
     # The next frame is never blocked: its preparation starts from a clean step.
-    page.click("#prepare-another")
-    fp.wait_registered(page, "idle")
+    fp.next_frame(page)
     assert _state(page) is None and page.locator("#prepare-done").is_hidden()
 
 

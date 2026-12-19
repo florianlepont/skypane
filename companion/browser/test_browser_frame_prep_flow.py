@@ -131,12 +131,15 @@ def test_steps_follow_the_flow(start):
     assert _active_steps(page) == ["type"]
     assert page.locator("#prepare-connect").is_disabled()
 
-    # A type and a release are chosen: step 1 stays open until Continue is pressed.
+    # A type and a release are chosen: Continue still waits for the profile, then step 1
+    # stays open until Continue is pressed.
     page.unroute("**/fleet/prepare/manifest*")
     page.select_option("#prepare-release", fp.RELEASE_TAG)
     fp.wait_state(page, "idle")
     assert _active_steps(page) == ["type"]
     assert _step_states(page) == ["current", "later", "later", "later", "later"]
+    assert page.locator("#prepare-continue").is_disabled()
+    fp.choose_profile(page)
     assert page.locator("#prepare-continue").is_enabled()
     assert page.locator("#prepare-connect").is_hidden()
 
@@ -145,7 +148,7 @@ def test_steps_follow_the_flow(start):
     assert _active_steps(page) == ["port"]
     assert _step_states(page) == [
         "done", "current", "later", "later", "later"]
-    assert _text(page, "#prepare-summary-type") == "13.3 in frame (EE02), version %s" % (
+    assert _text(page, "#prepare-summary-type") == "13.3 in frame (EE02), Plane, version %s" % (
         fp.RELEASE_TAG.removeprefix("fw-v"))
     assert page.locator("#prepare-connect").is_enabled()
     assert page.locator("#prepare-go").is_disabled()

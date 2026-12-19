@@ -130,7 +130,7 @@ def _choose_port(rig, *states):
     is started first."""
     page = rig.page
     if page.locator("#prepare-another").is_visible():
-        page.click("#prepare-another")
+        fp.next_frame(page)
     page.click("#prepare-connect" if page.locator("#prepare-connect").is_visible()
                else "#prepare-retry")
     return _wait(page, *states)

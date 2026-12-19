@@ -49,8 +49,7 @@ def _next_chip(page, mac):
 
 def _another(rig):
     """Press Prepare the next frame and wait for the page to be back at step 2."""
-    rig.page.click(ANOTHER)
-    fp.wait_state(rig.page, "idle")
+    fp.next_frame(rig.page)
 
 
 def _spellings(value):
@@ -153,7 +152,15 @@ def test_back_to_step_two_keeps_only_the_type_and_release(
     assert fp.click_prepare(rig) == "done"
     assert fp.chip_secret_items(page), "the frame was written"
     assert page.locator(ANOTHER).is_visible()
-    _another(rig)
+    page.click(ANOTHER)
+    fp.wait_state(page, "idle")
+
+    # The next frame opens step 1 again with the type and release kept and no profile.
+    assert page.locator('.prepare-step[aria-current="step"]').evaluate_all(
+        "nodes => nodes.map(node => node.dataset.prepareStep)") == ["type"]
+    assert page.locator("#prepare-profile").input_value() == ""
+    assert page.locator("#prepare-continue").is_disabled()
+    fp.press_continue(page)
 
     assert page.locator("#prepare-type").input_value() == SECOND
     assert page.locator("#prepare-release").input_value() == release
@@ -273,13 +280,13 @@ def test_address_read_per_frame_a_registered_second_chip_is_refused_and_untouche
 # ---- nothing network-related is typed or written -------------------------------------
 
 
-def test_no_network_inputs_the_page_has_only_the_two_selects(start):
+def test_no_network_inputs_the_page_has_only_its_three_selects(start):
     rig = start()
     page = rig.page
     fp.open_page(rig)
     editable = "input:not([type=hidden]), textarea, select, [contenteditable]"
     assert page.locator(editable).evaluate_all("nodes => nodes.map(node => node.id)") == [
-        "prepare-type", "prepare-release", "prepare-calibration-left",
+        "prepare-type", "prepare-release", "prepare-profile", "prepare-calibration-left",
         "prepare-calibration-top", "prepare-calibration-right", "prepare-calibration-bottom",
         "prepare-calibration-photo"]
     files = page.locator("input[type=file]")

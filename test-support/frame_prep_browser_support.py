@@ -582,10 +582,34 @@ def wait_state(page, *states, timeout=60000):
     return reached
 
 
-def press_continue(page):
-    """Leave step 1 for step 2 and wait for the port control to be shown."""
+# The profile the Prepare flows choose in step 1 unless a test picks its own.
+TEST_PROFILE = "plane"
+
+
+def choose_profile(page, profile=TEST_PROFILE):
+    """On the Prepare page, choose `profile` in step 1 while none is chosen;
+    the reset page has no profile and is left as it is."""
+    select = page.locator("#prepare-profile")
+    if select.count() and select.input_value() == "":
+        select.select_option(profile)
+
+
+def press_continue(page, profile=TEST_PROFILE):
+    """Leave step 1 for step 2 (choosing `profile` first on the Prepare page)
+    and wait for the port control to be shown."""
+    choose_profile(page, profile)
     page.click("#prepare-continue")
     page.locator("#prepare-connect").wait_for(state="visible")
+
+
+def next_frame(page, profile=TEST_PROFILE):
+    """Press Prepare the next frame and come back to step 2: on the Prepare
+    page step 1 opens again and wants a profile, on the reset page step 2
+    opens at once."""
+    page.click("#prepare-another")
+    wait_registered(page, "idle")
+    if page.locator("#prepare-continue").is_visible():
+        press_continue(page, profile)
 
 
 def open_page(rig, *states, proceed=True):

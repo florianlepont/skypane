@@ -285,8 +285,7 @@ def test_the_reader_is_detached_after_the_step_and_starts_clean_for_the_next_fra
     page.click("#prepare-calibration-skip")
     page.locator("#prepare-done").wait_for(state="visible", timeout=cal.WAIT_MS)
     assert page.locator(BLOCK).is_hidden()
-    page.click("#prepare-another")
-    fp.wait_registered(page, "idle")
+    fp.next_frame(page)
     page.evaluate("(mac) => window.__fakeChip.configure({mac})", SECOND_MAC)
     assert fp.choose_port(rig, "ready") == "ready"
     assert fp.click_prepare_registered(rig) == "done"
