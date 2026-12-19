@@ -53,8 +53,8 @@ FRAME_HREF_PREFIX = "/fleet?%s=" % FRAME_QUERY
 def page_scripts(system=False):
     """The scripts the embedded blocks need: the settings form's dirty bar, value
     controls and the Diagnostic LED quick switch, plus the Install and Revert
-    question dialog on a frame's page, or the System view's registry table copy, filter and
-    lookup helpers on the System view."""
+    question dialog and the Profile row's confirmation on a frame's page, or the System
+    view's registry table copy, filter and lookup helpers on the System view."""
     from companion.ui import base as ui_base
     base = (
         ui_base.DIRTY_STATE_SCRIPT_SRC, ui_base.FRESHNESS_SCRIPT_SRC,
@@ -63,7 +63,7 @@ def page_scripts(system=False):
         return (
             ui_base.UPDATE_QUESTION_SCRIPT_SRC, ui_base.LIST_FILTER_SCRIPT_SRC,
             ui_base.FLEET_ANCHORS_SCRIPT_SRC, ui_base.COPY_BUTTON_SCRIPT_SRC,
-            ui_base.CALIBRATION_PHOTO_SCRIPT_SRC) + base
+            ui_base.CALIBRATION_PHOTO_SCRIPT_SRC, ui_base.PROFILE_CHOICE_SCRIPT_SRC) + base
     return (
         ui_base.COPY_BUTTON_SCRIPT_SRC, ui_base.LIST_FILTER_SCRIPT_SRC,
         ui_base.PANEL_LOOKUP_SCRIPT_SRC) + base

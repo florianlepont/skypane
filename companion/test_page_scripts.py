@@ -39,6 +39,7 @@ HOOKS = (
     ("[data-calendar-sheet]", layout.CALENDAR_CONNECT_SCRIPT_SRC),
     ("#place-map", layout.PLACE_START_SCRIPT_SRC),
     ("[data-suggest-prefix]", layout.AIRLINE_SUGGEST_SCRIPT_SRC),
+    ("form.profile-choice-form", layout.PROFILE_CHOICE_SCRIPT_SRC),
 )
 
 # A route's calendar-feed secret, saved directly (no network fetch - see
@@ -167,8 +168,9 @@ def test_shell_script_set_matches_global_and_route_tuple(servers, route, server_
     # The pre-per-page-scripts baseline was 15; the splash adds one global
     # script (the synchronous boot script, which loads splash.js itself) and
     # the Fleet page adds copy-button.js for the copy buttons beside a frame's
-    # identifiers and calibration-photo-boot.js for the photo input of the Screen window dialog.
-    script_ceiling = 15 + 4
+    # identifiers, calibration-photo-boot.js for the photo input of the Screen window dialog and
+    # profile-choice.js for the confirmation of the Profile row.
+    script_ceiling = 15 + 5
     assert len(shell_srcs) < script_ceiling, (
         "%s (%s state, query=%r): still serves %d shell script tags, no "
         "fewer than the ceiling of %d"

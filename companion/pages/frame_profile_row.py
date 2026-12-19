@@ -95,12 +95,12 @@ def _head_html(label_id):
 
 
 def _option_html(row, profile, stored, hint_id):
-    """One tile: a visually hidden radio, its icons and its name."""
+    """One tile: its radio, laid invisibly over the whole tile, its icons and its name."""
     described = ' aria-describedby="%s"' % hint_id if profile == _BOTH else ""
     icons = "".join(icon_html(icon, ICON_SIZE) for icon in _ICONS[profile])
     return (
         '<label class="profile-choice__option profile-choice__option--%s">'
-        '<input type="radio" class="visually-hidden" name="%s" value="%s" id="%s"%s%s>'
+        '<input type="radio" class="profile-choice__input" name="%s" value="%s" id="%s"%s%s>'
         '<span class="profile-choice__icons" aria-hidden="true">%s</span>'
         '<span class="profile-choice__label">%s</span></label>') % (
             profile, console_profile.PROFILE_FIELD, profile, radio_id(row, profile),

@@ -72,7 +72,7 @@ def test_the_settings_tiles_fit_and_the_interval_tile_has_more_room(
         interval = page.locator(TILE).bounding_box()
         led = page.locator(".fleet-tile:has(#quick-switch-led-label)").bounding_box()
         state = page.locator("#fleet-section-state .fleet-tile").first.bounding_box()
-        section = page.locator("#fleet-section-settings .fleet-tiles").bounding_box()
+        section = page.locator("#fleet-section-settings .config-form .fleet-tiles").bounding_box()
         for box in (interval, led):
             assert box["x"] >= section["x"] - 0.5
             assert box["x"] + box["width"] <= section["x"] + section["width"] + 0.5

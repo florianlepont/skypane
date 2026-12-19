@@ -89,6 +89,8 @@ FRAME_PREP_CALIBRATION_PHOTO_ROUTE = "/static/frame-prep/calibration-photo.js"
 FRAME_PREP_CALIBRATION_PHOTO_FORM_ROUTE = "/static/frame-prep/calibration-photo-form.js"
 # The classic script of a frame's Console page that loads the photo form module.
 CALIBRATION_PHOTO_BOOT_ROUTE = "/static/calibration-photo-boot.js"
+# The Profile row of a frame's Console page: asks before a change of profile.
+PROFILE_CHOICE_SCRIPT_ROUTE = "/static/profile-choice.js"
 PLACE_MAP_SCRIPT_ROUTE = "/static/place-map.js"
 PLACE_MAP_SEARCH_SCRIPT_ROUTE = "/static/place-map-search.js"
 PLACE_CARD_SCRIPT_ROUTE = "/static/place-card.js"
@@ -170,6 +172,7 @@ _FRAME_PREP_CALIBRATION_PHOTO_PATH = os.path.join(_FRAME_PREP_DIR, "calibration-
 _FRAME_PREP_CALIBRATION_PHOTO_FORM_PATH = os.path.join(
     _FRAME_PREP_DIR, "calibration-photo-form.js")
 _CALIBRATION_PHOTO_BOOT_PATH = os.path.join(STATIC_DIR, "calibration-photo-boot.js")
+_PROFILE_CHOICE_JS_PATH = os.path.join(STATIC_DIR, "profile-choice.js")
 _PLACE_MAP_JS_PATH = os.path.join(STATIC_DIR, "place-map.js")
 _PLACE_MAP_SEARCH_JS_PATH = os.path.join(STATIC_DIR, "place-map-search.js")
 _PLACE_CARD_JS_PATH = os.path.join(STATIC_DIR, "place-card.js")
@@ -275,6 +278,8 @@ STATIC_ROUTES = {
         _FRAME_PREP_CALIBRATION_PHOTO_FORM_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     CALIBRATION_PHOTO_BOOT_ROUTE: StaticAsset(
         _CALIBRATION_PHOTO_BOOT_PATH, "text/javascript", _PUBLIC_NO_CACHE),
+    PROFILE_CHOICE_SCRIPT_ROUTE: StaticAsset(
+        _PROFILE_CHOICE_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     PLACE_MAP_SCRIPT_ROUTE: StaticAsset(_PLACE_MAP_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     PLACE_MAP_SEARCH_SCRIPT_ROUTE: StaticAsset(
         _PLACE_MAP_SEARCH_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),

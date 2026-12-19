@@ -280,6 +280,8 @@ PROMOTE_LABEL_SCRIPT_SRC = "/static/promote-label.js"
 FRAME_PREP_BOOT_SCRIPT_SRC = "/static/frame-prep-boot.js"
 # Starts the photo input of the Screen window dialog: a classic script that loads the form module.
 CALIBRATION_PHOTO_SCRIPT_SRC = "/static/calibration-photo-boot.js"
+# Asks before a frame's profile changes, on a frame's Console page.
+PROFILE_CHOICE_SCRIPT_SRC = "/static/profile-choice.js"
 LEAFLET_STYLE_HREF = "/static/vendor/leaflet/leaflet.css"
 
 # The registration seam value-controls.js reads, defined here so a page

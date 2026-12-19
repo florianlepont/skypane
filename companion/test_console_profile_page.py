@@ -215,13 +215,14 @@ def test_a_retired_frame_shows_no_profile(rig):
     server, fleet, cookie = rig
     body = _page(server, cookie, fleet.retired)
     assert 'name="profile"' not in body
-    assert "profile-choice" not in body and "early testers" not in body
-    assert "/profile" not in body
+    assert 'class="profile-choice' not in body and "early testers" not in body
+    assert "/fleet/frames/%s/profile" % fleet.retired not in body
+    assert 'id="profile-to-' not in body
 
 
 def test_the_fleet_list_shows_no_profile(rig):
     server, _fleet, cookie = rig
     status, _headers, body = fx.get(server, cookie, "/fleet")
     assert status == 200
-    assert 'name="profile"' not in body and "profile-choice" not in body
+    assert 'name="profile"' not in body and 'class="profile-choice' not in body
     assert "early testers" not in body

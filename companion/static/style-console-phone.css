@@ -1560,3 +1560,35 @@
     flex: 1 1 100%;
   }
 }
+
+/* The Profile row on a phone: the name and its line, then the three tiles across the whole row
+ * under them, 64px tall, each icon above its name. */
+@media screen and (max-width: 959.98px) {
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--profile {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--profile > .fleet-tile__text {
+    display: block;
+  }
+
+  .dashboard-shell--console .profile-choice__option {
+    flex-direction: column;
+    gap: var(--space-xs);
+    height: 64px;
+    padding-inline: var(--space-xs);
+    font-size: var(--frame-name-size);
+  }
+
+  .dashboard-shell--console .profile-choice__icons svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .dashboard-shell--console .profile-choice__hint {
+    font-size: 12px;
+  }
+}
