@@ -16,7 +16,7 @@ Security invariants:
 import sqlite3
 import urllib.parse
 
-from companion import page_policy, route_types
+from companion import device_scope, page_policy, route_types
 from companion.pages import wizard_place_page as place_page
 from companion.wizard import flow, steps
 from server import airports, detection, device_config, wizard_state
@@ -31,10 +31,11 @@ def _query(h):
 
 
 def _gate(handler):
-    """Wraps a page handler: the wizard frame, or /start for anyone else."""
+    """Wraps a page handler: the wizard frame, or /start for anyone else and
+    for a frame that shows photos (nothing read, nothing saved)."""
     def handle(h, m):
         _principal, device = flow.open_wizard(h)
-        if device is None:
+        if device is None or device_scope.photo_mode(device):
             return h.redirect(steps.START_ROUTE)
         return handler(h, device)
     return handle
@@ -42,7 +43,8 @@ def _gate(handler):
 
 def _choose(h, device):
     return h.send_html(200, place_page.render_choose(
-        h._resolved_ui_theme(), steps.previous_route(STEP_KEY)))
+        h._resolved_ui_theme(),
+        steps.previous_route(STEP_KEY, photo=device_scope.photo_mode(device))))
 
 
 def _near(h, device):
@@ -139,7 +141,7 @@ def _save(h, device):
     if errors:
         return _refused(h, form, place_page.INVALID)
     wizard_state.mark_chosen(device.state_dir, STEP_KEY)
-    return h.redirect(steps.next_route(STEP_KEY))
+    return h.redirect(steps.next_route(STEP_KEY, photo=device_scope.photo_mode(device)))
 
 
 def _route(method, path, handler):

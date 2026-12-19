@@ -9,7 +9,7 @@ Security invariants:
   printable characters), stored with its audit row in one transaction; a
   refused or failed save answers on the same page and stores nothing.
 """
-from companion import frame_rename, route_types
+from companion import device_scope, frame_rename, route_types
 from companion.pages import frame_name_page, wizard_frame_name_page as page
 from companion.wizard import flow, steps
 from server import wizard_state
@@ -17,9 +17,10 @@ from server import wizard_state
 STEP_KEY = "frame_name"
 
 
-def _page(h, status, name, error=None):
+def _page(h, status, device, name, error=None):
     return h.send_html(status, page.render(
-        h._resolved_ui_theme(), steps.previous_route(STEP_KEY), name, error))
+        h._resolved_ui_theme(),
+        steps.previous_route(STEP_KEY, photo=device_scope.photo_mode(device)), name, error))
 
 
 def _shown_name(h, principal, device):
@@ -38,7 +39,7 @@ def handle_get(h, m):
     principal, device = flow.open_wizard(h)
     if device is None:
         return h.redirect(steps.START_ROUTE)
-    return _page(h, 200, _shown_name(h, principal, device))
+    return _page(h, 200, device, _shown_name(h, principal, device))
 
 
 def handle_post(h, m):
@@ -49,7 +50,7 @@ def handle_post(h, m):
     name = frame_name_page.normalise_name(raw)
     if name is None:
         typed = " ".join(raw.split())[:page.MAX_CHARS] if isinstance(raw, str) else ""
-        return _page(h, 400, typed, page.INVALID)
+        return _page(h, 400, device, typed, page.INVALID)
     try:
         stored = frame_rename.store_name(h, device.id, name)
         if stored:
@@ -57,8 +58,8 @@ def handle_post(h, m):
     except flow.STORE_ERRORS:
         stored = False
     if not stored:
-        return _page(h, 503, name, page.UNAVAILABLE)
-    return h.redirect(steps.next_route(STEP_KEY))
+        return _page(h, 503, device, name, page.UNAVAILABLE)
+    return h.redirect(steps.next_route(STEP_KEY, photo=device_scope.photo_mode(device)))
 
 
 ROUTES = (
