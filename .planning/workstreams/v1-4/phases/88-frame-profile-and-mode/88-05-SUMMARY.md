@@ -52,7 +52,7 @@ completed: 2026-12-19
 2. **Task 2: fleet loop holds photo frames; byos same image** — `60fcac3`
 
 ## Verification run
-- `server/test_poll_cycle_photo_keep.py` (13 tests incl. display-off / quiet-hours / battery-empty, each with a control run proving the hold would otherwise fire), profile, steps, redraw-period, golden render, production file ceiling: 97 passed
+- `server/test_poll_cycle_photo_keep.py` (11 tests incl. display-off / quiet-hours / battery-empty, each with a control run proving the hold would otherwise fire), profile, steps, redraw-period, golden render, production file ceiling: 97 passed
 - `server/polling/` + `stub-server/test_byos_photo_frame.py` + `stub-server/test_measured_fields_freeze.py`: 196 passed
 - Full `server/ stub-server/ test-support/` with `-n auto`: 7105 passed; the 51 errors in that run were browser tests launched without `PLAYWRIGHT_BROWSERS_PATH`; `test-support/` re-run with it: 586 passed
 - `ruff check .`, `python3 -m mypy` (353 files), function-size gate (none over 80), `check_comment_history.py check`: clean
