@@ -28,6 +28,51 @@ Three surfaces change, and nothing else:
 A Plane frame and a Both frame look exactly as today everywhere outside the Console (PROF-04, D-04, D-08). A frame
 with no stored profile reads as Plane in every view below.
 
+
+## Owner review amendments (2026-12-19) — these SUPERSEDE Surface 2's select and Surface 3's note below
+
+Florian reviewed the mockups (project files `profil-cadre/maquettes-v1/` then `maquettes-v2/`) and approved
+"tiles + Home B2". Where the sections below disagree, this section wins.
+
+**A. Console frame page, Profile row: three icon tiles, not a select.** The row keeps `icon-eye`, the name
+"Profile" / « Profil » and its "What the frame shows" / « Ce que le cadre affiche » line. Its value is a
+`role="radiogroup"` of three tiles (buttons `role="radio"` with `aria-checked`): Photo (`icon-picture`),
+Plane / Avion (`icon-plane`), Both / Les deux (`icon-picture` + `icon-plane` side by side), with a tiny muted
+"early testers" / « premiers testeurs » hint centred under the Both tile (12px phone, 11px desktop, text at 70%).
+- Phone (390): the three tiles sit full width under the row name, equal columns, 64px tall, icon above label.
+- Desktop (1440): one line in the value column, 400px wide group right-aligned with the steppers, 32px tall,
+  icon beside label.
+- Tokens only, from the segmented control: idle `--seg-edge` border, `--glass-solid` fill, `--radius-control`;
+  selected `--seg-selected-bg` / `--seg-selected-fg`, `--shadow-control`, `--weight-semibold` (same values as
+  `.theme-option--active` and Home's Jour/Semaine `.home-stats__period`). Mock class names: `.profile-choice`,
+  `.profile-choice__option`, `.profile-choice__icons`, `.profile-choice__label`, `.profile-choice__hint`.
+- Tapping another tile opens the same compact confirmation (unchanged content); the selected tile only moves
+  after "Change profile" succeeds; Cancel/Escape leaves the stored tile selected. Without script the tiles are
+  real radio inputs in a form with the `<noscript>` "Change" / « Modifier » submit. Keyboard: arrow keys move
+  within the radiogroup like native radios.
+- The `data-shown` / invisible native select of the phone row is dropped for this row.
+- Prepare (Surface 1) keeps its native select with "Choose…" (not reviewed as a change).
+
+**B. Home of a Photo frame: the usual flight card, empty (variant B2).** Instead of the glass note card, Home
+keeps the flight card markup `.home-flight.home-flight--portrait` with:
+- left, the picture slot `.home-flight__picture > figure.preview-frame > .preview-frame__image` drawn as an empty
+  frame: white `--glass-solid` box (shimmer removed, 10% padding) holding a mat (5% text tint over
+  `--glass-solid`, 1px hairline at 10%, radius 2px) with a 24px `icon-picture` at 30% ink and the small text
+  "This frame will show your photos" / « Ce cadre affichera vos photos » (12px, 70% ink), `role="img"` with
+  aria-label "No photo yet" / « Aucune photo pour l’instant »; mock classes `.photo-empty`, `.photo-empty__mat`,
+  `.photo-empty__text`. The slot keeps the frame's orientation/aspect like a flight picture.
+- right, in `.home-flight__meta`: a pill in the flight-type pill style (`.home-flight__badge`) with
+  `icon-picture` and "Photos" / « Photos », then the muted line (`.home-flight__details`)
+  "Uploading photos is coming soon." / « L’envoi de photos arrive bientôt. ».
+- No cycle ring, no next-picture countdown, no place pill, no stats, no recent-flights strip. Nav: Home + Account.
+- The Settings, Screen, Quiet hours, Feedback and Battery pills stay below the card.
+
+**C. Owner's frame settings page** (`/devices/<id>/frame-settings`): unchanged for a Photo frame; it holds no
+plane-only setting and shows no profile or mode control (mockup `C-reglages-proprietaire-photo-*`).
+
+Mockups: `/mnt/project-files/profil-cadre/maquettes-v2/` (A-profil-tuiles-*, A-confirmation-photo-*,
+B2-accueil-photo-*, C-reglages-proprietaire-*). The browser-injection scripts that drew them are reference only.
+
 ---
 
 ## Design System
