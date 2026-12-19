@@ -1036,3 +1036,129 @@ def test_the_portrait_frame_ignores_a_stray_window_key(landscape_fleet, tmp_path
             panels.append(fh.read())
     assert len(panels[0]) == 960000
     assert panels[0] == panels[1]
+
+
+# --- frames that show photos ---------------------------------------------
+
+import frame_profile_support  # noqa: E402
+
+from server import frame_profile  # noqa: E402
+
+
+def _store_display_mode(state_dir, mode):
+    path = os.path.join(state_dir, device_dirs.CONFIG_FILENAME)
+    try:
+        with open(path) as fh:
+            stored = json.load(fh)
+    except FileNotFoundError:
+        stored = {}
+    stored["display_mode"] = mode
+    with open(path, "w") as fh:
+        json.dump(stored, fh)
+
+
+def _photo_flags(root):
+    return {d.id: d.photo for d in fleet_cycle.load_fleet(root, NOW)}
+
+
+def test_no_profile_row_reads_as_not_photo(fleet, tmp_path):
+    assert set(_photo_flags(str(tmp_path)).values()) == {False}
+
+
+def test_a_photo_frame_is_photo_and_a_plane_frame_is_not(fleet, tmp_path):
+    root = str(tmp_path)
+    frame_profile_support.set_frame_profile(root, fleet.dev_a.id, "photo")
+    frame_profile_support.set_frame_profile(root, fleet.dev_b.id, "plane")
+    flags = _photo_flags(root)
+    assert flags[fleet.dev_a.id] is True
+    assert flags[fleet.dev_b.id] is False
+    assert flags[fleet.live.id] is False
+
+
+def test_a_both_frame_is_photo_only_when_its_configuration_chose_photo(fleet, tmp_path):
+    root = str(tmp_path)
+    frame_profile_support.set_frame_profile(root, fleet.dev_a.id, "both")
+    frame_profile_support.set_frame_profile(root, fleet.dev_b.id, "both")
+    _store_display_mode(fleet.dev_b.state_dir, "photo")
+    flags = _photo_flags(root)
+    assert flags[fleet.dev_a.id] is False
+    assert flags[fleet.dev_b.id] is True
+
+
+def test_a_failed_profile_read_leaves_every_frame_on_planes(fleet, tmp_path, monkeypatch):
+    root = str(tmp_path)
+    frame_profile_support.set_frame_profile(root, fleet.dev_a.id, "photo")
+
+    def broken(conn):
+        raise sqlite3.OperationalError("no such table")
+
+    monkeypatch.setattr(frame_profile, "fleet_profiles", broken)
+    devices = fleet_cycle.load_fleet(root, NOW)
+    assert {d.id for d in devices} == {fleet.live.id, fleet.dev_a.id, fleet.dev_b.id}
+    assert not any(d.photo for d in devices)
+
+
+def test_a_photo_frame_is_held_before_any_hold_or_zone_read():
+    photo = fleet_cycle.FleetDevice("p", "/x/p", hardware.LEGACY_KEY, None, photo=True)
+    plane = fleet_cycle.FleetDevice("a", "/x/a", hardware.LEGACY_KEY, None)
+
+    def resolver(device):
+        assert device.id != "p", "a photo frame's zone was resolved"
+        return _zone(48.0)
+
+    def peek(path):
+        assert not path.endswith("/p"), "a photo frame's hold was read"
+        return None
+
+    plan = fleet_cycle.plan_zones([photo, plane], resolver, hold_of=peek)
+    assert [d.id for d in plan.held] == ["p"]
+    assert [d.id for g in plan.zones.values() for d in g.devices] == ["a"]
+
+
+def _photo_fleet(monkeypatch, tmp_path, photo_names):
+    root = _fleet(monkeypatch, tmp_path, ["a", "b"])
+    devices = [
+        dataclasses.replace(d, photo=d.id in photo_names) for d in fleet_cycle.load_fleet(root)]
+    monkeypatch.setattr(fleet_cycle, "load_fleet", lambda root_, now=None: devices)
+    return root
+
+
+def test_a_zone_of_photo_frames_only_costs_no_request(monkeypatch, tmp_path):
+    root = _photo_fleet(monkeypatch, tmp_path, {"a", "b"})
+    rec = Recorder()
+    result = _run(root, rec)
+    assert rec.fetches == []
+    assert result.zone_fetches == 0
+    assert result.requests == 0
+    assert all(kw["photo"] is True for _, kw in rec.runs)
+    assert all(kw["zone_fetch"] == zone_fetch.ZoneFetch.not_fetched() for _, kw in rec.runs)
+    assert result.count("held") == 2
+
+
+def test_only_the_photo_frame_gets_the_photo_keyword(monkeypatch, tmp_path):
+    root = _photo_fleet(monkeypatch, tmp_path, {"b"})
+    rec = Recorder()
+    _run(root, rec)
+    runs = dict(rec.runs)
+    assert runs["b"]["photo"] is True
+    assert "photo" not in runs["a"]
+    assert len(rec.fetches) == 1
+
+
+def _runner_kwargs(root):
+    rec = Recorder()
+    fleet_cycle.run_fleet(
+        root, GEOFENCE, ledger=FakeLedger(), runner=rec.runner,
+        fetcher=rec.fetcher, route_transport="transport", environ=_env())
+    return {name: {k: v for k, v in kw.items() if k != "zone_fetch"} for name, kw in rec.runs}
+
+
+def test_plane_and_unprofiled_frames_get_the_same_keywords_as_before(fleet, tmp_path):
+    root = str(tmp_path)
+    before = _runner_kwargs(root)
+    frame_profile_support.set_frame_profile(root, fleet.dev_a.id, "plane")
+    frame_profile_support.set_frame_profile(root, fleet.dev_b.id, "both")
+    after = _runner_kwargs(root)
+    assert len(before) == 3
+    assert after == before
+    assert all("photo" not in kw for kw in after.values())

@@ -29,6 +29,7 @@ from server import (
     device_dirs,
     fleet_db,
     frame_calibration,
+    frame_profile,
     frame_window,
     hardware,
     history_db,
@@ -74,6 +75,9 @@ class FleetDevice:
     # True while the frame's calibration record is active and its type takes a
     # window: the poll then gives it the calibration screen and no flight data.
     calibrating: bool = False
+    # True when the frame shows photos: it joins no zone, costs no ADS-B
+    # request, and its cycle keeps the panel it already shows.
+    photo: bool = False
 
 
 @dataclass
@@ -109,6 +113,7 @@ def _device_from_row(
     row: sqlite3.Row,
     locations: Mapping[str, tuple[float, float]] | None = None,
     windows: Mapping[str, frame_calibration.FrameWindow] | None = None,
+    profiles: Mapping[str, str] | None = None,
 ) -> FleetDevice:
     """A FleetDevice for the row; ValueError when its state_path is unusable."""
     state_path = str(row["state_path"])
@@ -123,7 +128,24 @@ def _device_from_row(
         location=(locations or {}).get(str(row["id"])),
         margins=_margins_of(row, windows),
         calibrating=_calibrating_of(row, windows),
+        photo=_photo_of(row, state_dir, profiles),
     )
+
+
+def _photo_of(row: sqlite3.Row, state_dir: str, profiles: Mapping[str, str] | None) -> bool:
+    """Whether the frame shows photos now. Only a Both frame reads its
+    configuration, so a Plane frame costs no extra read; an unreadable
+    configuration leaves a Both frame on planes."""
+    profile = frame_profile.normalise_profile((profiles or {}).get(str(row["mac"])))
+    if profile == frame_profile.PROFILE_PHOTO:
+        return True
+    if profile != frame_profile.PROFILE_BOTH:
+        return False
+    try:
+        cfg = device_config.load_device_config(state_dir)
+    except (OSError, ValueError):
+        cfg = {}
+    return frame_profile.effective_mode(profile, cfg) == frame_profile.MODE_PHOTO
 
 
 def _margins_of(
@@ -149,22 +171,24 @@ _FleetRows = tuple[
     list[sqlite3.Row],
     dict[str, tuple[float, float]],
     dict[str, frame_calibration.FrameWindow],
+    dict[str, str],
 ]
 
 
 def _fleet_rows(root: str, now: float) -> _FleetRows:
     """Device rows of a migrated, readable fleet.db, each device's own
-    location coordinates and each frame's own window, read on one read-only
-    connection; ([], {}, {}) on any problem. An unreadable location or window
-    table leaves the devices without a location or window, never without a
+    location coordinates, each frame's own window and each frame's stored
+    profile by MAC, read on one read-only connection; ([], {}, {}, {}) on any
+    problem. An unreadable location, window or profile read leaves the
+    devices without a location or window, or on planes, never without a
     row."""
     try:
         conn = fleet_db.connect_readonly(root)
     except (fleet_db.FleetDbError, sqlite3.Error, OSError):
-        return [], {}, {}
+        return [], {}, {}, {}
     try:
         if fleet_db.meta_get(conn, fleet_db.META_MIGRATED) is None:
-            return [], {}, {}
+            return [], {}, {}, {}
         rows = fleet_db.list_devices(conn)
         try:
             locations = fleet_db.device_coordinates(conn)
@@ -174,9 +198,13 @@ def _fleet_rows(root: str, now: float) -> _FleetRows:
             windows = frame_calibration.fleet_windows(conn, int(now))
         except (sqlite3.Error, ValueError, TypeError, OverflowError):
             windows = {}
-        return rows, locations, windows
+        try:
+            profiles = frame_profile.fleet_profiles(conn)
+        except (sqlite3.Error, ValueError, TypeError):
+            profiles = {}
+        return rows, locations, windows, profiles
     except (fleet_db.FleetDbError, sqlite3.Error, OSError):
-        return [], {}, {}
+        return [], {}, {}, {}
     finally:
         conn.close()
 
@@ -188,10 +216,10 @@ def load_fleet(root: str, now: float | None = None) -> list[FleetDevice]:
     logged and skipped without affecting the others.
     """
     devices: list[FleetDevice] = []
-    rows, locations, windows = _fleet_rows(root, time.time() if now is None else now)
+    rows, locations, windows, profiles = _fleet_rows(root, time.time() if now is None else now)
     for row in rows:
         try:
-            device = _device_from_row(root, row, locations, windows)
+            device = _device_from_row(root, row, locations, windows, profiles)
         except (ValueError, KeyError, IndexError, TypeError):
             print("fleet: skipping a device row with an unusable state_path", file=sys.stderr)
             continue
@@ -296,10 +324,15 @@ def plan_zones(
     served like a held device, so its set-a-location screen still renders.
     A device whose calibration screen is on needs no flight data and is
     served the same way. A device whose zone cannot be resolved lands in `unzoned`.
+    A frame that shows photos is held first, before any hold or zone read: it
+    never asks the ADS-B sources for anything.
     """
     peek = hold_of if hold_of is not None else poll_cycle.peek_hold
     plan = ZonePlan()
     for device in devices:
+        if device.photo:
+            plan.held.append(device)
+            continue
         if peek(device.state_dir) is not None or device.calibrating:
             plan.held.append(device)
             continue
@@ -396,6 +429,8 @@ class _FleetRun:
             extra["location"] = device.location
         if device.calibrating:
             extra["calibration"] = True
+        if device.photo:
+            extra["photo"] = True
         try:
             self.runner(
                 state_dir=device.state_dir,
